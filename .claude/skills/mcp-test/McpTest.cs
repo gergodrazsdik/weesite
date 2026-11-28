@@ -802,17 +802,25 @@ internal sealed class Runner(Options options)
             }
         });
 
-    // Solves a proof-of-work challenge as the site's script does (ADR 0011).
+    // Solves a proof-of-work challenge as the site's script does (ADR 0011): PBKDF2-SHA-256 keys
+    // of each number with the salt, at the challenge's iterations, since T-0188 (F-0267).
     private async Task<string> SolveAsync(string purpose)
     {
         using var response = await _http.GetAsync(new Uri($"{Base}/visitor/challenge?for={purpose}"));
         var challenge = await ReadJsonAsync(response) ?? throw new InvalidOperationException($"No challenge: HTTP {(int)response.StatusCode}.");
-        var salt = challenge["salt"]!.GetValue<string>();
+        if (challenge["algorithm"]?.GetValue<string>() is { } algorithm && algorithm != "PBKDF2/SHA-256")
+        {
+            throw new InvalidOperationException($"The site's proof of work is {algorithm}, which this runner doesn't solve.");
+        }
+
+        var salt = Encoding.UTF8.GetBytes(challenge["salt"]!.GetValue<string>());
         var hash = challenge["challenge"]!.GetValue<string>();
         var max = challenge["maxNumber"]!.GetValue<int>();
+        var iterations = challenge["cost"]!.GetValue<int>();
         for (var number = 0; number <= max; number++)
         {
-            if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(salt + number.ToString(CultureInfo.InvariantCulture)))) == hash)
+            var key = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(number.ToString(CultureInfo.InvariantCulture)), salt, iterations, HashAlgorithmName.SHA256, 32);
+            if (Convert.ToHexStringLower(key) == hash)
             {
                 return $"{number}:{challenge["signature"]!.GetValue<string>()}";
             }
