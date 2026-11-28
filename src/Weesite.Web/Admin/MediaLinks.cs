@@ -32,7 +32,7 @@ internal static class MediaLinks
         var info = media.Find(item.Name);
         // An SVG is its own thumbnail (T-0120): browsers draw it in an img, where its scripts don't run.
         var thumbnail = item.IsImage
-            ? info is { Variants.Count: > 0 } ? "/media/" + info.Variants[0].Name : item.Path
+            ? info is { Variants.Count: > 0 } ? MediaAddress.Of(info.Variants[0].Name) : item.Path
             : item.Path.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) ? item.Path : null;
         // The description given now, or the one kept from its upload (F-0139).
         var description = string.IsNullOrWhiteSpace(alt) ? item.Alt : alt.Trim();

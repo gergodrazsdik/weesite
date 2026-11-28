@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Mail;
 using System.Text.Json.Nodes;
 using Weesite.Content;
+using Weesite.Content.Media;
 
 namespace Weesite.Web.Admin;
 
@@ -222,7 +223,7 @@ public sealed class SettingsForm
         {
             (error, field) = ("Choose a special page (a page without a slug) for the home page.", new("home-page", nameof(HomePage)));
         }
-        else if (banner is not null && banner != "none" && !(banner.StartsWith("/media/", StringComparison.Ordinal) && media.Find(banner["/media/".Length..]) is not null))
+        else if (banner is not null && banner != "none" && !(MediaAddress.NameOf(banner) is { } bannerName && media.Find(bannerName) is not null))
         {
             (error, field) = ("The banner must be empty, none, or an image from Media, such as /media/1a2b3c4d5e6f-sea.jpg.", new("banner", nameof(Banner)));
         }
@@ -234,7 +235,7 @@ public sealed class SettingsForm
         {
             (error, field) = ("The favicon must be empty, or an image from Media (SVG, PNG, JPEG, WebP or AVIF), such as /media/1a2b3c4d5e6f-icon.svg.", new("favicon", nameof(Favicon)));
         }
-        else if (photo is not null && !(photo.StartsWith("/media/", StringComparison.Ordinal) && media.Find(photo["/media/".Length..]) is not null))
+        else if (photo is not null && !(MediaAddress.NameOf(photo) is { } photoName && media.Find(photoName) is not null))
         {
             (error, field) = ("The home page photo must be empty, or an image from Media, such as /media/1a2b3c4d5e6f-me.jpg.", new("home-photo", nameof(HomePhoto)));
         }

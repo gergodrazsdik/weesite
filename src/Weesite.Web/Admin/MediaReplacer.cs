@@ -91,7 +91,7 @@ internal sealed class MediaReplacer(MediaLibrary library, ContentEditor editor, 
     // someone saved them meanwhile.
     private async Task<bool> PointSettingsAtAsync(string oldName, string newName, CancellationToken cancellationToken)
     {
-        var change = MediaUses.PointSettingsAt("/media/" + oldName, "/media/" + newName);
+        var change = MediaUses.PointSettingsAt(MediaAddress.Of(oldName), MediaAddress.Of(newName));
         for (var attempt = 0; attempt < 2; attempt++)
         {
             var opened = await settings.OpenAsync(cancellationToken);
@@ -108,8 +108,8 @@ internal sealed class MediaReplacer(MediaLibrary library, ContentEditor editor, 
     // meanwhile. An item that no longer uses the old address counts as done.
     private async Task<bool> PointAtAsync(string path, string oldName, string newName, CancellationToken cancellationToken)
     {
-        var from = "/media/" + oldName;
-        var to = "/media/" + newName;
+        var from = MediaAddress.Of(oldName);
+        var to = MediaAddress.Of(newName);
         for (var attempt = 0; attempt < 2; attempt++)
         {
             if (await editor.OpenAsync(path, cancellationToken) is not { } opened)

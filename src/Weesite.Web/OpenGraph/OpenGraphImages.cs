@@ -23,7 +23,7 @@ internal sealed record OpenGraphImage(string Path, int? Width, int? Height, stri
 /// </summary>
 internal sealed partial class OpenGraphImages(ContentCatalogProvider content, IMemoryCache cache)
 {
-    private const string MediaPrefix = "/media/";
+    private const string MediaPrefix = MediaAddress.Prefix;
 
     // Per catalog: every card the site can show, by key. A reload builds a new catalog.
     private static readonly ConditionalWeakTable<ContentCatalog, FrozenDictionary<string, CardSpec>> Cards = [];

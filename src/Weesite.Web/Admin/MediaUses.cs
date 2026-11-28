@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Localization;
 using Weesite.Content;
+using Weesite.Content.Media;
 
 namespace Weesite.Web.Admin;
 
@@ -33,7 +34,7 @@ internal static class MediaUses
     public static IReadOnlyList<string> SettingsKeys(SiteSettings site, string name)
     {
         ArgumentNullException.ThrowIfNull(site);
-        var address = "/media/" + name;
+        var address = MediaAddress.Of(name);
         return [.. Settings.Where(s => string.Equals(s.Value(site)?.Trim(), address, StringComparison.Ordinal)).Select(s => s.Key)];
     }
 

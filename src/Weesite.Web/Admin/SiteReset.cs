@@ -281,7 +281,7 @@ internal sealed partial class SiteReset(ISiteFiles files, IVectorStore vectors, 
             if (parts.Contains(ResetPart.SearchIndex))
             {
                 progress.Current = ResetPart.SearchIndex;
-                var count = await files.DeleteAsync(["index"], cancellationToken);
+                var count = await files.DeleteAsync([BlobVectorStore.ContainerName], cancellationToken);
                 foreach (var item in await vectors.ListAsync(embedder.ModelId, cancellationToken))
                 {
                     await vectors.DeleteAsync(embedder.ModelId, item, cancellationToken);

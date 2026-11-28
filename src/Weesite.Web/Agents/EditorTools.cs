@@ -297,11 +297,11 @@ internal sealed class EditorTools(
         var problems = rendered.Problems.ToList();
         if (draft.Image?.Trim() is { Length: > 0 } image)
         {
-            if (!image.StartsWith("/media/", StringComparison.Ordinal))
+            if (!image.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal))
             {
                 problems.Add($"The front matter image {image} isn't a /media/ address: link previews show the site's generated card instead.");
             }
-            else if (!ReferenceEquals(media, MediaIndex.Empty) && !media.Has(image["/media/".Length..].Split('?', '#')[0]))
+            else if (!ReferenceEquals(media, MediaIndex.Empty) && !(MediaAddress.NameOfLink(image) is { } imageName && media.Has(imageName)))
             {
                 problems.Add($"The front matter image {image} isn't in Media.");
             }

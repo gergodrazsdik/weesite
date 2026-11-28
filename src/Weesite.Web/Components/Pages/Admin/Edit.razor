@@ -673,8 +673,8 @@
     // Only a stored image is shown, as the public pages use only those (OpenGraphImages): the
     // field as typed could point the editor's browser anywhere on the site (T-0122).
     private string? CardPreview =>
-        Form?.Image?.Trim() is { } image && image.StartsWith("/media/", StringComparison.Ordinal) && Weesite.Content.Media.MediaIndex.IsMediaName(image["/media/".Length..])
-            ? "/media/" + Uri.EscapeDataString(image["/media/".Length..])
+        Form?.Image?.Trim() is { } image && image.StartsWith(Weesite.Content.Media.MediaAddress.Prefix, StringComparison.Ordinal) && Weesite.Content.Media.MediaIndex.IsMediaName(image[Weesite.Content.Media.MediaAddress.Prefix.Length..])
+            ? Weesite.Content.Media.MediaAddress.Prefix + Uri.EscapeDataString(image[Weesite.Content.Media.MediaAddress.Prefix.Length..])
             : ViewUrl is not null ? GeneratedCard : null;
 
     // The card generated from the title when the item has no image of its own.

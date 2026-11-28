@@ -42,8 +42,7 @@ internal static class SiteLogo
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(media);
-        return path.StartsWith("/media/", StringComparison.Ordinal)
-            && path["/media/".Length..] is var name
+        return MediaAddress.NameOf(path) is { } name
             && Extensions.Contains(Path.GetExtension(name))
             && media.Has(name);
     }
@@ -75,7 +74,7 @@ internal static class SiteLogo
     /// <param name="builtIn">The built-in logo's address.</param>
     /// <returns>The address.</returns>
     public static string Mark(SiteSettings site, string builtIn) =>
-        Name(site) is { } name ? IsSvg(name) ? "/media/" + name : Icon(name, 192) : builtIn;
+        Name(site) is { } name ? IsSvg(name) ? MediaAddress.Of(name) : Icon(name, 192) : builtIn;
 
     /// <summary>Maps <c>GET /site-icon/{key}/{size}.png</c>.</summary>
     /// <param name="app">The app.</param>
@@ -150,8 +149,7 @@ internal static class SiteLogo
         }
     }
 
-    private static string? MediaName(string? path) =>
-        path is { Length: > 7 } && path.StartsWith("/media/", StringComparison.Ordinal) ? path["/media/".Length..] : null;
+    private static string? MediaName(string? path) => MediaAddress.NameOf(path);
 
     // The content hash the stored name starts with.
     private static string Key(string name) => name[..Math.Max(0, name.IndexOf('-', StringComparison.Ordinal))];

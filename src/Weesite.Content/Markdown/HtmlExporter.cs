@@ -8,6 +8,7 @@ using Markdig.Extensions.Tables;
 using Markdig.Extensions.TaskLists;
 using Markdig.Syntax;
 using Markdig.Syntax.Inlines;
+using Weesite.Content.Media;
 
 namespace Weesite.Content.Markdown;
 
@@ -442,7 +443,7 @@ public static class HtmlExporter
             // In a bundle, the site's own images point at their copy in the zip.
             var address = new Uri(source);
             if (bundled is not null && address.IsAbsoluteUri && Uri.Compare(address, canonical, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0
-                && address.AbsolutePath.StartsWith("/media/", StringComparison.Ordinal) && Uri.UnescapeDataString(address.AbsolutePath["/media/".Length..]) is var name && bundled(name))
+                && address.AbsolutePath.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal) && Uri.UnescapeDataString(address.AbsolutePath[MediaAddress.Prefix.Length..]) is var name && bundled(name))
             {
                 if (!_images.Contains(name))
                 {

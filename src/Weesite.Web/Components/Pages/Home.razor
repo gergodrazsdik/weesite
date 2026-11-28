@@ -1,4 +1,5 @@
 @page "/"
+@using Weesite.Content.Media
 @inject ContentCatalogProvider Content
 @inject IStringLocalizer<PublicResource> T
 
@@ -114,13 +115,13 @@
             ($"/images/banner-{theme.Item1}.webp", "(min-width: 40.0625rem)" + theme.Item2),
         });
 
-    private string? Banner => Site.Banner is { Length: > 0 } b && (b == "none" || b.StartsWith("/media/", StringComparison.Ordinal)) ? b : null;
+    private string? Banner => Site.Banner is { Length: > 0 } b && (b == "none" || b.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal)) ? b : null;
 
     // The home page photo (T-0117), as its smallest resized copy when there is one: the frame is
     // 92 px. Null without a photo, or when the image is gone from Media.
-    private string? Photo => Site.HomePhoto is { } path && path.StartsWith("/media/", StringComparison.Ordinal)
-        && Content.Current.Media.Find(path["/media/".Length..]) is { } info
-            ? info.Variants.Count > 0 ? "/media/" + info.Variants[0].Name : path
+    private string? Photo => Site.HomePhoto is { } path && MediaAddress.NameOf(path) is { } name
+        && Content.Current.Media.Find(name) is { } info
+            ? info.Variants.Count > 0 ? MediaAddress.Of(info.Variants[0].Name) : path
             : null;
 
     private IReadOnlyList<SiteLink> Links =>

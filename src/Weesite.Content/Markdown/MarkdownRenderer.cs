@@ -452,8 +452,8 @@ public sealed partial class MarkdownRenderer
             noAlt(link, $"image {link.Url} has no alt text");
         }
 
-        if (url.StartsWith("/media/", StringComparison.Ordinal) && media is not null
-            && !media.Has(url["/media/".Length..].Split('?', '#')[0]))
+        if (url.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal) && media is not null
+            && !(MediaAddress.NameOfLink(url) is { } name && media.Has(name)))
         {
             problem(link, $"{(link.IsImage ? "image" : "file")} {url} isn't in Media");
         }
@@ -499,14 +499,7 @@ public sealed partial class MarkdownRenderer
             path = end < 0 || authority[end] is '?' or '#' ? "/" : authority[end..];
         }
 
-        path = path.Split('?', '#')[0];
-        if (!path.StartsWith("/media/", StringComparison.Ordinal))
-        {
-            return false;
-        }
-
-        var name = path["/media/".Length..];
-        return name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', '%']) < 0;
+        return MediaAddress.NameOfLink(path) is not null;
     }
 
     // A fence's first word that's a file name, not a language: filename="…" or title="…".
@@ -548,7 +541,7 @@ public sealed partial class MarkdownRenderer
     /// </summary>
     private sealed class ResponsiveImageRenderer(MediaLookups media) : LinkInlineRenderer
     {
-        private const string Prefix = "/media/";
+        private const string Prefix = MediaAddress.Prefix;
 
         // The reading column is about 42rem wide (T-0036); narrower screens use the full width.
         private const string Sizes = "(min-width: 44rem) 42rem, 100vw";

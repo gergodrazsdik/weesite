@@ -102,6 +102,9 @@ internal sealed record VectorFile(string Model, int Dimensions, Dictionary<strin
 /// <param name="logger">Logs files it skips.</param>
 public sealed partial class BlobVectorStore(BlobServiceClient blobs, ILogger<BlobVectorStore>? logger = null) : IVectorStore
 {
+    /// <summary>The private Blob container the vectors are in; a site reset deletes it (T-0207).</summary>
+    public const string ContainerName = "index";
+
     // Downloads at once while loading: a reload reads only the files that changed, but the first
     // load reads them all.
     private const int Downloads = 8;
@@ -110,7 +113,7 @@ public sealed partial class BlobVectorStore(BlobServiceClient blobs, ILogger<Blo
     // vectors again, and most files haven't changed (F-0111).
     private readonly ConcurrentDictionary<string, (ETag Version, IReadOnlyDictionary<string, float[]> Vectors)> _read = new(StringComparer.Ordinal);
 
-    private BlobContainerClient Container => blobs.GetBlobContainerClient("index");
+    private BlobContainerClient Container => blobs.GetBlobContainerClient(ContainerName);
 
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, IReadOnlyDictionary<string, float[]>>> LoadAsync(string model, CancellationToken cancellationToken)

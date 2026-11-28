@@ -14,7 +14,7 @@ namespace Weesite.Content.Media;
 public sealed record MediaItem(string Name, bool IsImage, int? Width = null, int? Height = null, bool IsArchived = false, string? Alt = null)
 {
     /// <summary>Gets the path the site serves it at, such as <c>/media/1a2b3c4d5e6f-photo.jpg</c>.</summary>
-    public string Path => "/media/" + Name;
+    public string Path => MediaAddress.Of(Name);
 }
 
 /// <summary>What happened to an upload: <see cref="MediaUploaded"/> or <see cref="MediaRejected"/>.</summary>
