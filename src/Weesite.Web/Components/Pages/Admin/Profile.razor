@@ -70,8 +70,6 @@
     // The apps this editor allowed (ADR 0007).
     private IReadOnlyList<ConnectedApps.App> Apps { get; set; } = [];
 
-    // Whether the form came from the store rather than a post.
-    private bool Loaded { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

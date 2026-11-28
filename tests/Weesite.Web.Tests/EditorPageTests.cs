@@ -259,21 +259,6 @@ internal sealed partial class EditorPageTests(SharedSite shared)
     }
 
     [Test]
-    [Arguments("The title is missing.", "title")]
-    [Arguments("The slug 'x' is reserved for the site.", "slug")]
-    [Arguments("The update date isn't a date such as 2026-11-09.", "updated")]
-    [Arguments("The date isn't a date such as 2026-11-09.", "date")]
-    [Arguments("A scheduled item needs a publish time (publish_at).", "publish-at")]
-    [Arguments("A scheduled item needs a time in Publish at, such as 2026-11-10 09:00.", "publish-at")]
-    [Arguments("Publish at: the clocks skip that time in the site's time zone (summer time starts): choose another, such as an hour later.", "publish-at")]
-    [Arguments("The language must be a code such as en, en-GB or hu.", "language")]
-    [Arguments("The tag 'A b' isn't lowercase letters, digits and single hyphens.", "tags")]
-    [Arguments("Every image needs a description (alt text) in its brackets", "body")]
-    [Arguments("Someone saved this since you opened it.", null)]
-    public async Task Errors_name_their_field(string message, string? field) =>
-        await Assert.That(EditorErrors.FieldOf(message)).IsEqualTo(field);
-
-    [Test]
     public async Task An_author_writes_and_publishes_a_post()
     {
         using var copy = new SiteCopy();

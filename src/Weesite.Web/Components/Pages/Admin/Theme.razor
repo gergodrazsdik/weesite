@@ -122,8 +122,6 @@
     // The pairs and minimums for ws-theme-editor, so the live check matches the server's.
     private static string PairsJson { get; } = JsonSerializer.Serialize(ThemePalette.Pairs.Select(p => new { fg = p.Foreground, bg = p.Background, min = p.Minimum }));
 
-    // Whether the form came from the store rather than a post.
-    private bool Loaded { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

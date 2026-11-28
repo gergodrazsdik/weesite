@@ -88,6 +88,7 @@ internal sealed class ContentEditorTests
 
         await Assert.That(outcome).IsTypeOf<ContentInvalid>();
         await Assert.That(((ContentInvalid)outcome).Message).Contains("The text can be at most");
+        await Assert.That(((ContentInvalid)outcome).Field).IsEqualTo(ContentField.Body);
     }
 
     [Test]
@@ -199,6 +200,12 @@ internal sealed class ContentEditorTests
 
         await Assert.That(((ContentInvalid)duplicate).Message).Contains("already used by");
         await Assert.That(((ContentInvalid)reserved).Message).Contains("reserved");
+
+        // Each names its field, for the editor to mark (T-0209).
+        await Assert.That(((ContentInvalid)duplicate).Field).IsEqualTo(ContentField.Slug);
+        await Assert.That(((ContentInvalid)reserved).Field).IsEqualTo(ContentField.Slug);
+        await Assert.That(((ContentInvalid)unscheduled).Field).IsEqualTo(ContentField.PublishAt);
+        await Assert.That(((ContentInvalid)badSlug).Field).IsEqualTo(ContentField.Slug);
         await Assert.That(((ContentInvalid)unscheduled).Message).Contains("needs a publish time (publish_at)");
         await Assert.That(((ContentInvalid)badSlug).Message).Contains("isn't lowercase letters");
     }

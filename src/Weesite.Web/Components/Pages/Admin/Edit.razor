@@ -5,13 +5,11 @@
 @using Weesite.Content.Sources
 @using Weesite.Web.Admin
 @attribute [Authorize(Policy = EditorClaims.EditorPolicy)]
+@inherits AdminFormPage
 @inject ContentCatalogProvider Content
 @inject ContentEditor Editor
 @inject MarkdownRenderer Renderer
 @inject CodeHighlighter Highlighter
-@inject NavigationManager Navigation
-@inject TimeProvider Time
-@inject IAuditLog Audit
 @inject AuthorProfiles Profiles
 @inject IStringLocalizer<AdminResource> T
 
@@ -26,7 +24,7 @@
 @if (Form is not null)
 {
     <EditForm Model="Form" FormName="editor" OnSubmit="SubmitAsync" method="post" class="editor" data-unsaved="@(Unsaved ? "true" : null)" data-time-zone="@SiteTime.IanaId(Content.Current.Site.Zone)" data-clock="@(Content.Current.Site.TwelveHour ? SiteTime.Clock12 : SiteTime.Clock24)" Context="editContext">
-        @{ MarkInvalid(editContext); }
+        @{ FieldError.Mark(editContext, Form, ErrorAt, IsError ? Message : null); }
         <input type="hidden" name="Form.Path" value="@Form.Path" />
         <input type="hidden" name="Form.ETag" value="@Form.ETag" />
         <input type="hidden" name="Form.Kind" value="@Form.Kind" />
@@ -323,12 +321,6 @@
     [SupplyParameterFromQuery(Name = "version")]
     public string? Version { get; set; }
 
-    /// <summary>Gets or sets whether the last action saved.</summary>
-    // "Saved." after the redirect, in TempData rather than the address: a reload doesn't show it again
-    // (T-0122).
-    [SupplyParameterFromTempData(Name = "saved")]
-    public string? Saved { get; set; }
-
     /// <summary>Gets or sets whether the last save created the item, so its unsaved text as a new item is cleared.</summary>
     [SupplyParameterFromTempData(Name = "created")]
     public string? Created { get; set; }
@@ -358,9 +350,6 @@
     [SupplyParameterFromForm(FormName = "editor")]
     public string? Action { get; set; }
 
-    [CascadingParameter]
-    private HttpContext? HttpContext { get; set; }
-
     private bool IsPage => Form?.Kind == "page";
 
     // What the public pages write after an item's title in <title>.
@@ -373,9 +362,8 @@
         ? (IsPage ? T["NewPage"] : T["NewPost"])
         : T["EditTitle", Form!.Title];
 
-    private string? Message { get; set; }
-
-    private bool IsError { get; set; }
+    // The field the error is about, given where it was found (T-0209).
+    private ContentField ErrorField { get; set; }
 
     // The message says the save went through: the focus goes to it (U-31).
     private bool SavedNotice { get; set; }
@@ -410,9 +398,6 @@
 
     // Whether a save was refused or its item is gone (F-0087).
     private bool Refused { get; set; }
-
-    // Whether the form came from the store rather than a post.
-    private bool Loaded { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
@@ -539,10 +524,10 @@
         form.AuthorId = user.IsInRole(nameof(EditorRole.Admin)) ? stored?.Draft.AuthorId ?? EditorRights.AuthorId(user) : EditorRights.AuthorId(user);
         form.RedirectFrom = stored is null ? null : string.Join(",", stored.Draft.RedirectFrom);
 
-        var draft = form.ToDraft(out var error, Content.Current.Site.Zone);
+        var draft = form.ToDraft(out var error, out var field, Content.Current.Site.Zone);
         if (draft is null)
         {
-            (Message, IsError) = (error, true);
+            (Message, IsError, ErrorField) = (error, true, field);
             return true;
         }
 
@@ -551,23 +536,20 @@
         {
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174); the page says so.
-                Saved = "unchanged";
-                Navigation.NavigateTo($"/admin/edit?path={Uri.EscapeDataString(same.Path)}");
+                await SavedAsync("item-saved", same.Path, $"/admin/edit?path={Uri.EscapeDataString(same.Path)}", SettingsSaveResult.Unchanged);
                 return false;
             case ContentSaved saved:
-                // The same actions as over MCP, without its prefix (F-0077): who created, saved,
-                // published, scheduled, unpublished, archived or restored what.
-                var email = EditorClaims.Email(user);
-                await Audit.WriteAsync(new AuditEntry(Time.GetUtcNow(), email, AuditAction(isNew, stored, draft), saved.Path), CancellationToken.None);
-
                 // An editor signed in before profiles came from the sign-in gets theirs with the
                 // first save, so the post has a byline (F-0088).
                 if (user.FindFirst(System.Security.Claims.ClaimTypes.Email) is not null)
                 {
-                    await SignIn.EnsureProfileAsync(Profiles, email, EditorClaims.ProvidedName(user), cancel);
+                    await SignIn.EnsureProfileAsync(Profiles, EditorClaims.Email(user), EditorClaims.ProvidedName(user), cancel);
                 }
-                (Saved, Created) = ("1", isNew ? "1" : null);
-                Navigation.NavigateTo($"/admin/edit?path={Uri.EscapeDataString(saved.Path)}");
+
+                // The same actions as over MCP, without its prefix (F-0077): who created, saved,
+                // published, scheduled, unpublished, archived or restored what.
+                Created = isNew ? "1" : null;
+                await SavedAsync(AuditAction(isNew, stored, draft), saved.Path, $"/admin/edit?path={Uri.EscapeDataString(saved.Path)}");
                 return false;
             case ContentConflict:
                 // The page now holds the saved version's tag, so the merged text can be saved over
@@ -576,7 +558,7 @@
                 (Message, IsError, Conflict) = (T["ConflictMessage"], true, true);
                 return true;
             case ContentInvalid invalid:
-                (Message, IsError) = (invalid.Message, true);
+                (Message, IsError, ErrorField) = (invalid.Message, true, invalid.Field);
                 return true;
             default:
                 return true;
@@ -584,12 +566,29 @@
     }
 
     // The field the error is about, marked invalid and linked from the message (F-0081).
-    private string? InvalidField => IsError ? EditorErrors.FieldOf(Message) : null;
+    private string? InvalidField => IsError ? ErrorField switch
+    {
+        ContentField.Title => "title",
+        ContentField.Summary => "summary",
+        ContentField.Slug => "slug",
+        ContentField.Date => "date",
+        ContentField.Updated => "updated",
+        ContentField.PublishAt => "publish-at",
+        ContentField.Language => "language",
+        ContentField.Tags => "tags",
+        ContentField.Body => "body",
+        _ => null,
+    } : null;
+
+    // The field with the form property behind it: Blazor's inputs set aria-invalid and the
+    // "invalid" class from the form's validation messages (and drop an aria-invalid given by hand).
+    private FieldError? ErrorAt => InvalidField is { } id ? new FieldError(id, FieldProperties.GetValueOrDefault(id)) : null;
 
     // The form property behind each field id.
     private static readonly Dictionary<string, string> FieldProperties = new(StringComparer.Ordinal)
     {
         ["title"] = nameof(EditorForm.Title),
+        ["summary"] = nameof(EditorForm.Summary),
         ["slug"] = nameof(EditorForm.Slug),
         ["date"] = nameof(EditorForm.Date),
         ["updated"] = nameof(EditorForm.Updated),
@@ -598,21 +597,6 @@
         ["tags"] = nameof(EditorForm.Tags),
         ["body"] = nameof(EditorForm.Body),
     };
-
-    private ValidationMessageStore? _invalid;
-
-    // Blazor's inputs set aria-invalid and the "invalid" class from the form's validation
-    // messages (and drop an aria-invalid given by hand), so the error goes there.
-    private void MarkInvalid(EditContext context)
-    {
-        if (_invalid is not null || InvalidField is not { } field || !FieldProperties.TryGetValue(field, out var property))
-        {
-            return;
-        }
-
-        _invalid = new ValidationMessageStore(context);
-        _invalid.Add(context.Field(property), Message!);
-    }
 
     // item-created, status-<new status> when the status changed, item-restored for an earlier
     // version saved again, otherwise item-saved.

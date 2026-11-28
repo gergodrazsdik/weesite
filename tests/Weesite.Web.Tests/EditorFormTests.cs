@@ -49,10 +49,10 @@ internal sealed class EditorFormTests
         form.Status = "scheduled";
         form.PublishAt = publishAt;
 
-        var draft = form.ToDraft(out var error);
+        var draft = form.ToDraft(out var error, out var field);
 
         await Assert.That(draft).IsNull();
         await Assert.That(error).IsEqualTo(message);
-        await Assert.That(EditorErrors.FieldOf(error)).IsEqualTo("publish-at");
+        await Assert.That(field).IsEqualTo(ContentField.PublishAt);
     }
 }

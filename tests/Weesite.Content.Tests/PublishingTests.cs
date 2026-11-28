@@ -35,6 +35,24 @@ internal sealed class PublishingTests
         await Assert.That(Parse("a", extra).Error).Contains(message);
 
     [Test]
+    [Arguments("kind: note\n", ContentField.Kind)]
+    [Arguments("title: \"\"\n", ContentField.Title)]
+    [Arguments("updated: soon\n", ContentField.Updated)]
+    [Arguments("tags: [A b]\n", ContentField.Tags)]
+    [Arguments("redirect_from: [Old One]\n", ContentField.RedirectFrom)]
+    [Arguments("status: secret\n", ContentField.Status)]
+    [Arguments("status: scheduled\n", ContentField.PublishAt)]
+    [Arguments("status: scheduled\npublish_at: tomorrow\n", ContentField.PublishAt)]
+    public async Task A_parse_error_names_its_field(string extra, ContentField field)
+    {
+        // T-0209: the editor marks the field it's given, not one guessed from the message.
+        var result = Parse("a", extra);
+
+        await Assert.That(result).IsTypeOf<ParseFailure>();
+        await Assert.That(((ParseFailure)result).Field).IsEqualTo(field);
+    }
+
+    [Test]
     [Arguments("2026-11-10T09:00:00Z", true)]
     [Arguments("2026-11-10T09:00:00z", true)]
     [Arguments(" 2026-11-10T09:00:00+01:00 ", true)]

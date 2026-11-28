@@ -41,6 +41,14 @@ public abstract class AdminFormPage : ComponentBase
     /// <summary>Gets or sets a value indicating whether <see cref="Message"/> is an error.</summary>
     private protected bool IsError { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the form came from the store rather than a post. A
+    /// page loads the form in <c>OnInitializedAsync</c> and saves only in its form's
+    /// <c>OnSubmit</c>, which this keeps from running for a load: saving there means the form has
+    /// rendered before the redirect, so the redirect stands (F-0046).
+    /// </summary>
+    private protected bool Loaded { get; set; }
+
     /// <summary>Shows "Saved." when the page was reached by a save, once: TempData keeps what the property holds when the request ends.</summary>
     /// <param name="text">The message.</param>
     /// <param name="unchanged">The message when the save found nothing changed (F-0175).</param>

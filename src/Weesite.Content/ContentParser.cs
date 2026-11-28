@@ -21,7 +21,8 @@ public sealed record ParsedItem(ContentItem Content) : ParseResult;
 
 /// <summary>A file that didn't parse, and is skipped.</summary>
 /// <param name="Reason">Why, <c>path: reason</c>.</param>
-public sealed record ParseFailure(string Reason) : ParseResult;
+/// <param name="Field">The field it's about, if one (T-0209).</param>
+public sealed record ParseFailure(string Reason, ContentField Field = ContentField.None) : ParseResult;
 
 /// <summary>Parses Markdown files with front matter into content items.</summary>
 public static class ContentParser
@@ -48,7 +49,7 @@ public static class ContentParser
 
         if (body.Length > ContentDraft.MaxBodyLength)
         {
-            return Fail(sourcePath, $"The text is longer than {ContentDraft.MaxBodyLength:N0} characters ({body.Length:N0}).");
+            return Fail(sourcePath, $"The text is longer than {ContentDraft.MaxBodyLength:N0} characters ({body.Length:N0}).", ContentField.Body);
         }
 
         var kind = fm.Kind switch
@@ -59,56 +60,56 @@ public static class ContentParser
         };
         if (kind is null)
         {
-            return Fail(sourcePath, $"The kind (kind) must be post or page, not '{fm.Kind}'.");
+            return Fail(sourcePath, $"The kind (kind) must be post or page, not '{fm.Kind}'.", ContentField.Kind);
         }
 
         if (string.IsNullOrWhiteSpace(fm.Title))
         {
-            return Fail(sourcePath, "The title is missing.");
+            return Fail(sourcePath, "The title is missing.", ContentField.Title);
         }
 
         // A page may have no slug: a special page, shown only where Site settings put it (T-0159).
         var special = kind == ContentKind.Page && string.IsNullOrEmpty(fm.Slug);
         if (!special && !Slugs.IsValid(fm.Slug))
         {
-            return Fail(sourcePath, $"The slug '{fm.Slug}' isn't lowercase letters, digits and single hyphens.");
+            return Fail(sourcePath, $"The slug '{fm.Slug}' isn't lowercase letters, digits and single hyphens.", ContentField.Slug);
         }
 
         var (date, dateOk) = Day(fm.Date);
         if (!dateOk)
         {
-            return Fail(sourcePath, $"The date '{fm.Date}' isn't a date such as 2026-11-09.");
+            return Fail(sourcePath, $"The date '{fm.Date}' isn't a date such as 2026-11-09.", ContentField.Date);
         }
 
         var (updated, updatedOk) = Day(fm.Updated);
         if (!updatedOk)
         {
-            return Fail(sourcePath, $"The update date (updated) '{fm.Updated}' isn't a date such as 2026-11-09.");
+            return Fail(sourcePath, $"The update date (updated) '{fm.Updated}' isn't a date such as 2026-11-09.", ContentField.Updated);
         }
 
         if (kind == ContentKind.Post && date is null)
         {
-            return Fail(sourcePath, "A post needs a date.");
+            return Fail(sourcePath, "A post needs a date.", ContentField.Date);
         }
 
         // An empty entry (`tags: [a, ~]`) is null: a problem with the file, not an error (F-0108).
         if (fm.Tags?.Any(t => t is null) == true || fm.RedirectFrom?.Any(p => p is null) == true)
         {
-            return Fail(sourcePath, "A list in the front matter (tags or redirect_from) has an empty entry.");
+            return Fail(sourcePath, "A list in the front matter (tags or redirect_from) has an empty entry.", ContentField.Tags);
         }
 
         var tags = (fm.Tags ?? []).Select(t => t.Trim()).ToList();
         var badTag = tags.FirstOrDefault(t => !Slugs.IsValid(t));
         if (badTag is not null)
         {
-            return Fail(sourcePath, $"The tag '{badTag}' isn't lowercase letters, digits and single hyphens.");
+            return Fail(sourcePath, $"The tag '{badTag}' isn't lowercase letters, digits and single hyphens.", ContentField.Tags);
         }
 
         var previous = fm.RedirectFrom ?? [];
         var badPrevious = previous.FirstOrDefault(p => !Slugs.IsValid(p));
         if (badPrevious is not null)
         {
-            return Fail(sourcePath, $"The earlier address (redirect_from) '{badPrevious}' isn't a valid slug.");
+            return Fail(sourcePath, $"The earlier address (redirect_from) '{badPrevious}' isn't a valid slug.", ContentField.RedirectFrom);
         }
 
         var status = fm.Status?.Trim() switch
@@ -121,7 +122,7 @@ public static class ContentParser
         };
         if (status is null)
         {
-            return Fail(sourcePath, $"The status must be published, draft, scheduled or archived, not '{fm.Status}'.");
+            return Fail(sourcePath, $"The status must be published, draft, scheduled or archived, not '{fm.Status}'.", ContentField.Status);
         }
 
         DateTimeOffset? publishAt = null;
@@ -129,7 +130,7 @@ public static class ContentParser
         {
             if (!TryParsePublishAt(at, out var parsed))
             {
-                return Fail(sourcePath, $"The publish time (publish_at) '{at}' isn't a time with an offset, such as 2026-11-10T09:00:00Z.");
+                return Fail(sourcePath, $"The publish time (publish_at) '{at}' isn't a time with an offset, such as 2026-11-10T09:00:00Z.", ContentField.PublishAt);
             }
 
             publishAt = parsed;
@@ -137,7 +138,7 @@ public static class ContentParser
 
         if (status == ContentStatus.Scheduled && publishAt is null)
         {
-            return Fail(sourcePath, "A scheduled item needs a publish time (publish_at).");
+            return Fail(sourcePath, "A scheduled item needs a publish time (publish_at).", ContentField.PublishAt);
         }
 
         var item = new ContentItem(kind.Value, fm.Slug ?? "", fm.Title.Trim(), fm.Lang ?? defaultLanguage, body, sourcePath)
@@ -159,7 +160,7 @@ public static class ContentParser
         return new ParsedItem(item);
     }
 
-    private static ParseFailure Fail(string sourcePath, string reason) => new($"{sourcePath}: {reason}");
+    private static ParseFailure Fail(string sourcePath, string reason, ContentField field = ContentField.None) => new($"{sourcePath}: {reason}", field);
 
     /// <summary>Gets a parse error without the file's path in front, for an editor or an app.</summary>
     /// <param name="error">The error, <c>path: reason</c>.</param>

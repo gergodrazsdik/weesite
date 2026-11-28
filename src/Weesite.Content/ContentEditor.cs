@@ -16,7 +16,8 @@ public sealed record ContentConflict : SaveOutcome;
 
 /// <summary>The draft isn't valid; nothing was written.</summary>
 /// <param name="Message">What's wrong.</param>
-public sealed record ContentInvalid(string Message) : SaveOutcome;
+/// <param name="Field">The field it's about, if one, for the editor to mark (T-0209).</param>
+public sealed record ContentInvalid(string Message, ContentField Field = ContentField.None) : SaveOutcome;
 
 /// <summary>An item opened for editing.</summary>
 /// <param name="Path">Its path in the content store.</param>
@@ -141,12 +142,12 @@ public sealed class ContentEditor(
         // As the editor's counter says: search engines show about 160 characters (F-0125).
         if (draft.Summary?.Length > ContentDraft.MaxSummaryLength)
         {
-            return new ContentInvalid($"The summary can be at most {ContentDraft.MaxSummaryLength} characters; this one has {draft.Summary.Length}. Search engines and feeds show about that many.");
+            return new ContentInvalid($"The summary can be at most {ContentDraft.MaxSummaryLength} characters; this one has {draft.Summary.Length}. Search engines and feeds show about that many.", ContentField.Summary);
         }
 
         if (draft.Body.Length > ContentDraft.MaxBodyLength)
         {
-            return new ContentInvalid($"The text can be at most {ContentDraft.MaxBodyLength:N0} characters; this one has {draft.Body.Length:N0}. Split it into parts.");
+            return new ContentInvalid($"The text can be at most {ContentDraft.MaxBodyLength:N0} characters; this one has {draft.Body.Length:N0}. Split it into parts.", ContentField.Body);
         }
 
         // An item that has more from before keeps them until edited (a status change still saves),
@@ -154,31 +155,31 @@ public sealed class ContentEditor(
         var tags = draft.Tags.Distinct(StringComparer.Ordinal).Count();
         if (tags > ContentDraft.MaxTags && !(before is not null && draft.Tags.All(before.Tags.Contains)))
         {
-            return new ContentInvalid($"An item can have at most {ContentDraft.MaxTags} tags; this one has {tags}. Keep the ones that say most about it.");
+            return new ContentInvalid($"An item can have at most {ContentDraft.MaxTags} tags; this one has {tags}. Keep the ones that say most about it.", ContentField.Tags);
         }
 
         if (draft.Slug.Length > Slugs.MaxLength)
         {
-            return new ContentInvalid($"The slug can be at most {Slugs.MaxLength} characters long; this one has {draft.Slug.Length}.");
+            return new ContentInvalid($"The slug can be at most {Slugs.MaxLength} characters long; this one has {draft.Slug.Length}.", ContentField.Slug);
         }
 
         var reserved = draft.Kind == ContentKind.Page ? Slugs.Reserved : Slugs.ReservedForPosts;
         if (reserved.Contains(draft.Slug) && !(before?.Slug == draft.Slug && Slugs.SpecialAddresses.Contains(draft.Slug)))
         {
-            return new ContentInvalid($"The slug '{draft.Slug}' is reserved for the site.");
+            return new ContentInvalid($"The slug '{draft.Slug}' is reserved for the site.", ContentField.Slug);
         }
 
         var target = path ?? await NewPathAsync(draft, catalog, cancellationToken);
         if (target is null)
         {
-            return new ContentInvalid($"The slug '{draft.Slug}' was used by an item saved a moment ago on another server; choose another, or reload to see it.");
+            return new ContentInvalid($"The slug '{draft.Slug}' was used by an item saved a moment ago on another server; choose another, or reload to see it.", ContentField.Slug);
         }
 
         var text = draft.ToMarkdown();
         var parsed = ContentParser.Parse(target, text, catalog.Site.Language);
         if (parsed.Error is { } error)
         {
-            return new ContentInvalid(ContentParser.Reason(error));
+            return new ContentInvalid(ContentParser.Reason(error), parsed is ParseFailure failed ? failed.Field : ContentField.None);
         }
 
         // Every image needs a description (brief, Images and attachments).
@@ -189,7 +190,7 @@ public sealed class ContentEditor(
         var missingAlt = renderer.Render(parsed.Item!.Markdown, catalog.Media, firstLine + skipped).MissingAlt;
         if (missingAlt.Count > 0)
         {
-            return new ContentInvalid($"Every image needs a description (alt text) in its brackets: ![what it shows](/media/...). Missing: {string.Join("; ", missingAlt)}.");
+            return new ContentInvalid($"Every image needs a description (alt text) in its brackets: ![what it shows](/media/...). Missing: {string.Join("; ", missingAlt)}.", ContentField.Body);
         }
 
         var others = catalog.Posts.Concat(catalog.Pages).Concat(catalog.Unpublished).Where(i => i.Kind == draft.Kind && i.SourcePath != target).ToList();
@@ -198,7 +199,7 @@ public sealed class ContentEditor(
         {
             return new ContentInvalid(mayEdit is null || mayEdit(taken)
                 ? $"The slug '{draft.Slug}' is already used by \"{taken.Title}\"."
-                : $"The slug '{draft.Slug}' is already used by another item.");
+                : $"The slug '{draft.Slug}' is already used by another item.", ContentField.Slug);
         }
 
         // An earlier slug keeps leading to the item that had it: only an editor who may change that
@@ -206,7 +207,7 @@ public sealed class ContentEditor(
         if (draft.Slug.Length > 0 && mayEdit is not null
             && others.FirstOrDefault(i => i.PreviousSlugs.Contains(draft.Slug, StringComparer.Ordinal)) is { } holder && !mayEdit(holder))
         {
-            return new ContentInvalid($"The slug '{draft.Slug}' still leads to another item, which had it before; choose another.");
+            return new ContentInvalid($"The slug '{draft.Slug}' still leads to another item, which had it before; choose another.", ContentField.Slug);
         }
 
         // The version opened already says this: a write would only add a version that's the same as

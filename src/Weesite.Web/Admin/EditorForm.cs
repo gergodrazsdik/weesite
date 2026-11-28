@@ -152,10 +152,28 @@ public sealed class EditorForm
     /// <param name="error">What's malformed, if anything.</param>
     /// <param name="zone">The site's time zone, which the publish time is typed in; UTC when null.</param>
     /// <returns>The draft, or null with <paramref name="error"/> set.</returns>
-    public ContentDraft? ToDraft(out string? error, TimeZoneInfo? zone = null)
+    public ContentDraft? ToDraft(out string? error, TimeZoneInfo? zone = null) => ToDraft(out error, out _, zone);
+
+    /// <summary>Reads the form into a draft, as <see cref="ToDraft(out string?, TimeZoneInfo?)"/>, with the field an error is about (T-0209).</summary>
+    /// <param name="error">What's malformed, if anything.</param>
+    /// <param name="field">The field it's about.</param>
+    /// <param name="zone">The site's time zone, which the publish time is typed in; UTC when null.</param>
+    /// <returns>The draft, or null with <paramref name="error"/> set.</returns>
+    public ContentDraft? ToDraft(out string? error, out ContentField field, TimeZoneInfo? zone = null)
     {
         string? problem = null;
-        DateOnly? Day(string? value, string field)
+        var problemField = ContentField.None;
+
+        // The first problem found is the one the page shows, with its field.
+        void Problem(string message, ContentField about)
+        {
+            if (problem is null)
+            {
+                (problem, problemField) = (message, about);
+            }
+        }
+
+        DateOnly? Day(string? value, string label, ContentField about)
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -167,19 +185,19 @@ public sealed class EditorForm
                 return day;
             }
 
-            problem ??= $"The {field} isn't a date such as 2026-11-09.";
+            Problem($"The {label} isn't a date such as 2026-11-09.", about);
             return null;
         }
 
-        var date = Day(Date, "date");
-        var updated = Day(Updated, "update date");
+        var date = Day(Date, "date", ContentField.Date);
+        var updated = Day(Updated, "update date", ContentField.Updated);
         DateTimeOffset? publishAt = null;
         // Read only for a scheduled item: a half-typed time left behind after picking another
         // status is ignored, as the hidden field is (F-0114). The messages name the field by its
         // label, Publish at, not the front matter's publish_at (U-44).
         if (Status == "scheduled" && string.IsNullOrWhiteSpace(PublishAt))
         {
-            problem ??= "A scheduled item needs a time in Publish at, such as 2026-11-10 09:00.";
+            Problem("A scheduled item needs a time in Publish at, such as 2026-11-10 09:00.", ContentField.PublishAt);
         }
         else if (Status == "scheduled")
         {
@@ -192,21 +210,21 @@ public sealed class EditorForm
                 publishAt = SiteTime.FromLocal(at, zone ?? TimeZoneInfo.Utc);
                 if (publishAt is null)
                 {
-                    problem ??= "Publish at: the clocks skip that time in the site's time zone (summer time starts): choose another, such as an hour later.";
+                    Problem("Publish at: the clocks skip that time in the site's time zone (summer time starts): choose another, such as an hour later.", ContentField.PublishAt);
                 }
             }
             else
             {
-                problem ??= "Publish at isn't a date and time such as 2026-11-10 09:00.";
+                Problem("Publish at isn't a date and time such as 2026-11-10 09:00.", ContentField.PublishAt);
             }
         }
 
         if (!string.IsNullOrWhiteSpace(Language) && !SiteCulture.IsKnown(Language))
         {
-            problem ??= "The language must be a code such as en, en-GB or hu.";
+            Problem("The language must be a code such as en, en-GB or hu.", ContentField.Language);
         }
 
-        error = problem;
+        (error, field) = (problem, problemField);
         if (error is not null)
         {
             return null;
@@ -261,28 +279,4 @@ internal static class EditorRights
         user.IsInRole(nameof(EditorRole.Admin))
         || (user.IsInRole(nameof(EditorRole.Author)) && kind == ContentKind.Post
             && (isNew || string.Equals(authorId, AuthorId(user), StringComparison.Ordinal)));
-}
-
-/// <summary>
-/// The editor field an error is about (F-0081), from the message the form, the save or the
-/// parser gave, so the page can mark the field invalid and link to it.
-/// </summary>
-internal static class EditorErrors
-{
-    /// <summary>Gets the id of the field an error message is about.</summary>
-    /// <param name="message">The message.</param>
-    /// <returns>A field id such as <c>slug</c>, or null when the message isn't about one field.</returns>
-    public static string? FieldOf(string? message) => message switch
-    {
-        null => null,
-        _ when message.StartsWith("The title", StringComparison.Ordinal) => "title",
-        _ when message.Contains("slug", StringComparison.OrdinalIgnoreCase) => "slug",
-        _ when message.StartsWith("The update date", StringComparison.Ordinal) => "updated",
-        _ when message.StartsWith("The date", StringComparison.Ordinal) || message.StartsWith("A post needs a date", StringComparison.Ordinal) => "date",
-        _ when message.Contains("publish", StringComparison.OrdinalIgnoreCase) => "publish-at",
-        _ when message.StartsWith("The language", StringComparison.Ordinal) => "language",
-        _ when message.StartsWith("The tag ", StringComparison.Ordinal) => "tags",
-        _ when message.Contains("alt text", StringComparison.Ordinal) => "body",
-        _ => null,
-    };
 }
