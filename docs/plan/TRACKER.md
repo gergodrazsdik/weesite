@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0203, F-0268, Q-0010.
+Next free IDs: T-0203, F-0270, Q-0010.
 
 ## Now
 
@@ -77,6 +77,8 @@ Next free IDs: T-0203, F-0268, Q-0010.
 - [x] F-0265 `A_document_of_many_slow_blocks_renders_quickly` failed main's build after #527: it expected all 60 slow blocks highlighted within the document's 2 s budget, which held at 5 ms a block here but ran out after 57 on a CI runner busy with the other test projects (35 ms a block). It now checks the time, the first block's highlighting and every block's code — 2026-11-27, [#528](https://github.com/gergodrazsdik/weesite/pull/528)
 - [x] F-0266 `A_comment_sent_too_soon_is_refused_with_the_text_left_to_send_again` failed #530's build: it measured the 3 s minimum on the wall clock, and on a busy CI runner fetching the form and solving its proof took longer, so the comment went through. It now runs on a clock that stands still — 2026-11-27, [#533](https://github.com/gergodrazsdik/weesite/pull/533)
 - [x] F-0267 The mcp-test runner couldn't send its visitor comment since T-0188 (#502): it still solved the proof of work with one SHA-256 hash, not PBKDF2-SHA-256 at the challenge's cost; it now does as the site's script does, and refuses an algorithm it doesn't know (mcp-test run on test, 2026-11-28: 161 passed after the fix) — 2026-11-28, [#553](https://github.com/gergodrazsdik/weesite/pull/553)
+- [ ] F-0268 Prod's container restarted inside its replica four times in 14 days, with no stop event and no managed log line first: revision 43 at 2026-11-25 19:57 (3 s after a `set_status` publish and its reload), 2026-11-26 13:31 (idle) and 18:00 (2 s into an editor tool call that never logged its end), revision 44 at 2026-11-27 00:17. A native crash (highlighter or embedder) or the memory limit are the leads; find the exit reason first (found looking at the background workers, 2026-11-28)
+- [ ] F-0269 A digest stopped halfway is never finished: `DigestSender` claims the hour before it sends, and a shutdown (a deploy's revision swap) or a crash during the sends leaves the claim without the recipients still owed, so their mails aren't sent. The cancellation path should record the rest as owed, as a failed send does (F-0231) (found reading the background workers, 2026-11-28)
 
 ## Open questions
 
