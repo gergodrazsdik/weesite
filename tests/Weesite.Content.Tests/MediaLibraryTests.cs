@@ -91,6 +91,37 @@ internal sealed class MediaLibraryTests
     }
 
     [Test]
+    [Arguments("{\"archived\": [\"a.png\"], \"descriptions\": {\"a.png\": \"A blue")]
+    [Arguments("[\"a.png\"]")]
+    [Arguments("{\"archived\": \"a.png\"}")]
+    public async Task Unreadable_media_settings_are_never_written_over(string stored)
+    {
+        // F-0270: read as empty and written back, every description and archived name was lost.
+        using var site = new Site();
+        var file = Path.Combine(site.Root, "settings", "media.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, stored);
+
+        var archived = await site.Library.SetArchivedAsync("b.png", true, CancellationToken.None);
+        var described = await site.Library.SetDescriptionAsync("b.png", "A red square", CancellationToken.None);
+
+        await Assert.That(archived).IsEqualTo(SettingsSaveResult.Unreadable);
+        await Assert.That(described).IsEqualTo(SettingsSaveResult.Unreadable);
+        await Assert.That(await File.ReadAllTextAsync(file)).IsEqualTo(stored);
+    }
+
+    [Test]
+    public async Task Media_settings_say_whether_a_change_changed_anything()
+    {
+        using var site = new Site();
+
+        await Assert.That(await site.Library.SetArchivedAsync("b.png", true, CancellationToken.None)).IsEqualTo(SettingsSaveResult.Saved);
+        await Assert.That(await site.Library.SetArchivedAsync("b.png", true, CancellationToken.None)).IsEqualTo(SettingsSaveResult.Unchanged);
+        await Assert.That(await site.Library.SetDescriptionAsync("b.png", "A red square", CancellationToken.None)).IsEqualTo(SettingsSaveResult.Saved);
+        await Assert.That(await site.Library.SetDescriptionAsync("b.png", " A red square ", CancellationToken.None)).IsEqualTo(SettingsSaveResult.Unchanged);
+    }
+
+    [Test]
     public async Task An_image_named_as_another_kind_is_refused()
     {
         // T-0122: libvips picks its decoder from the content, so the name must match it.

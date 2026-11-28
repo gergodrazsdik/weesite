@@ -181,8 +181,8 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
     /// <param name="name">The file's name.</param>
     /// <param name="alt">The description; empty removes it.</param>
     /// <param name="cancellationToken">Stops the write.</param>
-    /// <returns>True when it's saved; false when someone else changed the file meanwhile, twice.</returns>
-    public Task<bool> SetDescriptionAsync(string name, string? alt, CancellationToken cancellationToken)
+    /// <returns>Saved; unchanged (it already said this); unreadable (the stored file doesn't parse: nothing written); or a conflict when someone else changed the file meanwhile, twice.</returns>
+    public Task<SettingsSaveResult> SetDescriptionAsync(string name, string? alt, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(name);
         var text = Tidy(alt);
@@ -281,8 +281,8 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
     /// <param name="name">The file's name.</param>
     /// <param name="archived">True to archive it, false to bring it back.</param>
     /// <param name="cancellationToken">Stops the write.</param>
-    /// <returns>True when it's saved; false when someone else changed the list meanwhile, twice.</returns>
-    public async Task<bool> SetArchivedAsync(string name, bool archived, CancellationToken cancellationToken)
+    /// <returns>Saved; unchanged (it already was); unreadable (the stored file doesn't parse: nothing written); or a conflict when someone else changed the list meanwhile, twice.</returns>
+    public async Task<SettingsSaveResult> SetArchivedAsync(string name, bool archived, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(name);
         var saved = await UpdateSettingsAsync((names, _) => archived ? names.Add(name) : names.Remove(name), cancellationToken);
@@ -291,15 +291,22 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
     }
 
     // Reads settings/media.json, changes it, and writes it back at the version read; once more if
-    // someone else wrote it meanwhile. The change says whether it changed anything.
-    private async Task<bool> UpdateSettingsAsync(Func<HashSet<string>, Dictionary<string, string>, bool> change, CancellationToken cancellationToken)
+    // someone else wrote it meanwhile. The change says whether it changed anything. A file that
+    // doesn't parse isn't empty: writing it back would drop every description and archived name, so
+    // nothing is written until someone fixes or restores it (F-0270, as F-0235 for the authors).
+    private async Task<SettingsSaveResult> UpdateSettingsAsync(Func<HashSet<string>, Dictionary<string, string>, bool> change, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            var (archived, descriptions, etag) = await ReadSettingsAsync(cancellationToken);
+            var (archived, descriptions, etag, readable) = await ReadSettingsAsync(cancellationToken);
+            if (!readable)
+            {
+                return SettingsSaveResult.Unreadable;
+            }
+
             if (!change(archived, descriptions))
             {
-                return true;
+                return SettingsSaveResult.Unchanged;
             }
 
             var settings = new MediaSettings(
@@ -308,31 +315,35 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
             var json = System.Text.Json.JsonSerializer.Serialize(settings, MediaJson);
             if (await content.WriteSettingsFileAsync(ContentContainers.MediaSettingsFile, json + "\n", etag, cancellationToken) is not null)
             {
-                return true;
+                return SettingsSaveResult.Saved;
             }
         }
 
-        return false;
+        return SettingsSaveResult.Conflict;
     }
 
-    private async Task<(HashSet<string> Archived, Dictionary<string, string> Descriptions, string? ETag)> ReadSettingsAsync(CancellationToken cancellationToken)
+    // What settings/media.json holds; unreadable when it's there but doesn't parse, which shows as
+    // nothing archived and no descriptions, and stops writes (F-0270).
+    private async Task<(HashSet<string> Archived, Dictionary<string, string> Descriptions, string? ETag, bool Readable)> ReadSettingsAsync(CancellationToken cancellationToken)
     {
         if (await content.ReadSettingsFileAsync(ContentContainers.MediaSettingsFile, cancellationToken) is not { } file)
         {
-            return ([], new(StringComparer.Ordinal), null);
+            return ([], new(StringComparer.Ordinal), null, true);
         }
 
         try
         {
             var settings = System.Text.Json.JsonSerializer.Deserialize<MediaSettings>(file.Text, MediaJson);
             return (
-                new HashSet<string>(settings?.Archived ?? [], StringComparer.Ordinal),
-                new Dictionary<string, string>(settings?.Descriptions ?? new Dictionary<string, string>(), StringComparer.Ordinal),
-                file.ETag);
+                new HashSet<string>(settings?.Archived?.Where(n => n is not null) ?? [], StringComparer.Ordinal),
+                new Dictionary<string, string>(settings?.Descriptions?.Where(d => d.Key is not null && d.Value is not null) ?? [], StringComparer.Ordinal),
+                file.ETag,
+                true);
         }
-        catch (System.Text.Json.JsonException)
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or InvalidOperationException)
         {
-            return ([], new(StringComparer.Ordinal), file.ETag);
+            // Not only JsonException: a shape the parser didn't foresee is just as unreadable (F-0235).
+            return ([], new(StringComparer.Ordinal), file.ETag, false);
         }
     }
 

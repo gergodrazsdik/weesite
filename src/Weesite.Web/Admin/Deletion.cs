@@ -138,7 +138,13 @@ internal static class Deletion
                 return Results.Redirect(list);
             }
 
-            if (!await library.SetArchivedAsync(name, archived, cancel))
+            var saved = await library.SetArchivedAsync(name, archived, cancel);
+            if (saved == SettingsSaveResult.Unreadable)
+            {
+                return Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, MediaSettingsUnreadable), escaped: true));
+            }
+
+            if (saved == SettingsSaveResult.Conflict)
             {
                 return Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, "Someone else changed the archived files at the same moment; try again."), escaped: true));
             }
@@ -198,6 +204,9 @@ internal static class Deletion
             && !back.Contains("//", StringComparison.Ordinal) && !back.Contains('\\', StringComparison.Ordinal)
             ? back
             : "/admin/media";
+
+    /// <summary>The notice when <c>settings/media.json</c> doesn't parse, so archiving or describing a file wrote nothing (F-0270).</summary>
+    internal const string MediaSettingsUnreadable = "The stored media settings (settings/media.json) can't be read, so nothing was saved: saving would remove every description and archived file in it. Whoever runs the site can fix the file, or restore an earlier version of it in storage; then try again.";
 
     // The list's address with an outcome for its notice, in place of an earlier one.
     internal static string WithNotice(string list, string key, string value, bool escaped = false)

@@ -214,7 +214,13 @@ internal static class AdminEndpoints
                 return Results.Redirect(Deletion.WithNotice(list, "error", AdminNotices.Seal(context, "Describe the image (alt text): what does it show?"), escaped: true));
             }
 
-            if (!await library.SetDescriptionAsync(name, alt, cancel))
+            var described = await library.SetDescriptionAsync(name, alt, cancel);
+            if (described == SettingsSaveResult.Unreadable)
+            {
+                return Results.Redirect(Deletion.WithNotice(list, "error", AdminNotices.Seal(context, Deletion.MediaSettingsUnreadable), escaped: true));
+            }
+
+            if (described == SettingsSaveResult.Conflict)
             {
                 // Unchanged, or changed by someone else at the same moment: what's stored shows either way.
                 var now = (await library.ListAsync(cancel)).FirstOrDefault(f => f.Name == name)?.Alt;
