@@ -4,12 +4,13 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0203, F-0270, Q-0010.
+Next free IDs: T-0220, F-0281, Q-0013.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
+1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0219 in order; the frontend, modern C# and admin translation questions (Q-0010 to Q-0012) before the work that depends on them
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -60,6 +61,28 @@ Next free IDs: T-0203, F-0270, Q-0010.
 - [x] T-0200 The experimental MCP file-uploads extension as another way to add media, beside `create_media_upload` and `upload_media` (maintainer, 2026-11-27: to try the new features) — 2026-11-27, [#546](https://github.com/gergodrazsdik/weesite/pull/546)
 - [ ] T-0201 Later, not built yet: a published version and pending changes. Saving a published item keeps the public copy and writes its changes beside it (a pending file, not a Blob version pointer), to publish or discard; it needs an ADR superseding ADR 0005's one copy per item, and about six PRs. Open: always on or a setting; whether authors may publish changes to their own posts; what unpublishing does with pending changes; which front matter changes are live at once (maintainer, 2026-11-27)
 - [x] T-0202 MCP file uploads across replicas: the uploaded bytes wait in the memory of the replica that took the `PUT`, so a retry that reaches another replica fails (safely, storing nothing); stage them in Blob Storage instead (follows T-0200) — 2026-11-28, [#549](https://github.com/gergodrazsdik/weesite/pull/549)
+- [ ] T-0203 An `/admin` route group with the editor policy as its default: sign-in opts out, admin-only routes add the admin policy, each feature's endpoints in an `XEndpoints` class (the media endpoints out of `AdminEndpoints` and `Deletion`), and a test that every `/admin` endpoint has an authorization requirement (F-0277; codebase review, 2026-11-28)
+- [ ] T-0204 One `DailyCleanUp` base for the six daily clean-ups (OAuth, page views, visitors, reactions, messages, comments): one first-run delay, loop and log lines (F-0272)
+- [ ] T-0205 One way to store a processed image, `MediaLibrary.StoreAsync` (variants first, original last, two at a time, the alt text check), for uploads, the import and the seeder, which writes to Blob directly now and skips the size metadata
+- [ ] T-0206 Shared editor-tool helpers: the bearer user guard (3 copies), the audit "via" text (built 4 ways), the media writes (3), the rebase loop and the kept identity of a saved item (2 each); the editor endpoint's tools found by their class instead of the `EditorTools.Names` list
+- [ ] T-0207 Small shared types where copies drifted: a `MediaAddress` (`"/media/"` 24 times, some checks naive), `ContentParser.TryParsePublishAt` (F-0276), one item key for the search index and the vectors, the `index` container's name
+- [ ] T-0208 One content storage class per backend, implementing both `IContentSource` and `IContentStore`: one owner of the version marker (file mode reloads everything after each save now), the settings name check and the 404 handling in one place
+- [ ] T-0209 `Edit.razor` on `AdminFormPage` like the other forms (its own `Saved`, notice and `MarkInvalid` go), the `Loaded` guard in the base class, and `ContentInvalid` naming its field instead of `EditorErrors.FieldOf` matching words in the message
+- [ ] T-0210 `IOAuthStore` (22 members) split by row kind: grants, clients, codes and upload tickets; its Table store on `TableCreation` and `TableRows`
+- [ ] T-0211 The slices' cycles broken: an `IDaySalts` for `ClientHashes`, one retention constant for reactions and page views, `OAuthTokens` returning its own record instead of `ConnectedApps.App`, preview addresses outside the `Preview` component
+- [ ] T-0212 Registrations: `AddAdmin(inMemory)` and `AddWeesiteMcp`/`MapWeesiteMcp` out of `Program.cs` (`AddEditorSignIn` stops registering media and email), and the content and search hosted services added by `Program.cs` alone instead of removed again by the commands
+- [ ] T-0213 Admin tidies: `FormNotice` for the 45 hand-written notices (F-0278), `AuditActions` constants with a test that each has a phrase, one query string helper instead of four
+- [ ] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s text helpers in a module and its moderation loaded only for moderators, `ws-tag-input.js` out of `editor-form.js` (after Q-0010)
+- [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
+- [ ] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects
+- [ ] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now)
+- [ ] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; JavaScript and the crate not measured):
+  - [ ] `just coverage`: every suite's Cobertura report merged, lines and branches by area
+  - [ ] The seed command (0 %), against Azurite
+  - [ ] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones
+  - [ ] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures, `ImportStaging`
+  - [ ] JavaScript: as Q-0010 decides
+- [ ] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops
 
 ## Findings
 
@@ -80,9 +103,22 @@ Next free IDs: T-0203, F-0270, Q-0010.
 - [~] F-0268 Prod's container restarted inside its replica four times in 14 days, with no stop event and no managed log line first: revision 43 at 2026-11-25 19:57, 2026-11-26 13:31 and 18:00, revision 44 at 2026-11-27 00:17 (found looking at the background workers, 2026-11-28). The memory limit: each time at about 590 MiB, after growing 3 to 6 MiB an hour; the GC kept up to 270 MiB committed with a live heap of about 20 MiB. A heap ceiling by replica size, a restart alert and the limits in the startup log — 2026-11-28, [#556](https://github.com/gergodrazsdik/weesite/pull/556)
   - [ ] After the deploy and `infra-apply`: the startup log's "Memory:" line, and two days of prod's hourly `WorkingSetBytes` levelling off without a restart
 - [x] F-0269 A digest stopped halfway is never finished: `DigestSender` claims the hour before it sends, and a shutdown (a deploy's revision swap) or a crash during the sends leaves the claim without the recipients still owed, so their mails aren't sent. The claim now owes every recipient and each mail's turn writes who's left, so the next minute sends the rest on any replica, and a stalled replica stops once another took over (found reading the background workers) — 2026-11-28, [#555](https://github.com/gergodrazsdik/weesite/pull/555)
+- [ ] F-0270 An unreadable `settings/media.json` is read as empty, and the next archive or description change writes that back: every description and archived flag is lost (`MediaLibrary.ReadSettingsAsync`; F-0235 fixed the same loss for authors) (codebase review, 2026-11-28)
+- [ ] F-0271 The highlighter's shared state keeps a failure to list its languages (`Lazy<Shared>`), after which every `CodeHighlighter` throws instead of rendering plain code as ADR 0012 says; a panic on one block is swallowed without a log line (codebase review)
+- [ ] F-0272 The visitor, reaction, message and comment clean-ups first run 5 to 9 minutes after a start; F-0253 moved the page views' to 1 minute because a woken replica on test lives about five, so theirs may never run (codebase review; T-0204)
+- [ ] F-0273 `AGENTS.md` says "ES modules through an import map", but there's none: modules import each other by relative path, and those imports may not get the fingerprinted, immutable caching the page scripts get (check with `curl -I`; codebase review, Q-0010)
+- [ ] F-0274 A search can fail with `ObjectDisposedException`: the provider disposes the index from two swaps back while a request may hold it, and a start swaps twice seconds apart (keyword-only, then with embeddings) (codebase review)
+- [ ] F-0275 To check: a token refresh whose write landed but whose answer was lost gets 412 on the SDK's retry (`TableOAuthStore.ReplaceGrantAsync`), and the app is told to sign in again: the F-0215 and F-0232 pattern (codebase review)
+- [ ] F-0276 `EditorTools.ScheduleTime` re-implements `ContentParser`'s check for an offset in a publish time, and the copy rejects a lowercase `z` (codebase review; T-0207)
+- [ ] F-0277 No `/admin` endpoint is protected by default: each of 30 adds its own `RequireAuthorization`, and no test checks that every `/admin` route requires sign-in, as the pages' `[Authorize]` attributes are (codebase review; T-0203)
+- [ ] F-0278 Four admin success notices don't take focus (no `data-focus`) as the others do (U-31): `ConnectedApps.razor:10`, `Messages.razor:27` and `:35`, `Reset.razor:23` (codebase review; T-0213)
+- [ ] F-0279 Unused code: `PostList.razor` (no references, 0 % covered), `.button-link` in `admin.css`, the `ContactPrivacyLink` string in both languages (codebase review)
+- [ ] F-0280 Test regexes against `tests/AGENTS.md`: `Forms.cs:89` and `:94` (every form read) and `UnchangedSettingsSaveTests.cs:53` have 1 s wall-clock timeouts, F-0025's failure, and 4 of the 42 `GeneratedRegex` in the tests are `NonBacktracking` (codebase review)
 
 ## Open questions
 
 <!-- questions for the maintainer; ID Q-NNNN -->
 
-None open.
+- [!] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28)
+- [!] Q-0011 Modern C#: which C# 14 and 15 features the code should use, and what agents need told about them in `AGENTS.md`, as most models were trained before C# 15 (maintainer, 2026-11-28)
+- [!] Q-0012 Translating the admin: about 100 English strings are in the admin's scripts, not in `AdminResource.resx`, while `docs/languages.md` says the admin can be translated. Move them (as `data-*` attributes or `<template>`s), or say in the docs that the admin is English only (codebase review, 2026-11-28)
