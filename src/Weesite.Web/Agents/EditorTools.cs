@@ -828,8 +828,7 @@ internal sealed class EditorTools(
     private static string Email(ClaimsPrincipal user) => EditorClaims.Email(user);
 
     private DateTimeOffset ScheduleTime(string? publishAt) =>
-        DateTimeOffset.TryParse(publishAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at)
-        && publishAt!.Length > 10 && (publishAt is [.., 'Z'] || publishAt[^6] is '+' or '-')
+        ContentParser.TryParsePublishAt(publishAt, out var at)
             ? at > time.GetUtcNow() ? at : throw new McpException("publishAt is in the past: use status published to publish now.")
             : throw new McpException("A scheduled item needs a publish time (publishAt), a time with an offset, such as 2026-12-01T09:00:00Z.");
 

@@ -22,6 +22,7 @@ internal sealed class PublishingTests
     [Arguments("status: draft\n", ContentStatus.Draft)]
     [Arguments("status: scheduled\npublish_at: 2026-11-10T09:00:00Z\n", ContentStatus.Scheduled)]
     [Arguments("status: scheduled\npublish_at: 2026-11-10T09:00:00+01:00\n", ContentStatus.Scheduled)]
+    [Arguments("status: scheduled\npublish_at: 2026-11-10T09:00:00z\n", ContentStatus.Scheduled)]
     public async Task Status_comes_from_front_matter(string extra, ContentStatus status) =>
         await Assert.That(Parse("a", extra).Item?.Status).IsEqualTo(status);
 
@@ -32,6 +33,22 @@ internal sealed class PublishingTests
     [Arguments("status: scheduled\npublish_at: tomorrow\n", "isn't a time with an offset")]
     public async Task Invalid_status_or_publish_time_is_reported(string extra, string message) =>
         await Assert.That(Parse("a", extra).Error).Contains(message);
+
+    [Test]
+    [Arguments("2026-11-10T09:00:00Z", true)]
+    [Arguments("2026-11-10T09:00:00z", true)]
+    [Arguments(" 2026-11-10T09:00:00+01:00 ", true)]
+    [Arguments("2026-11-10T09:00:00-05:00", true)]
+    [Arguments("2026-11-10T09:00:00", false)]
+    [Arguments("2026-11-10", false)]
+    [Arguments("tomorrow", false)]
+    [Arguments("", false)]
+    [Arguments(null, false)]
+    public async Task A_publish_time_needs_an_explicit_offset(string? text, bool valid)
+    {
+        // F-0276: the front matter and the editor tools read publish times the same way.
+        await Assert.That(ContentParser.TryParsePublishAt(text, out _)).IsEqualTo(valid);
+    }
 
     [Test]
     public async Task Only_published_and_due_items_are_public()

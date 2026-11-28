@@ -731,7 +731,8 @@ internal sealed class McpEditorTests
         await Assert.That(Text(noTime)).Contains("needs a publish time (publishAt)");
         await Assert.That(Text(past)).Contains("is in the past");
 
-        var scheduled = JsonElement.Parse(Text(await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = path, ["version"] = published.GetProperty("version").GetString(), ["status"] = "scheduled", ["publishAt"] = "2099-01-01T09:00:00Z" })));
+        // A lowercase z is an offset, as in the front matter (F-0276).
+        var scheduled = JsonElement.Parse(Text(await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = path, ["version"] = published.GetProperty("version").GetString(), ["status"] = "scheduled", ["publishAt"] = "2099-01-01T09:00:00z" })));
         await Assert.That(scheduled.GetProperty("status").GetString()).IsEqualTo("scheduled");
 
         var archived = JsonElement.Parse(Text(await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = path, ["version"] = scheduled.GetProperty("version").GetString(), ["status"] = "archived" })));

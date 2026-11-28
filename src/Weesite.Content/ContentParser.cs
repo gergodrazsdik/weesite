@@ -111,9 +111,7 @@ public static class ContentParser
         DateTimeOffset? publishAt = null;
         if (fm.PublishAt is { } at)
         {
-            // An explicit offset ("Z" or "+01:00"), so a scheduled time is never ambiguous.
-            if (!DateTimeOffset.TryParse(at, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed)
-                || !HasOffset(at.Trim()))
+            if (!TryParsePublishAt(at, out var parsed))
             {
                 return Fail(sourcePath, $"The publish time (publish_at) '{at}' isn't a time with an offset, such as 2026-11-10T09:00:00Z.");
             }
@@ -178,6 +176,22 @@ public static class ContentParser
     }
 
     // Ends in "Z" or an offset such as "+01:00" or "-05:00".
+    /// <summary>
+    /// Reads a publish time as the front matter's <c>publish_at</c> takes it: a time with an
+    /// explicit offset (<c>Z</c> or <c>+01:00</c>), so a scheduled time is never ambiguous. The
+    /// editor tools read <c>publishAt</c> with it too, so both accept the same times (F-0276).
+    /// </summary>
+    /// <param name="text">The time, such as <c>2026-11-10T09:00:00Z</c>.</param>
+    /// <param name="at">The time read.</param>
+    /// <returns>Whether it's a time with an offset.</returns>
+    public static bool TryParsePublishAt(string? text, out DateTimeOffset at)
+    {
+        at = default;
+        return text is not null
+            && DateTimeOffset.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out at)
+            && HasOffset(text.Trim());
+    }
+
     private static bool HasOffset(string time) =>
         (time.Length > 0 && time[^1] is 'Z' or 'z')
         || (time.Length > 6 && time[^6] is '+' or '-' && time[^3] == ':');
