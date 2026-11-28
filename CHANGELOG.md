@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The daily clean-ups run on a site that scales to zero.** Old visitor counters, reaction events, messages and rejected or long-waiting comments were deleted five to nine minutes after a replica started, and a replica woken by a visit often stops sooner, so they could pile up. Every clean-up now first runs within three minutes, then once a day.
 - **A damaged media settings file is no longer written over.** When `settings/media.json` couldn't be read, archiving a file or describing an image saved a new file in its place, and every image description and archived file in it was lost. Now nothing is saved, and the Media page says to fix the file or restore an earlier version of it in storage, as the profile page does for `settings/authors.json`.
 - **Code still renders when the highlighter can't list its languages**, as plain text, with one line in the log. Every page with a code block failed instead. A block the highlighter fails on is logged once, not at every view.
 - **Apps stay signed in when a token refresh's answer is lost on the way** (the editor MCP endpoint, on Table Storage). The storage client sends such a write again, which looked like another refresh at the same moment, so the app was told to sign in again.

@@ -57,55 +57,33 @@ internal sealed partial class PageViewWriter(
 /// <param name="store">The page views and salts.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class PageViewCleanUp(IPageViewStore store, TimeProvider time, ILogger<PageViewCleanUp> logger) : BackgroundService
+internal sealed partial class PageViewCleanUp(IPageViewStore store, TimeProvider time, ILogger<PageViewCleanUp> logger) : DailyCleanUp(time, logger)
 {
     /// <summary>How many months of page views are kept.</summary>
     public const int RetentionMonths = 13;
 
-    private static readonly TimeSpan Every = TimeSpan.FromHours(24);
+    /// <inheritdoc />
+    public override TimeSpan FirstRun => TimeSpan.FromSeconds(75);
+
+    /// <inheritdoc />
+    protected override string What => "Page views";
 
     /// <summary>Deletes the views older than the retention and the salts older than yesterday's.</summary>
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>How many rows went.</returns>
     public Task<int> CleanUpAsync(CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+        var today = DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime);
         return store.CleanUpAsync(today.AddMonths(-RetentionMonths), today.AddDays(-1), cancellationToken);
     }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            // Not at startup, which has more urgent things to do, but soon after: a replica woken on a
-            // site that scales to zero stays only about five minutes, so a later first run might
-            // never come (F-0253).
-            await Task.Delay(TimeSpan.FromMinutes(1), time, stoppingToken);
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    var deleted = await CleanUpAsync(stoppingToken);
-                    LogCleanedUp(logger, deleted);
-                }
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    LogCleanUpFailed(logger, e);
-                }
-
-                await Task.Delay(Every, time, stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Shutting down.
-        }
+        var deleted = await CleanUpAsync(cancellationToken);
+        LogCleanedUp(Logger, deleted);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Page views: deleted {Count} older than the retention")]
     private static partial void LogCleanedUp(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Page views: the clean-up failed; it runs again tomorrow")]
-    private static partial void LogCleanUpFailed(ILogger logger, Exception exception);
 }

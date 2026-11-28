@@ -15,7 +15,7 @@ internal sealed record OAuthCleanUpResult(int Codes, int Grants, int Clients, in
 /// unused, upload addresses that expired unused and grants whose refresh token expired go too. Every replica runs it; each step is safe
 /// to repeat.
 /// </summary>
-internal sealed partial class OAuthCleanUp(IOAuthStore store, TimeProvider time, ILogger<OAuthCleanUp> logger) : BackgroundService
+internal sealed partial class OAuthCleanUp(IOAuthStore store, TimeProvider time, ILogger<OAuthCleanUp> logger) : DailyCleanUp(time, logger)
 {
     /// <summary>How long a registration may wait for its first grant.</summary>
     public static readonly TimeSpan NeverGrantedFor = TimeSpan.FromDays(1);
@@ -23,15 +23,18 @@ internal sealed partial class OAuthCleanUp(IOAuthStore store, TimeProvider time,
     /// <summary>How long a registration is kept after its last grant ended.</summary>
     public static readonly TimeSpan IdleFor = TimeSpan.FromDays(30);
 
-    private static readonly TimeSpan FirstAfter = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan Every = TimeSpan.FromHours(24);
+    /// <inheritdoc />
+    public override TimeSpan FirstRun => TimeSpan.FromMinutes(1);
+
+    /// <inheritdoc />
+    protected override string What => "OAuth";
 
     /// <summary>Deletes expired codes and grants, and the registrations nobody uses.</summary>
     /// <param name="cancellationToken">Cancels the clean-up.</param>
     /// <returns>What it deleted.</returns>
     public async Task<OAuthCleanUpResult> CleanUpAsync(CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var codes = await store.DeleteExpiredCodesAsync(now, cancellationToken);
         var uploads = await store.DeleteExpiredUploadsAsync(now, cancellationToken);
 
@@ -80,35 +83,12 @@ internal sealed partial class OAuthCleanUp(IOAuthStore store, TimeProvider time,
     }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(FirstAfter, time, stoppingToken);
-            using var timer = new PeriodicTimer(Every, time);
-            do
-            {
-                try
-                {
-                    var result = await CleanUpAsync(stoppingToken);
-                    LogCleanedUp(logger, result.Codes, result.Grants, result.Clients, result.Uploads);
-                }
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    LogCleanUpFailed(logger, e);
-                }
-            }
-            while (await timer.WaitForNextTickAsync(stoppingToken));
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Shutting down.
-        }
+        var result = await CleanUpAsync(cancellationToken);
+        LogCleanedUp(Logger, result.Codes, result.Grants, result.Clients, result.Uploads);
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "OAuth clean-up: deleted {Codes} expired codes, {Grants} expired grants, {Clients} unused clients and {Uploads} expired upload addresses")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "OAuth: deleted {Codes} expired codes, {Grants} expired grants, {Clients} unused clients and {Uploads} expired upload addresses")]
     private static partial void LogCleanedUp(ILogger logger, int codes, int grants, int clients, int uploads);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "OAuth clean-up failed; it runs again tomorrow")]
-    private static partial void LogCleanUpFailed(ILogger logger, Exception exception);
 }

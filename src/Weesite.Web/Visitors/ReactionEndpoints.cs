@@ -334,46 +334,27 @@ internal static partial class ReactionEndpoints
 /// <param name="store">The reactions.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class ReactionCleanUp(IReactionStore store, TimeProvider time, ILogger<ReactionCleanUp> logger) : BackgroundService
+internal sealed partial class ReactionCleanUp(IReactionStore store, TimeProvider time, ILogger<ReactionCleanUp> logger) : DailyCleanUp(time, logger)
 {
-    private static readonly TimeSpan Every = TimeSpan.FromHours(24);
+    /// <inheritdoc />
+    public override TimeSpan FirstRun => TimeSpan.FromMinutes(2);
+
+    /// <inheritdoc />
+    protected override string What => "Reactions";
 
     /// <summary>Deletes what's older than the retention.</summary>
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>How many events went.</returns>
     public Task<int> CleanUpAsync(CancellationToken cancellationToken) =>
-        store.CleanUpAsync(DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddMonths(-Analytics.PageViewCleanUp.RetentionMonths), cancellationToken);
+        store.CleanUpAsync(DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime).AddMonths(-Analytics.PageViewCleanUp.RetentionMonths), cancellationToken);
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromMinutes(7), time, stoppingToken);
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    var deleted = await CleanUpAsync(stoppingToken);
-                    LogCleanedUp(logger, deleted);
-                }
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    LogCleanUpFailed(logger, e);
-                }
-
-                await Task.Delay(Every, time, stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Shutting down.
-        }
+        var deleted = await CleanUpAsync(cancellationToken);
+        LogCleanedUp(Logger, deleted);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reactions: deleted {Count} old events")]
     private static partial void LogCleanedUp(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reactions: the clean-up failed; it runs again tomorrow")]
-    private static partial void LogCleanUpFailed(ILogger logger, Exception exception);
 }

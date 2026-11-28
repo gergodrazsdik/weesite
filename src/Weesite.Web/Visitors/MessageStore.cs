@@ -425,49 +425,30 @@ internal sealed class TableMessageStore(TableServiceClient tables) : IMessageSto
 /// <param name="store">The messages.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class MessageCleanUp(IMessageStore store, TimeProvider time, ILogger<MessageCleanUp> logger) : BackgroundService
+internal sealed partial class MessageCleanUp(IMessageStore store, TimeProvider time, ILogger<MessageCleanUp> logger) : DailyCleanUp(time, logger)
 {
     /// <summary>How many months messages are kept at most.</summary>
     public const int RetentionMonths = 12;
 
-    private static readonly TimeSpan Every = TimeSpan.FromHours(24);
+    /// <inheritdoc />
+    public override TimeSpan FirstRun => TimeSpan.FromSeconds(150);
+
+    /// <inheritdoc />
+    protected override string What => "Messages";
 
     /// <summary>Deletes what's older than the retention.</summary>
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>How many went.</returns>
     public Task<int> CleanUpAsync(CancellationToken cancellationToken) =>
-        store.DeleteOlderThanAsync(time.GetUtcNow().AddMonths(-RetentionMonths), cancellationToken);
+        store.DeleteOlderThanAsync(Time.GetUtcNow().AddMonths(-RetentionMonths), cancellationToken);
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromMinutes(7), time, stoppingToken);
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    var deleted = await CleanUpAsync(stoppingToken);
-                    LogCleanedUp(logger, deleted);
-                }
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    LogCleanUpFailed(logger, e);
-                }
-
-                await Task.Delay(Every, time, stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Shutting down.
-        }
+        var deleted = await CleanUpAsync(cancellationToken);
+        LogCleanedUp(Logger, deleted);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Messages: deleted {Count} older than 12 months")]
     private static partial void LogCleanedUp(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Messages: the clean-up failed; it runs again tomorrow")]
-    private static partial void LogCleanUpFailed(ILogger logger, Exception exception);
 }

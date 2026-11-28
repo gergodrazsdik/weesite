@@ -218,7 +218,7 @@ internal sealed partial class CommentCatalog(
 /// <param name="store">The comments.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class CommentCleanUp(ICommentStore store, TimeProvider time, ILogger<CommentCleanUp> logger) : BackgroundService
+internal sealed partial class CommentCleanUp(ICommentStore store, TimeProvider time, ILogger<CommentCleanUp> logger) : DailyCleanUp(time, logger)
 {
     /// <summary>How many days a rejected comment is kept, in case it was a mistake.</summary>
     public const int RejectedDays = 30;
@@ -226,7 +226,11 @@ internal sealed partial class CommentCleanUp(ICommentStore store, TimeProvider t
     /// <summary>How many days a comment, or an edit of a published one, waits for moderation before it goes.</summary>
     public const int PendingDays = 30;
 
-    private static readonly TimeSpan Every = TimeSpan.FromHours(24);
+    /// <inheritdoc />
+    public override TimeSpan FirstRun => TimeSpan.FromMinutes(3);
+
+    /// <inheritdoc />
+    protected override string What => "Comments";
 
     /// <summary>Deletes the rejected comments whose time is up, and those that waited too long; a
     /// removed one keeps its marker, without its name and text (T-0180), and a published one whose
@@ -235,7 +239,7 @@ internal sealed partial class CommentCleanUp(ICommentStore store, TimeProvider t
     /// <returns>How many went.</returns>
     public async Task<int> CleanUpAsync(CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
+        var now = Time.GetUtcNow();
         var before = now.AddDays(-RejectedDays);
         var waitedSince = now.AddDays(-PendingDays);
         var deleted = 0;
@@ -275,36 +279,12 @@ internal sealed partial class CommentCleanUp(ICommentStore store, TimeProvider t
     }
 
     /// <inheritdoc />
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            await Task.Delay(TimeSpan.FromMinutes(9), time, stoppingToken);
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                try
-                {
-                    var deleted = await CleanUpAsync(stoppingToken);
-                    LogCleanedUp(logger, deleted);
-                }
-                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    // A storage call's timeout is a failure like any other; only shutting down stops the loop (F-0208).
-                    LogCleanUpFailed(logger, e);
-                }
-
-                await Task.Delay(Every, time, stoppingToken);
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
-            // Shutting down.
-        }
+        var deleted = await CleanUpAsync(cancellationToken);
+        LogCleanedUp(Logger, deleted);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Comments: deleted {Count} rejected comments and comments that waited too long")]
     private static partial void LogCleanedUp(ILogger logger, int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Comments: the clean-up failed; it runs again tomorrow")]
-    private static partial void LogCleanUpFailed(ILogger logger, Exception exception);
 }
