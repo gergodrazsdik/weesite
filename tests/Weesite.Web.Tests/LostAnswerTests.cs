@@ -146,6 +146,43 @@ internal sealed class LostAnswerTests
         await Assert.That(lose.Lost).IsGreaterThanOrEqualTo(3);
     }
 
+    [Test]
+    [Category("containers")]
+    public async Task A_refresh_whose_answer_was_lost_counts_as_done()
+    {
+        // F-0275: the SDK sends a grant's replace again after it landed, which answers 412; taken
+        // for another refresh at the same moment, the app was told to sign in again.
+        await using var azurite = await StartAsync();
+        var lose = new LoseAnswers();
+        var store = new Weesite.Web.Agents.OAuth.TableOAuthStore(Tables(azurite, lose), TimeProvider.System);
+        var now = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+        await store.AddGrantAsync(new Weesite.Web.Agents.OAuth.OAuthGrant("grant-1", "editor@example.com", "client-1", "Test app", "http://localhost/mcp/editor", now, now, "hash-1", null, now.AddDays(30)), CancellationToken.None);
+        var stored = await store.FindGrantAsync("grant-1", CancellationToken.None);
+
+        lose.Next(GrantWrites);
+        var replaced = await store.ReplaceGrantAsync(stored! with { RefreshHash = "hash-2", PreviousRefreshHash = "hash-1", UsedAt = now.AddMinutes(1) }, CancellationToken.None);
+
+        await Assert.That(lose.Lost).IsEqualTo(1);
+        await Assert.That(replaced).IsTrue();
+        await Assert.That((await store.FindGrantAsync("grant-1", CancellationToken.None))!.RefreshHash).IsEqualTo("hash-2");
+    }
+
+    [Test]
+    [Category("containers")]
+    public async Task A_refresh_that_lost_to_another_is_still_refused()
+    {
+        await using var azurite = await StartAsync();
+        var store = new Weesite.Web.Agents.OAuth.TableOAuthStore(Tables(azurite, new LoseAnswers()), TimeProvider.System);
+        var now = new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero);
+        await store.AddGrantAsync(new Weesite.Web.Agents.OAuth.OAuthGrant("grant-1", "editor@example.com", "client-1", "Test app", "http://localhost/mcp/editor", now, now, "hash-1", null, now.AddDays(30)), CancellationToken.None);
+        var stored = (await store.FindGrantAsync("grant-1", CancellationToken.None))!;
+        await store.ReplaceGrantAsync(stored with { RefreshHash = "hash-2", PreviousRefreshHash = "hash-1" }, CancellationToken.None);
+
+        // Two sessions of one app refreshed at once: the one whose replace came second loses (F-0253).
+        await Assert.That(await store.ReplaceGrantAsync(stored with { RefreshHash = "hash-3", PreviousRefreshHash = "hash-1" }, CancellationToken.None)).IsFalse();
+        await Assert.That((await store.FindGrantAsync("grant-1", CancellationToken.None))!.RefreshHash).IsEqualTo("hash-2");
+    }
+
     private static async Task<AzuriteContainer> StartAsync()
     {
         var azurite = TestAzurite.Create();
@@ -174,6 +211,8 @@ internal sealed class LostAnswerTests
         Writes(message, "comments") && !message.Request.Uri.Path.Contains("version", StringComparison.Ordinal);
 
     private static bool VisitorWrites(HttpMessage message) => Writes(message, "visitorlimits");
+
+    private static bool GrantWrites(HttpMessage message) => Writes(message, "oauthgrants");
 
     // A write to a table's rows: an add, an update or a delete, not a read or the table's creation.
     private static bool Writes(HttpMessage message, string table)

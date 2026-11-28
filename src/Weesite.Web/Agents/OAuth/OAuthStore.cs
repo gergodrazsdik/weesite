@@ -791,12 +791,44 @@ internal sealed class TableOAuthStore(TableServiceClient tables, TimeProvider ti
     {
         ArgumentNullException.ThrowIfNull(grant);
         await EnsureTablesAsync(cancellationToken);
+
+        // Marked with its own ID: a replace the SDK sends again after it landed answers 412, as
+        // another refresh's would, and only the ID tells them apart (F-0275, as F-0215).
+        var write = TableRows.NewWriteId();
         try
         {
-            await _grants.UpdateEntityAsync(ToEntity(grant), new ETag(grant.Version ?? ""), TableUpdateMode.Replace, cancellationToken);
+            await _grants.UpdateEntityAsync(TableRows.MarkWrite(ToEntity(grant), write), new ETag(grant.Version ?? ""), TableUpdateMode.Replace, cancellationToken);
             return true;
         }
-        catch (RequestFailedException ex) when (ex.Status is 404 or 412)
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return false;
+        }
+        catch (RequestFailedException ex) when (ex.Status == 412)
+        {
+            return await GrantWrittenAsync(grant.Id, write);
+        }
+        catch (Exception ex) when (TableRows.MayHaveLanded(ex))
+        {
+            // Every answer lost, or the request gone: the replace may have landed all the same.
+            if (await GrantWrittenAsync(grant.Id, write))
+            {
+                return true;
+            }
+
+            throw;
+        }
+    }
+
+    // Whether the write with this ID is the grant's last; false when it isn't or can't be read.
+    private async Task<bool> GrantWrittenAsync(string id, string write)
+    {
+        try
+        {
+            var found = await _grants.GetEntityIfExistsAsync<TableEntity>(Grants, id, cancellationToken: CancellationToken.None);
+            return found.HasValue && found.Value is { } entity && TableRows.HasWrite(entity, write);
+        }
+        catch (Exception ex) when (TableRows.MayHaveLanded(ex))
         {
             return false;
         }
