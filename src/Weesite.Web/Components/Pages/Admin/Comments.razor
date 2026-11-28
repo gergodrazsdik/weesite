@@ -30,7 +30,7 @@ or on its post (F-0210, U-49). A rejected comment can still be approved from the
     <p class="@(done is "gone" or "unchanged" or "changed" or "bulk-none" ? "notice error" : "notice success")" role="@(done is "gone" or "unchanged" or "changed" or "bulk-none" ? "alert" : "status")">@notice</p>
     @if (done.StartsWith("bulk-", StringComparison.Ordinal) && Left > 0)
     {
-        <p class="notice error" role="alert">@T["CommentsBulkLeft", Left]</p>
+        <FormNotice Message="@T["CommentsBulkLeft", Left]" IsError="true" />
     }
 }
 

@@ -59,7 +59,7 @@ internal sealed class EditorMediaWrites(MediaLibrary media, MediaReplacer replac
             return new EditorUpload.Refused(((MediaRejected)outcome).Reason);
         }
 
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, "mcp-media-uploaded", $"{uploaded.Item.Name} (via {app})"), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, AuditActions.ByApp + AuditActions.MediaUploaded, $"{uploaded.Item.Name} (via {app})"), CancellationToken.None);
         return new EditorUpload.Stored(Describe(uploaded.Item, alt));
     }
 
@@ -77,7 +77,7 @@ internal sealed class EditorMediaWrites(MediaLibrary media, MediaReplacer replac
         var outcome = await replacer.ReplaceAsync(oldName, fileName, data, alt, cancellationToken);
         if (outcome is ReplaceOutcome.Replaced replaced)
         {
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, "mcp-media-replaced", $"{oldName} → {replaced.Item.Name} ({replaced.Updated.Count} items) (via {app})"), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, AuditActions.ByApp + AuditActions.MediaReplaced, $"{oldName} → {replaced.Item.Name} ({replaced.Updated.Count} items) (via {app})"), CancellationToken.None);
         }
 
         return outcome switch

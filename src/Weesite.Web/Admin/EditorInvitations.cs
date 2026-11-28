@@ -50,11 +50,11 @@ internal sealed partial class EditorInvitations(IEmailSender sender, ContentCata
             // Best effort: the editor is saved whatever happens here. The reason, not the mail.
             LogFailed(logger, ex);
             var reason = ex.Message.Length > 200 ? ex.Message[..200] : ex.Message;
-            await AuditAsync(new AuditEntry(time.GetUtcNow(), editor.AddedBy, "editor-invite-failed", $"{editor.Email} ({ex.GetType().Name}: {reason})"));
+            await AuditAsync(new AuditEntry(time.GetUtcNow(), editor.AddedBy, AuditActions.EditorInviteFailed, $"{editor.Email} ({ex.GetType().Name}: {reason})"));
             return new InviteOutcome.Failed();
         }
 
-        await AuditAsync(new AuditEntry(time.GetUtcNow(), editor.AddedBy, "editor-invited", editor.Email));
+        await AuditAsync(new AuditEntry(time.GetUtcNow(), editor.AddedBy, AuditActions.EditorInvited, editor.Email));
         return new InviteOutcome.Sent();
     }
 

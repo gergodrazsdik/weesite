@@ -273,7 +273,7 @@ internal sealed class MediaFileUploads(
         // The ticket makes the requestState usable once, on any replica; nobody learns its token.
         await store.SaveUploadAsync(new MediaUploadTicket(TicketHash(nonce), grantId, email, client, fileName, alt, stateExpiresAt), cancellationToken);
         var target = WriteTarget(new Target(targetId, grantId, file.Size, targetExpiresAt));
-        await audit.WriteAsync(new AuditEntry(now, email, "mcp-upload-address", $"{fileName} (via {client}, files extension)"), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(now, email, AuditActions.ByApp + AuditActions.UploadAddress, $"{fileName} (via {client}, files extension)"), CancellationToken.None);
 
         var state = new State(ToolName, Fingerprint(call.Arguments), grantId, email, file.Id, targetId, nonce, stateExpiresAt);
         var protector = protection.CreateProtector(StatePurpose);

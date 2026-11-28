@@ -70,7 +70,7 @@ internal static class MediaAdminEndpoints
 
             var actor = EditorClaims.Email(context.User);
             // Stored: the audit entry isn't stopped with the request (F-0248).
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, "media-uploaded", uploaded.Item.Name), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, AuditActions.MediaUploaded, uploaded.Item.Name), CancellationToken.None);
             return json
                 ? Results.Json(MediaLinks.Describe(uploaded.Item, content.Current.Media, alt))
                 : Results.Redirect($"/admin/media?uploaded={Uri.EscapeDataString(uploaded.Item.Name)}");
@@ -101,7 +101,7 @@ internal static class MediaAdminEndpoints
                 case ReplaceOutcome.Refused refused:
                     return Results.Redirect(Notice("error", refused.Reason));
                 case ReplaceOutcome.Replaced replaced:
-                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), "media-replaced", $"{name} → {replaced.Item.Name} ({replaced.Updated.Count} items)"), CancellationToken.None);
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), AuditActions.MediaReplaced, $"{name} → {replaced.Item.Name} ({replaced.Updated.Count} items)"), CancellationToken.None);
                     return Results.Redirect(replaced.Failed.Count == 0
                         ? Notice("replaced", $"{replaced.Item.Name}|{replaced.Updated.Count}")
                         : Notice("error", $"Stored as {replaced.Item.Name}, but these were saved by someone else meanwhile and still use {name}, which stays: {string.Join(", ", replaced.Failed)}. Replace it again."));
@@ -146,7 +146,7 @@ internal static class MediaAdminEndpoints
                     : Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, "Someone else changed the descriptions at the same moment; try again."), escaped: true));
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), "media-described", name), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), AuditActions.MediaDescribed, name), CancellationToken.None);
             return Results.Redirect(WithNotice(list, "described", name));
         })
         .RequireAuthorization(EditorClaims.AdminPolicy);
@@ -190,7 +190,7 @@ internal static class MediaAdminEndpoints
                 return Results.Redirect(again + "&error=changed");
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), "media-deleted", $"{name} ({deleted.ToString(CultureInfo.InvariantCulture)} {(deleted == 1 ? "file" : "files")})"), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), AuditActions.MediaDeleted, $"{name} ({deleted.ToString(CultureInfo.InvariantCulture)} {(deleted == 1 ? "file" : "files")})"), CancellationToken.None);
             return Results.Redirect(WithNotice(list, "deleted", name));
         })
         .RequireAuthorization(EditorClaims.AdminPolicy);
@@ -224,7 +224,7 @@ internal static class MediaAdminEndpoints
                 return Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, "Someone else changed the archived files at the same moment; try again."), escaped: true));
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), archived ? "media-archived" : "media-unarchived", name), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), archived ? AuditActions.MediaArchived : AuditActions.MediaUnarchived, name), CancellationToken.None);
             return Results.Redirect(WithNotice(list, archived ? "archived" : "unarchived", name));
         })
         .RequireAuthorization(EditorClaims.AdminPolicy);

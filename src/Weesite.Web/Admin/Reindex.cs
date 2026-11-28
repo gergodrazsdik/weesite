@@ -115,7 +115,7 @@ internal static class ReindexEndpoint
             }
 
             // Requested: the audit entry isn't stopped with the request (F-0248).
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, "reindex-requested", "all posts and pages"), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, AuditActions.ReindexRequested, "all posts and pages"), CancellationToken.None);
             return Results.Redirect("/admin/settings?reindex=1#search-index-heading");
         })
         .RequireAuthorization(EditorClaims.AdminPolicy)

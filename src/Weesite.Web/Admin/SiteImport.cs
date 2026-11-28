@@ -316,7 +316,7 @@ internal sealed partial class SiteImport(
             {
                 if (failed || result is not null)
                 {
-                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, "backup-imported", progress.Summary(result?.Skipped, failed)), CancellationToken.None);
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, AuditActions.BackupImported, progress.Summary(result?.Skipped, failed)), CancellationToken.None);
                 }
             }
 

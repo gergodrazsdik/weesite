@@ -263,23 +263,12 @@ else
     // The list's address: the filter, the tab, then the sort unless it's the default one.
     private string ListUrl(string? status, string column, bool descending)
     {
-        var path = Kind == ContentKind.Page ? "/admin/pages" : "/admin/posts";
-        var query = new List<string>();
-        if (!string.IsNullOrWhiteSpace(Q))
-        {
-            query.Add("q=" + Uri.EscapeDataString(Q));
-        }
-
-        if (status is not null)
-        {
-            query.Add("status=" + status);
-        }
-
-        if (!IsDefaultOrder(column, descending))
-        {
-            query.Add($"sort={column}&dir={(descending ? "desc" : "asc")}");
-        }
-
-        return query.Count == 0 ? path : path + "?" + string.Join("&", query);
+        var sorted = !IsDefaultOrder(column, descending);
+        return QueryUrl.With(
+            Kind == ContentKind.Page ? "/admin/pages" : "/admin/posts",
+            ("q", Q),
+            ("status", status),
+            ("sort", sorted ? column : null),
+            ("dir", sorted ? (descending ? "desc" : "asc") : null));
     }
 }

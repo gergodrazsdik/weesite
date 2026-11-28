@@ -28,7 +28,7 @@ internal static class MessageEndpoints
                 return Results.Redirect("/admin/messages?gone=1");
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), "message-deleted", id), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), AuditActions.MessageDeleted, id), CancellationToken.None);
             return Results.Redirect("/admin/messages?deleted=1");
         })
         .RequireAuthorization(EditorClaims.AdminPolicy);
@@ -43,7 +43,7 @@ internal static class MessageEndpoints
             var count = await store.DeleteReadAsync(context.RequestAborted);
             if (count > 0)
             {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), "messages-deleted-read", count.ToString(System.Globalization.CultureInfo.InvariantCulture)), CancellationToken.None);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), AuditActions.MessagesDeletedRead, count.ToString(System.Globalization.CultureInfo.InvariantCulture)), CancellationToken.None);
             }
 
             return Results.Redirect("/admin/messages?deletedRead=" + count.ToString(System.Globalization.CultureInfo.InvariantCulture));

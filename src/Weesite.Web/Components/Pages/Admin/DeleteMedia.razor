@@ -21,11 +21,11 @@
         <h2 id="delete-heading" class="visually-hidden">@T["DeleteMediaTitle", Name!]</h2>
         @if (Error == "confirm")
         {
-            <p class="notice error" role="alert">@T["DeleteNotConfirmed"]</p>
+            <FormNotice Message="@T["DeleteNotConfirmed"]" IsError="true" />
         }
         else if (Error == "changed")
         {
-            <p class="notice error" role="alert">@T["DeleteMediaGone"]</p>
+            <FormNotice Message="@T["DeleteMediaGone"]" IsError="true" />
         }
         @if (Uses.Count > 0)
         {

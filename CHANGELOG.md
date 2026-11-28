@@ -31,6 +31,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **The Audit log names every app action.** An app's edits through `edit_item`, its tag changes, the preview links it made and the answers to "ask before publishing" showed as their codes made into words, such as "Publish not asked (through an app)". They now read "Edited", "Changed an item's tags", "Made a preview link", "Confirmed publishing", "Declined publishing" and "Couldn't ask before publishing".
 - **The admin's scripts are cached.** Every admin page downloaded them again: the admin's no-caching header reached its static scripts too, and outweighed their year-long caching.
 - **The daily clean-ups run on a site that scales to zero.** Old visitor counters, reaction events, messages and rejected or long-waiting comments were deleted five to nine minutes after a replica started, and a replica woken by a visit often stops sooner, so they could pile up. Every clean-up now first runs within three minutes, then once a day.
 - **A damaged media settings file is no longer written over.** When `settings/media.json` couldn't be read, archiving a file or describing an image saved a new file in its place, and every image description and archived file in it was lost. Now nothing is saved, and the Media page says to fix the file or restore an earlier version of it in storage, as the profile page does for `settings/authors.json`.

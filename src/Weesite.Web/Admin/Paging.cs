@@ -38,5 +38,5 @@ internal static class Paging
     /// <param name="page">The page.</param>
     /// <returns>The address of that page.</returns>
     public static string With(string url, int page) =>
-        page <= 1 ? url : url + (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + "page=" + page.ToString(CultureInfo.InvariantCulture);
+        QueryUrl.With(url, ("page", page <= 1 ? null : page.ToString(CultureInfo.InvariantCulture)));
 }

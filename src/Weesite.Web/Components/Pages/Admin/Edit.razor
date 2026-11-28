@@ -536,7 +536,7 @@
         {
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174); the page says so.
-                await SavedAsync("item-saved", same.Path, $"/admin/edit?path={Uri.EscapeDataString(same.Path)}", SettingsSaveResult.Unchanged);
+                await SavedAsync(AuditActions.ItemSaved, same.Path, $"/admin/edit?path={Uri.EscapeDataString(same.Path)}", SettingsSaveResult.Unchanged);
                 return false;
             case ContentSaved saved:
                 // An editor signed in before profiles came from the sign-in gets theirs with the
@@ -601,10 +601,10 @@
     // item-created, status-<new status> when the status changed, item-restored for an earlier
     // version saved again, otherwise item-saved.
     private string AuditAction(bool isNew, OpenedItem? stored, ContentDraft draft) =>
-        isNew ? "item-created"
-        : stored is not null && stored.Draft.Status != draft.Status ? "status-" + draft.Status.ToString().ToLowerInvariant()
-        : Version is not null ? "item-restored"
-        : "item-saved";
+        isNew ? AuditActions.ItemCreated
+        : stored is not null && stored.Draft.Status != draft.Status ? AuditActions.StatusPrefix + draft.Status.ToString().ToLowerInvariant()
+        : Version is not null ? AuditActions.ItemRestored
+        : AuditActions.ItemSaved;
 
     // The stored item's status and slug, for the bar: unchanged by what a failed save posted.
     private ContentStatus? StoredStatus { get; set; }

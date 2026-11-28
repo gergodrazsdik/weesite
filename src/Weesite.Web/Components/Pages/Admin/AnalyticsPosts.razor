@@ -119,9 +119,15 @@ else
         Query(Days, column, column == Column ? !Descending : PostReport.DescendingFirst(column));
 
     // The range, then the sort unless it's the default one.
-    private static string Query(int days, string column, bool descending) =>
-        "?days=" + days.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        + (column == PostReport.DefaultSort && descending == PostReport.DescendingFirst(column) ? "" : $"&sort={column}&dir={(descending ? "desc" : "asc")}");
+    private static string Query(int days, string column, bool descending)
+    {
+        var sorted = column != PostReport.DefaultSort || descending != PostReport.DescendingFirst(column);
+        return QueryUrl.With(
+            "",
+            ("days", days.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("sort", sorted ? column : null),
+            ("dir", sorted ? (descending ? "desc" : "asc") : null));
+    }
 
     // Without the scheduled time, which the posts list shows: the date column has the day.
     private string StatusLabel(PostReportRow row) => row.Status switch

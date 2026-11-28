@@ -148,7 +148,7 @@ internal static class AdminEndpoints
             if (context.User.FindFirst(ClaimTypes.Email)?.Value is { } email)
             {
                 var now = context.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow();
-                await context.RequestServices.GetRequiredService<IAuditLog>().WriteAsync(new AuditEntry(now, email, "sign-out"), context.RequestAborted);
+                await context.RequestServices.GetRequiredService<IAuditLog>().WriteAsync(new AuditEntry(now, email, AuditActions.SignOut), context.RequestAborted);
             }
 
             await context.SignOutAsync(EditorClaims.Scheme);
@@ -172,7 +172,7 @@ internal static class AdminEndpoints
             var email = EditorClaims.Email(context.User);
             var now = time.GetUtcNow();
             await store.EndSessionsAsync(email, now, context.RequestAborted);
-            await audit.WriteAsync(new AuditEntry(now, email, "sign-out-everywhere"), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(now, email, AuditActions.SignOutEverywhere), CancellationToken.None);
             cache.Remove(SignIn.RoleCacheKey(email));
             await context.SignOutAsync(EditorClaims.Scheme);
             return Results.Redirect("/");
@@ -240,7 +240,7 @@ internal static class AdminEndpoints
 
             // The invitation (ADR 0010), once the editor is saved; without email, nothing is said about it.
             var invite = change is EditorOutcome.Saved saved ? await invitations.SendAsync(context.Request, saved.Editor, saved.RoleChanged, context.RequestAborted) : null;
-            return Results.Redirect($"/admin/editors?status={change.Status}{(invite is null ? "" : $"&invite={invite.Status}")}");
+            return Results.Redirect(QueryUrl.With("/admin/editors", ("status", change.Status), ("invite", invite?.Status)));
         })
             .RequireAuthorization(EditorClaims.AdminPolicy);
 

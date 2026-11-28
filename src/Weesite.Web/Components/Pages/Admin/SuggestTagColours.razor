@@ -141,7 +141,7 @@ else
             return;
         }
 
-        await SavedAsync("tags-changed", "site.json (suggested colours)", "/admin/tags", result);
+        await SavedAsync(AuditActions.TagsChanged, "site.json (suggested colours)", "/admin/tags", result);
     }
 
     private string Count(string tag) =>

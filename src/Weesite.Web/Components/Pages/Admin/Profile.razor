@@ -130,6 +130,6 @@
         }
 
         // Audited like every other settings change (F-0077).
-        await SavedAsync("profile-saved", "authors.json (" + authorId + ")", "/admin/profile", result);
+        await SavedAsync(AuditActions.ProfileSaved, "authors.json (" + authorId + ")", "/admin/profile", result);
     }
 }

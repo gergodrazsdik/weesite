@@ -4,7 +4,7 @@
 is one; a confirmation as a status. admin.css styles the two apart (.notice.error, .notice.success:
 the admin's shared notices, U-03); notice-focus.js moves the focus to either (data-focus, U-31), so
 after a save the page starts where it says what happened. *@
-<p class="@(IsError ? "notice error" : "notice success")" role="@(IsError ? "alert" : "status")" data-focus="@(IsError ? null : "")">@Message@if (IsError && FieldId is { } id)
+<p class="@(IsError ? "notice error" : "notice success")" role="@(IsError ? "alert" : "status")" data-focus="@(!IsError)">@Message@ChildContent@if (IsError && FieldId is { } id)
     {
         @(" ")<a href="#@id">@T["GoToField"]</a>
     }</p>
@@ -17,6 +17,10 @@ after a save the page starts where it says what happened. *@
     /// <summary>Gets or sets whether the message is an error.</summary>
     [Parameter]
     public bool IsError { get; set; }
+
+    /// <summary>Gets or sets what follows the message, when it's more than a string (T-0213).</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
 
     /// <summary>Gets or sets the id of the field the error is about, if any.</summary>
     [Parameter]

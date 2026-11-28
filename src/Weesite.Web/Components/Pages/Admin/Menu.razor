@@ -159,6 +159,6 @@
             return;
         }
 
-        await SavedAsync("menu-changed", "site.json", "/admin/menu", result);
+        await SavedAsync(AuditActions.MenuChanged, "site.json", "/admin/menu", result);
     }
 }

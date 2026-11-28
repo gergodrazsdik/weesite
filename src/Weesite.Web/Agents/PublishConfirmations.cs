@@ -88,18 +88,18 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
                 : null;
             if (answer?.IsAccepted == true)
             {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), "mcp-publish-confirmed", target), CancellationToken.None);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishConfirmed, target), CancellationToken.None);
                 return;
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), "mcp-publish-declined", target), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishDeclined, target), CancellationToken.None);
             throw new McpException($"You declined in the app, so '{title}' wasn't {(status == "scheduled" ? "scheduled" : "published")}. Nothing changed.");
         }
 
         // The first call: ask, if the client can.
         if (!server.IsMrtrSupported || server.ClientCapabilities?.Elicitation?.Form is null)
         {
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), "mcp-publish-not-asked", target), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishNotAsked, target), CancellationToken.None);
             throw new McpException(CannotAsk);
         }
 

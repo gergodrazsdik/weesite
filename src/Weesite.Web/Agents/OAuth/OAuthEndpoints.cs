@@ -199,7 +199,7 @@ internal static class OAuthEndpoints
             var email = context.User.FindFirstValue(ClaimTypes.Email)!;
             if (form["decision"] != "allow")
             {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, "oauth-denied", client.Name), context.RequestAborted);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, AuditActions.OAuthDenied, client.Name), context.RequestAborted);
                 return Results.Redirect(requests.Reply(parameters.RedirectUri!, context.Request, parameters.State, ("error", "access_denied"), ("error_description", "The editor declined.")));
             }
 

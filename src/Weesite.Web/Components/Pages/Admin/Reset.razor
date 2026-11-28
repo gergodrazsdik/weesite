@@ -20,27 +20,27 @@ refuses it too. *@
 
 @if (Done == "1" && Error is null)
 {
-    <p class="notice success" role="status" data-focus>@T["ResetDone", string.Join(", ", ResetParts.All.Where(Deleted.Contains).Select(p => T[$"ResetPart{p}"].Value))]</p>
+    <FormNotice Message="@T["ResetDone", string.Join(", ", ResetParts.All.Where(Deleted.Contains).Select(p => T[$"ResetPart{p}"].Value))]" />
 }
 else if (Error == "confirm")
 {
-    <p class="notice error" role="alert">@T["ResetNotConfirmed"]</p>
+    <FormNotice Message="@T["ResetNotConfirmed"]" IsError="true" />
 }
 else if (Error == "nothing")
 {
-    <p class="notice error" role="alert">@T["ResetNothingChosen"]</p>
+    <FormNotice Message="@T["ResetNothingChosen"]" IsError="true" />
 }
 else if (Error == "audit-log")
 {
-    <p class="notice error" role="alert">@T["ResetAuditLogRefused"]</p>
+    <FormNotice Message="@T["ResetAuditLogRefused"]" IsError="true" />
 }
 else if (Error == "failed")
 {
     @* F-0221: stopped partway; what went before it stays gone, the ticks stay for another try. *@
-    <p class="notice error" role="alert">@(FailedPart is { } stop ? T["ResetFailedAt", T[$"ResetPart{stop}"].Value] : T["ResetFailed"])@if (DeletedBefore.Count > 0)
+    <FormNotice IsError="true" Message="@(FailedPart is { } stop ? T["ResetFailedAt", T[$"ResetPart{stop}"].Value] : T["ResetFailed"])">@if (DeletedBefore.Count > 0)
         {
             @(" ")@T["ResetFailedDeleted", string.Join(", ", ResetParts.All.Where(DeletedBefore.Contains).Select(p => T[$"ResetPart{p}"].Value))]
-        }</p>
+        }</FormNotice>
 }
 
 <form class="form reset-form" method="post" action="/admin/reset">

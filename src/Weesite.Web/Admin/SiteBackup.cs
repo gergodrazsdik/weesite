@@ -89,7 +89,7 @@ internal static class SiteBackup
 
             var now = time.GetUtcNow();
             var actor = EditorClaims.Email(context.User);
-            await audit.WriteAsync(new AuditEntry(now, actor, "backup-downloaded"), context.RequestAborted);
+            await audit.WriteAsync(new AuditEntry(now, actor, AuditActions.BackupDownloaded), context.RequestAborted);
 
             var name = string.Create(CultureInfo.InvariantCulture, $"weesite-backup-{now:yyyy-MM-dd}.zip");
             context.Response.ContentType = "application/zip";

@@ -21,11 +21,11 @@ F-0217) typed as confirmation. The form posts to /admin/delete (Deletion.cs), wh
         <h2 id="delete-heading" class="visually-hidden">@T["DeleteItemTitle", Title]</h2>
         @if (Error == "confirm")
         {
-            <p class="notice error" role="alert">@T["DeleteNotConfirmed"]</p>
+            <FormNotice Message="@T["DeleteNotConfirmed"]" IsError="true" />
         }
         else if (Error == "changed")
         {
-            <p class="notice error" role="alert">@T["DeleteChanged"]</p>
+            <FormNotice Message="@T["DeleteChanged"]" IsError="true" />
         }
         <p>@(opened.Draft.Kind == ContentKind.Page ? T["DeletePageWhat"] : T["DeletePostWhat"])</p>
         @if (PublicAddress is { } address)

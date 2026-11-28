@@ -25,27 +25,27 @@ description. After an archive, a delete, an upload or a new description, media-p
 focus to the notice (data-focus, U-31), so it's heard and the next Tab goes on from there. *@
 @if (ErrorText is { } error)
 {
-    <p class="notice error" role="alert">@error</p>
+    <FormNotice Message="@error" IsError="true" />
 }
 else if (NameOf(Deleted) is { } deleted)
 {
-    <p class="notice success" role="status" data-focus>@T["DeletedMedia", deleted]</p>
+    <FormNotice Message="@T["DeletedMedia", deleted]" />
 }
 else if (NameOf(Archived) is { } archived)
 {
-    <p class="notice success" role="status" data-focus>@T["ArchivedMedia", archived]</p>
+    <FormNotice Message="@T["ArchivedMedia", archived]" />
 }
 else if (NameOf(Unarchived) is { } unarchived)
 {
-    <p class="notice success" role="status" data-focus>@T["UnarchivedMedia", unarchived]</p>
+    <FormNotice Message="@T["UnarchivedMedia", unarchived]" />
 }
 else if (NameOf(Described) is { } described)
 {
-    <p class="notice success" role="status" data-focus>@T["DescribedMedia", described]</p>
+    <FormNotice Message="@T["DescribedMedia", described]" />
 }
 else if (Replaced?.Split('|') is [var replacedFile, var replacedCount] && NameOf(replacedFile) is { } replacedName && int.TryParse(replacedCount, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var replacedUses))
 {
-    <p class="notice success" role="status" data-focus>@(replacedUses == 1 ? T["ReplacedMediaOne", replacedName] : T["ReplacedMedia", replacedName, replacedUses])</p>
+    <FormNotice Message="@(replacedUses == 1 ? T["ReplacedMediaOne", replacedName] : T["ReplacedMedia", replacedName, replacedUses])" />
 }
 else if (NameOf(Uploaded) is { } name && All.FirstOrDefault(f => f.Name == name) is { } uploaded)
 {

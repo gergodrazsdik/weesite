@@ -155,6 +155,20 @@ internal sealed class AdminPagesTests
     public async Task Audit_actions_read_as_words(string code, string words) =>
         await Assert.That(AuditText.Action(code)).IsEqualTo(words);
 
+    // Every code the site writes has its own words on the Audit log page, not the fallback (T-0213).
+    [Test]
+    public async Task Every_audit_action_has_its_words()
+    {
+        var codes = typeof(AuditActions).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral && f.Name is not (nameof(AuditActions.ByApp) or nameof(AuditActions.StatusPrefix)))
+            .Select(f => (string)f.GetRawConstantValue()!)
+            .ToList();
+
+        await Assert.That(codes).Count().IsGreaterThan(50);
+        await Assert.That(codes.Where(c => !AuditText.Knows(c))).IsEmpty();
+        await Assert.That(codes.Distinct(StringComparer.Ordinal).Count()).IsEqualTo(codes.Count);
+    }
+
     [Test]
     public async Task Editors_add_first_say_where_admins_come_from_and_tell_apps_apart()
     {

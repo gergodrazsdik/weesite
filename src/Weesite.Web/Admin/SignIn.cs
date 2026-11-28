@@ -250,14 +250,14 @@ internal static partial class SignIn
                     : role is null ? "the address isn't on the site's list of editors"
                     : "the token has no subject";
                 LogDenied(logger, provider, reason);
-                await audit.WriteAsync(new AuditEntry(now, "(not an editor)", "sign-in-refused", provider), context.HttpContext.RequestAborted);
+                await audit.WriteAsync(new AuditEntry(now, "(not an editor)", AuditActions.SignInRefused, provider), context.HttpContext.RequestAborted);
                 context.HandleResponse();
                 context.Response.Redirect("/admin/denied");
                 return;
             }
 
             LogSignedIn(logger, provider, role.Value);
-            await audit.WriteAsync(new AuditEntry(now, email, "sign-in", provider), context.HttpContext.RequestAborted);
+            await audit.WriteAsync(new AuditEntry(now, email, AuditActions.SignIn, provider), context.HttpContext.RequestAborted);
             await EnsureProfileAsync(services.GetRequiredService<AuthorProfiles>(), email, user.FindFirst("name")?.Value, context.HttpContext.RequestAborted);
             context.Principal = EditorClaims.Principal(provider, subject, email, user.FindFirst("name")?.Value, role.Value, now);
 

@@ -53,7 +53,7 @@ internal sealed partial class ScheduledPublishing(
             switch (await editor.SaveAsync(path, opened.Draft with { Status = ContentStatus.Published, PublishAt = null }, opened.ETag, cancellationToken))
             {
                 case ContentSaved { Unchanged: false } saved:
-                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor, "status-published", saved.Path), CancellationToken.None);
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor, AuditActions.StatusPublished, saved.Path), CancellationToken.None);
                     LogPublished(logger, saved.Path);
                     published++;
                     break;

@@ -525,7 +525,7 @@ internal sealed partial class CommentDesk(
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>What became of it.</returns>
     public Task<ModerationOutcome> ApproveAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken) =>
-        ModerateAsync(user, post, id, "comment-approved", via, seen ?? "", c => c.Status switch
+        ModerateAsync(user, post, id, AuditActions.CommentApproved, via, seen ?? "", c => c.Status switch
         {
             // A rejected one too, until the clean-up deletes it: a rejection can be taken back (U-49).
             CommentStatus.Pending or CommentStatus.Rejected => c with { Status = CommentStatus.Approved },
@@ -546,7 +546,7 @@ internal sealed partial class CommentDesk(
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>What became of it.</returns>
     public Task<ModerationOutcome> RejectAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken) =>
-        ModerateAsync(user, post, id, "comment-rejected", via, seen, c => c.Status switch
+        ModerateAsync(user, post, id, AuditActions.CommentRejected, via, seen, c => c.Status switch
         {
             CommentStatus.Pending => c with { Status = CommentStatus.Rejected },
             CommentStatus.Approved when c.PendingText is not null => c with { PendingText = null },
@@ -567,7 +567,7 @@ internal sealed partial class CommentDesk(
     public async Task<ModerationOutcome> RemoveAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var outcome = await ModerateAsync(user, post, id, "comment-removed", via, seen, c =>
+        var outcome = await ModerateAsync(user, post, id, AuditActions.CommentRemoved, via, seen, c =>
             !user.IsInRole(nameof(EditorRole.Admin)) || c.Status != CommentStatus.Approved ? null : c with { Status = CommentStatus.Removed, PendingText = null }, cancellationToken);
         return outcome != ModerationOutcome.NothingWaiting ? outcome
             : user.IsInRole(nameof(EditorRole.Admin)) ? ModerationOutcome.NotPublished
@@ -629,7 +629,7 @@ internal sealed partial class CommentDesk(
         }
 
         await store.DeleteAsync(comment.Post, comment.Id, cancellationToken);
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), "comment-deleted", Target(comment, via)), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.CommentDeleted, Target(comment, via)), CancellationToken.None);
         await catalog.RefreshAsync(cancellationToken);
         return ModerationOutcome.Done;
     }

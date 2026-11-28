@@ -133,7 +133,7 @@
             return;
         }
 
-        await SavedAsync("tags-changed", "site.json", Paging.With("/admin/tags", CurrentPage), result);
+        await SavedAsync(AuditActions.TagsChanged, "site.json", Paging.With("/admin/tags", CurrentPage), result);
     }
 
     private string Count(string tag) =>

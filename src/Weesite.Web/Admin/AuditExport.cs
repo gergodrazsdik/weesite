@@ -85,7 +85,7 @@ internal static class AuditExport
                 ? (start, start.AddMonths(1), "audit-" + start.ToString("yyyy-MM", CultureInfo.InvariantCulture) + ".csv")
                 : (new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1 - ExportMonths), now.AddMinutes(1), "audit.csv");
             var cancel = context.RequestAborted;
-            await log.WriteAsync(new AuditEntry(now, EditorClaims.Email(context.User), "audit-exported", name), cancel);
+            await log.WriteAsync(new AuditEntry(now, EditorClaims.Email(context.User), AuditActions.AuditExported, name), cancel);
 
             context.Response.ContentType = "text/csv; charset=utf-8";
             context.Response.Headers.ContentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("attachment") { FileNameStar = name }.ToString();

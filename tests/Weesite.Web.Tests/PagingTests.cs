@@ -30,6 +30,16 @@ internal sealed partial class PagingTests(SharedSite shared)
         await Assert.That(Paging.With("/admin/posts?q=x&status=draft", 3)).IsEqualTo("/admin/posts?q=x&status=draft&page=3");
     }
 
+    // One way to build the admin's addresses (T-0213): blank values left out, the rest escaped.
+    [Test]
+    public async Task An_address_gets_only_the_parameters_with_a_value_escaped()
+    {
+        await Assert.That(QueryUrl.With("/admin/audit", ("q", null), ("month", " "))).IsEqualTo("/admin/audit");
+        await Assert.That(QueryUrl.With("/admin/posts", ("q", "a&b c"), ("status", "draft"))).IsEqualTo("/admin/posts?q=a%26b%20c&status=draft");
+        await Assert.That(QueryUrl.With("/admin/posts?q=x", ("page", "2"))).IsEqualTo("/admin/posts?q=x&page=2");
+        await Assert.That(QueryUrl.With("", ("days", "30"), ("sort", "views"))).IsEqualTo("?days=30&sort=views");
+    }
+
     [Test]
     public async Task Posts_come_25_a_page_with_the_filter_and_tab_kept()
     {

@@ -24,15 +24,15 @@ Messages never reach an app through MCP. *@
 "No messages yet." under it (U-50). *@
 @if (Deleted == "1")
 {
-    <p class="notice success" role="status" data-focus>@(Page.Total == 0 ? T["MessageDeletedNoneLeft"] : T["MessageDeleted"])</p>
+    <FormNotice Message="@(Page.Total == 0 ? T["MessageDeletedNoneLeft"] : T["MessageDeleted"])" />
 }
 else if (Gone == "1")
 {
-    <p class="notice error" role="alert">@T["MessageGone"]</p>
+    <FormNotice Message="@T["MessageGone"]" IsError="true" />
 }
 else if (DeletedReadCount is { } count)
 {
-    <p class="notice success" role="status" data-focus>@(count == 1 ? T["MessagesDeletedReadOne"] : T["MessagesDeletedRead", count])@(Page.Total == 0 ? " " + T["MessagesNoneLeft"] : "")</p>
+    <FormNotice Message="@((count == 1 ? T["MessagesDeletedReadOne"] : T["MessagesDeletedRead", count]) + (Page.Total == 0 ? " " + T["MessagesNoneLeft"] : ""))" />
 }
 
 @if (Page.Total == 0)

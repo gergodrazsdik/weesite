@@ -466,7 +466,7 @@ internal sealed partial class SiteReset(ISiteFiles files, IVectorStore vectors, 
             }
             finally
             {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, "site-reset", progress.Summary(failed)), CancellationToken.None);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, AuditActions.SiteReset, progress.Summary(failed)), CancellationToken.None);
             }
 
             if (progress.Done.ContainsKey(ResetPart.Editors) && !admins.Contains(actor))

@@ -354,7 +354,7 @@ internal sealed class EditorTools(
         }
 
         var (link, expiresAt) = links.Create(user, item.SourcePath);
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), "mcp-preview-link", EditorPrincipal.Via(user, item.SourcePath)), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), AuditActions.ByApp + AuditActions.PreviewLink, EditorPrincipal.Via(user, item.SourcePath)), CancellationToken.None);
         return new EditorPreviewLink(
             urls.Absolute(request, link),
             expiresAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
@@ -479,7 +479,7 @@ internal sealed class EditorTools(
         // Admins may name another author; an author's posts are their own.
         var authorId = user.IsInRole(nameof(EditorRole.Admin)) ? draft.AuthorId ?? EditorRights.AuthorId(user) : EditorRights.AuthorId(user);
         draft = draft with { Status = ContentStatus.Draft, PublishAt = null, AuthorId = authorId, RedirectFrom = [] };
-        return await SaveAsync(null, draft, null, "mcp-item-created", cancellationToken, ContentParser.BodyLine(markdown));
+        return await SaveAsync(null, draft, null, AuditActions.ByApp + AuditActions.ItemCreated, cancellationToken, ContentParser.BodyLine(markdown));
     }
 
     /// <summary>Saves new text and front matter for a post or page.</summary>
@@ -498,7 +498,7 @@ internal sealed class EditorTools(
     {
         var stored = await OpenEditableAsync(path, cancellationToken);
         var draft = KeepIdentity(Parse(path, markdown), stored.Draft);
-        return await SaveAsync(path, draft, version, "mcp-item-saved", cancellationToken, ContentParser.BodyLine(markdown));
+        return await SaveAsync(path, draft, version, AuditActions.ByApp + AuditActions.ItemSaved, cancellationToken, ContentParser.BodyLine(markdown));
     }
 
     /// <summary>Replaces exact text in a post or page, without the whole file passing through the app (T-0197).</summary>
@@ -536,7 +536,7 @@ internal sealed class EditorTools(
             };
 
             var draft = KeepIdentity(Parse(path, markdown), stored.Draft);
-            if (await TrySaveAsync(path, draft, stored.ETag, "mcp-item-edited", cancellationToken, ContentParser.BodyLine(markdown)) is not { } saved)
+            if (await TrySaveAsync(path, draft, stored.ETag, AuditActions.ByApp + AuditActions.ItemEdited, cancellationToken, ContentParser.BodyLine(markdown)) is not { } saved)
             {
                 return null;
             }
@@ -597,7 +597,7 @@ internal sealed class EditorTools(
             await confirmations.ConfirmAsync(server, request, User(), stored.Path, version, stored.Draft.Title, status, at);
         }
 
-        return await SaveAsync(path, draft, version, "mcp-status-" + status, cancellationToken);
+        return await SaveAsync(path, draft, version, AuditActions.ByApp + AuditActions.StatusPrefix + status, cancellationToken);
     }
 
     /// <summary>Adds tags to a post or page and removes others, leaving the rest of it as it is (T-0186).</summary>
@@ -636,7 +636,7 @@ internal sealed class EditorTools(
         {
             var stored = await OpenEditableAsync(path, cancellationToken);
             List<string> tags = [.. stored.Draft.Tags.Where(t => !removing.Contains(t)), .. adding.Where(t => !stored.Draft.Tags.Contains(t))];
-            if (await TrySaveAsync(path, stored.Draft with { Tags = tags }, stored.ETag, "mcp-tags-saved", cancellationToken) is not { } saved)
+            if (await TrySaveAsync(path, stored.Draft with { Tags = tags }, stored.ETag, AuditActions.ByApp + AuditActions.TagsSaved, cancellationToken) is not { } saved)
             {
                 return null;
             }

@@ -188,6 +188,6 @@
             return;
         }
 
-        await SavedAsync("theme-changed", "site.json", "/admin/theme", result);
+        await SavedAsync(AuditActions.ThemeChanged, "site.json", "/admin/theme", result);
     }
 }

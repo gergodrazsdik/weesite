@@ -166,7 +166,7 @@ internal sealed partial class OAuthTokens(
 
             if (given is not null)
             {
-                await RevokeGrantAsync(given, "oauth-code-reuse", CancellationToken.None);
+                await RevokeGrantAsync(given, AuditActions.OAuthCodeReuse, CancellationToken.None);
             }
 
             return (null, InvalidGrant("The code was used before; the access it gave is revoked."));
@@ -195,7 +195,7 @@ internal sealed partial class OAuthTokens(
         // Exchanged again while this one was on its way: the grant goes at once (T-0122).
         if (await store.FindCodeAsync(hash, CancellationToken.None) is { Reused: true })
         {
-            await RevokeGrantAsync(grant, "oauth-code-reuse", CancellationToken.None);
+            await RevokeGrantAsync(grant, AuditActions.OAuthCodeReuse, CancellationToken.None);
             return (null, InvalidGrant("The code was used twice; the access it gave is revoked."));
         }
 
@@ -210,7 +210,7 @@ internal sealed partial class OAuthTokens(
             LogMarkFailed(logger, stored.ClientName, ex);
         }
 
-        await audit.WriteAsync(new AuditEntry(now, stored.Email, "oauth-grant", $"{stored.ClientName} ({Describe(stored.Access)}{(stored.AskBeforePublishing ? ", asking before publishing" : "")})"), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(now, stored.Email, AuditActions.OAuthGrant, $"{stored.ClientName} ({Describe(stored.Access)}{(stored.AskBeforePublishing ? ", asking before publishing" : "")})"), CancellationToken.None);
         LogGranted(logger, stored.ClientName);
         return (Tokens(grant, secret), null);
     }
@@ -275,7 +275,7 @@ internal sealed partial class OAuthTokens(
         var retry = previous && !grant.Retried && now - grant.UsedAt <= RefreshGrace;
         if ((previous && !retry) || (!current && !previous && IsRetired(grant, hash)))
         {
-            await RevokeGrantAsync(grant, "oauth-refresh-reuse", cancellationToken);
+            await RevokeGrantAsync(grant, AuditActions.OAuthRefreshReuse, cancellationToken);
             return new Renewal.Refused(InvalidGrant("The refresh token was used before; the grant is revoked."));
         }
 
@@ -288,7 +288,7 @@ internal sealed partial class OAuthTokens(
         // the expiry answered first and the grant was never ended (F-0249).
         if (grant.CreatedAt + GrantLifetime <= now)
         {
-            await RevokeGrantAsync(grant, "oauth-grant-ended", cancellationToken);
+            await RevokeGrantAsync(grant, AuditActions.OAuthGrantEnded, cancellationToken);
             return new Renewal.Refused(InvalidGrant("The grant has reached its longest lifetime; ask the editor to allow the app again."));
         }
 
@@ -304,7 +304,7 @@ internal sealed partial class OAuthTokens(
 
         if (await editors.FindRoleAsync(grant.Email, cancellationToken) is null)
         {
-            await RevokeGrantAsync(grant, "oauth-revoke", cancellationToken);
+            await RevokeGrantAsync(grant, AuditActions.OAuthRevoke, cancellationToken);
             return new Renewal.Refused(InvalidGrant("The editor is no longer an editor."));
         }
 
@@ -367,7 +367,7 @@ internal sealed partial class OAuthTokens(
             && (clientId is null || grant.ClientId == clientId)
             && (refresh is not var (_, secret) || FixedEquals(Hash(secret), grant.RefreshHash) || (grant.PreviousRefreshHash is { } previous && FixedEquals(Hash(secret), previous)) || IsRetired(grant, Hash(secret))))
         {
-            await RevokeGrantAsync(grant, "oauth-revoke", cancellationToken);
+            await RevokeGrantAsync(grant, AuditActions.OAuthRevoke, cancellationToken);
         }
     }
 
@@ -401,7 +401,7 @@ internal sealed partial class OAuthTokens(
             return false;
         }
 
-        return await RevokeGrantAsync(grant, "oauth-revoke", cancellationToken, actor: email);
+        return await RevokeGrantAsync(grant, AuditActions.OAuthRevoke, cancellationToken, actor: email);
     }
 
     /// <summary>Revokes every grant of an editor, when they're removed.</summary>
@@ -413,7 +413,7 @@ internal sealed partial class OAuthTokens(
     {
         foreach (var grant in await store.ListGrantsAsync(email, cancellationToken))
         {
-            await RevokeGrantAsync(grant, "oauth-revoke", cancellationToken, actor);
+            await RevokeGrantAsync(grant, AuditActions.OAuthRevoke, cancellationToken, actor);
         }
     }
 

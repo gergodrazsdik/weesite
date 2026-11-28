@@ -86,7 +86,7 @@ internal sealed class EditorChanges(ConfiguredAdmins admins, IEditorStore store,
 
         var saved = new Editor(email.Trim(), parsed, actor, time.GetUtcNow());
         await store.SetAsync(saved, cancellationToken);
-        var action = existing is null ? "editor-added" : "editor-role-changed";
+        var action = existing is null ? AuditActions.EditorAdded : AuditActions.EditorRoleChanged;
         // Saved: the audit entry isn't stopped with the request (F-0248).
         await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, action, $"{email.Trim()} ({parsed})"), CancellationToken.None);
         cache.Remove(SignIn.RoleCacheKey(email));
@@ -124,7 +124,7 @@ internal sealed class EditorChanges(ConfiguredAdmins admins, IEditorStore store,
         }
         finally
         {
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(user), "editor-removed", email.Trim()), CancellationToken.None);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(user), AuditActions.EditorRemoved, email.Trim()), CancellationToken.None);
         }
 
         return new EditorOutcome.Removed();

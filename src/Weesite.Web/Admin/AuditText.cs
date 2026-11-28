@@ -10,57 +10,66 @@ namespace Weesite.Web.Admin;
 /// </summary>
 internal static partial class AuditText
 {
-    private const string AppPrefix = "mcp-";
-
     private static readonly Dictionary<string, string> Actions = new(StringComparer.Ordinal)
     {
-        ["sign-in"] = "Signed in",
-        ["sign-in-refused"] = "Sign-in refused",
-        ["sign-out"] = "Signed out",
-        ["sign-out-everywhere"] = "Signed out everywhere",
-        ["item-created"] = "Created",
-        ["item-saved"] = "Saved",
-        ["item-restored"] = "Restored an earlier version",
-        ["status-published"] = "Published",
-        ["status-draft"] = "Made a draft",
-        ["status-scheduled"] = "Scheduled",
-        ["status-archived"] = "Archived",
-        ["content-deleted"] = "Deleted for good",
-        ["media-uploaded"] = "Uploaded a file",
-        ["media-replaced"] = "Replaced a file",
-        ["media-deleted"] = "Deleted a file",
-        ["media-archived"] = "Archived a file",
-        ["media-unarchived"] = "Brought back a file",
-        ["media-described"] = "Described an image",
-        ["upload-address"] = "Got an upload address",
-        ["settings-changed"] = "Changed the site settings",
-        ["menu-changed"] = "Changed the menu",
-        ["theme-changed"] = "Changed the colour theme",
-        ["tags-changed"] = "Changed the tags",
-        ["profile-saved"] = "Saved a profile",
-        ["editor-added"] = "Added an editor",
-        ["editor-role-changed"] = "Changed an editor's role",
-        ["editor-removed"] = "Removed an editor",
-        ["editor-invited"] = "Sent an invitation",
-        ["editor-invite-failed"] = "Invitation not sent",
-        ["comment-approved"] = "Approved a comment",
-        ["comment-rejected"] = "Rejected a comment",
-        ["comment-removed"] = "Removed a comment",
-        ["comment-deleted"] = "Deleted a comment",
-        ["message-deleted"] = "Deleted a message",
-        ["messages-deleted-read"] = "Deleted the read messages",
-        ["backup-downloaded"] = "Downloaded a backup",
-        ["backup-imported"] = "Imported a backup",
-        ["site-reset"] = "Reset the site",
-        ["audit-exported"] = "Downloaded the audit log",
-        ["reindex-requested"] = "Asked for a new search index",
-        ["oauth-grant"] = "Connected an app",
-        ["oauth-denied"] = "Refused an app",
-        ["oauth-revoke"] = "Revoked an app",
-        ["oauth-grant-ended"] = "An app's access ended",
-        ["oauth-code-reuse"] = "Revoked an app: a sign-in code was used twice",
-        ["oauth-refresh-reuse"] = "Revoked an app: an old token was used again",
+        [AuditActions.SignIn] = "Signed in",
+        [AuditActions.SignInRefused] = "Sign-in refused",
+        [AuditActions.SignOut] = "Signed out",
+        [AuditActions.SignOutEverywhere] = "Signed out everywhere",
+        [AuditActions.ItemCreated] = "Created",
+        [AuditActions.ItemSaved] = "Saved",
+        [AuditActions.ItemRestored] = "Restored an earlier version",
+        [AuditActions.ItemEdited] = "Edited",
+        [AuditActions.StatusPublished] = "Published",
+        [AuditActions.StatusDraft] = "Made a draft",
+        [AuditActions.StatusScheduled] = "Scheduled",
+        [AuditActions.StatusArchived] = "Archived",
+        [AuditActions.PublishConfirmed] = "Confirmed publishing",
+        [AuditActions.PublishDeclined] = "Declined publishing",
+        [AuditActions.PublishNotAsked] = "Couldn't ask before publishing",
+        [AuditActions.ContentDeleted] = "Deleted for good",
+        [AuditActions.MediaUploaded] = "Uploaded a file",
+        [AuditActions.MediaReplaced] = "Replaced a file",
+        [AuditActions.MediaDeleted] = "Deleted a file",
+        [AuditActions.MediaArchived] = "Archived a file",
+        [AuditActions.MediaUnarchived] = "Brought back a file",
+        [AuditActions.MediaDescribed] = "Described an image",
+        [AuditActions.UploadAddress] = "Got an upload address",
+        [AuditActions.PreviewLink] = "Made a preview link",
+        [AuditActions.SettingsChanged] = "Changed the site settings",
+        [AuditActions.MenuChanged] = "Changed the menu",
+        [AuditActions.ThemeChanged] = "Changed the colour theme",
+        [AuditActions.TagsChanged] = "Changed the tags",
+        [AuditActions.TagsSaved] = "Changed an item's tags",
+        [AuditActions.ProfileSaved] = "Saved a profile",
+        [AuditActions.EditorAdded] = "Added an editor",
+        [AuditActions.EditorRoleChanged] = "Changed an editor's role",
+        [AuditActions.EditorRemoved] = "Removed an editor",
+        [AuditActions.EditorInvited] = "Sent an invitation",
+        [AuditActions.EditorInviteFailed] = "Invitation not sent",
+        [AuditActions.CommentApproved] = "Approved a comment",
+        [AuditActions.CommentRejected] = "Rejected a comment",
+        [AuditActions.CommentRemoved] = "Removed a comment",
+        [AuditActions.CommentDeleted] = "Deleted a comment",
+        [AuditActions.MessageDeleted] = "Deleted a message",
+        [AuditActions.MessagesDeletedRead] = "Deleted the read messages",
+        [AuditActions.BackupDownloaded] = "Downloaded a backup",
+        [AuditActions.BackupImported] = "Imported a backup",
+        [AuditActions.SiteReset] = "Reset the site",
+        [AuditActions.AuditExported] = "Downloaded the audit log",
+        [AuditActions.ReindexRequested] = "Asked for a new search index",
+        [AuditActions.OAuthGrant] = "Connected an app",
+        [AuditActions.OAuthDenied] = "Refused an app",
+        [AuditActions.OAuthRevoke] = "Revoked an app",
+        [AuditActions.OAuthGrantEnded] = "An app's access ended",
+        [AuditActions.OAuthCodeReuse] = "Revoked an app: a sign-in code was used twice",
+        [AuditActions.OAuthRefreshReuse] = "Revoked an app: an old token was used again",
     };
+
+    /// <summary>Gets whether a code (without <see cref="AuditActions.ByApp"/>) has a phrase of its own.</summary>
+    /// <param name="code">The code.</param>
+    /// <returns>Whether it's known.</returns>
+    public static bool Knows(string code) => Actions.ContainsKey(code);
 
     /// <summary>Gets an action in words: <c>media-uploaded</c> is "Uploaded a file", and one an app did says so.</summary>
     /// <param name="action">The action's code.</param>
@@ -68,8 +77,8 @@ internal static partial class AuditText
     public static string Action(string action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        var byApp = action.StartsWith(AppPrefix, StringComparison.Ordinal);
-        var code = byApp ? action[AppPrefix.Length..] : action;
+        var byApp = action.StartsWith(AuditActions.ByApp, StringComparison.Ordinal);
+        var code = byApp ? action[AuditActions.ByApp.Length..] : action;
         var words = Actions.TryGetValue(code, out var known) ? known
             : code.Length == 0 ? action
             : char.ToUpperInvariant(code[0]) + code[1..].Replace('-', ' ');

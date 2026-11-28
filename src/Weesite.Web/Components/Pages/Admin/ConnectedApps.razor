@@ -7,7 +7,7 @@
     <p class="help">@T[ShowEditor ? "ConnectedAppsAllHelp" : "ConnectedAppsHelp"]</p>
     @if (Outcome is { } outcome)
     {
-        <p class="notice success" role="status" data-focus>@outcome</p>
+        <FormNotice Message="@outcome" />
     }
 
     @if (Grants.Count == 0)

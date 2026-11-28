@@ -27,7 +27,7 @@
 @if (MonthMissing)
 {
     @* "Show the month" with no month chosen, or one that can't be read (U-53). *@
-    <p class="notice error" role="alert">@T["AuditChooseMonth"]</p>
+    <FormNotice Message="@T["AuditChooseMonth"]" IsError="true" />
 }
 @* A whole month rather than the latest actions, and the same as CSV (T-0122): links and a form, so it works without scripts. *@
 <form class="audit-pick" method="get" action="/admin/audit">
@@ -181,21 +181,7 @@ else
     private string ListUrl => Query("/admin/audit", MonthValue);
 
     // An address with the filter and, when given, the month.
-    private string Query(string path, string? month)
-    {
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(Q))
-        {
-            parts.Add("q=" + Uri.EscapeDataString(Q.Trim()));
-        }
-
-        if (month is not null)
-        {
-            parts.Add("month=" + month);
-        }
-
-        return parts.Count == 0 ? path : path + "?" + string.Join('&', parts);
-    }
+    private string Query(string path, string? month) => QueryUrl.With(path, ("q", Q?.Trim()), ("month", month));
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()

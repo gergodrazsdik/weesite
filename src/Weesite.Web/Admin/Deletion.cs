@@ -68,7 +68,7 @@ internal static class Deletion
                 await vectors.DeleteAsync(embedder.ModelId, VectorKeys.Item(item), cancel);
             }
 
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), "content-deleted", item.SourcePath), cancel);
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), AuditActions.ContentDeleted, item.SourcePath), cancel);
 
             // A deleted page leaves the menu too (F-0076); the header skips it either way.
             if (opened.Draft.Kind == ContentKind.Page && opened.Draft.Slug.Length > 0)
@@ -114,7 +114,7 @@ internal static class Deletion
 
             if (result == SettingsSaveResult.Saved)
             {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, "menu-changed", $"site.json (removed /{page})"), cancel);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), actor, AuditActions.MenuChanged, $"site.json (removed /{page})"), cancel);
                 return;
             }
         }

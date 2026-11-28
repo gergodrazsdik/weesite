@@ -357,7 +357,7 @@
     {
         var context = HttpContext!;
         var cancel = context.RequestAborted;
-        LastReindex = (await Audit.LatestAsync(200, cancel)).FirstOrDefault(e => e.Action == "reindex-requested");
+        LastReindex = (await Audit.LatestAsync(200, cancel)).FirstOrDefault(e => e.Action == AuditActions.ReindexRequested);
         if (!HttpMethods.IsPost(context.Request.Method) || Form is null)
         {
             Form = SettingsForm.From(await Editor.OpenAsync(cancel));
@@ -392,6 +392,6 @@
             return;
         }
 
-        await SavedAsync("settings-changed", "site.json", "/admin/settings", result);
+        await SavedAsync(AuditActions.SettingsChanged, "site.json", "/admin/settings", result);
     }
 }

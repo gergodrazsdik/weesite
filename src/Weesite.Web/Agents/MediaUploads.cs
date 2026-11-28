@@ -119,7 +119,7 @@ internal sealed class MediaUploads(
         var client = EditorPrincipal.App(user);
         await uploads.SaveUploadAsync(new MediaUploadTicket(OAuthTokens.Hash(token), grantId, EditorClaims.Email(user), client, fileName, alt, expiresAt, replaces), cancellationToken);
         var target = replaces is null ? fileName : $"{fileName}, to replace {replaces}";
-        await audit.WriteAsync(new AuditEntry(now, EditorClaims.Email(user), "mcp-upload-address", $"{target} (via {client})"), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(now, EditorClaims.Email(user), AuditActions.ByApp + AuditActions.UploadAddress, $"{target} (via {client})"), CancellationToken.None);
 
         var url = urls.Absolute(request, Path);
         var authorization = $"{Scheme} {token}";
