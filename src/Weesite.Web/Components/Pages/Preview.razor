@@ -41,18 +41,6 @@ last saved version; a public item redirects to its address. *@
 
     private ContentItem? Item { get; set; }
 
-    /// <summary>The preview address of an item, whatever its status.</summary>
-    /// <param name="item">The post or page.</param>
-    /// <returns>The address.</returns>
-    public static string UrlOf(ContentItem item)
-    {
-        ArgumentNullException.ThrowIfNull(item);
-        // A special page has no slug: its file names it (T-0159).
-        return item.IsSpecial
-            ? $"/admin/preview/special/{Uri.EscapeDataString(Path.GetFileNameWithoutExtension(item.SourcePath))}"
-            : $"/admin/preview/{(item.Kind == ContentKind.Post ? "post" : "page")}/{item.Slug}";
-    }
-
     /// <inheritdoc />
     protected override void OnInitialized()
     {

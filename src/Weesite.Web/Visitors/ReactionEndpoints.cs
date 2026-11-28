@@ -346,7 +346,7 @@ internal sealed partial class ReactionCleanUp(IReactionStore store, TimeProvider
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>How many events went.</returns>
     public Task<int> CleanUpAsync(CancellationToken cancellationToken) =>
-        store.CleanUpAsync(DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime).AddMonths(-Analytics.PageViewCleanUp.RetentionMonths), cancellationToken);
+        store.CleanUpAsync(DateOnly.FromDateTime(Time.GetUtcNow().UtcDateTime).AddMonths(-VisitorRetention.Months), cancellationToken);
 
     /// <inheritdoc />
     protected override async Task RunOnceAsync(CancellationToken cancellationToken)

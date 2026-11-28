@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
-using Weesite.Web.Analytics;
 
 namespace Weesite.Web.Visitors;
 
@@ -14,7 +13,7 @@ namespace Weesite.Web.Visitors;
 /// </summary>
 /// <param name="salts">Where the day's salt comes from.</param>
 /// <param name="time">The clock.</param>
-internal sealed class ClientHashes(IPageViewStore salts, TimeProvider time)
+internal sealed class ClientHashes(IDaySalts salts, TimeProvider time)
 {
     // The day's salt, cached; swapped as a whole, so concurrent requests see a matching pair.
     private DaySalt? _salt;

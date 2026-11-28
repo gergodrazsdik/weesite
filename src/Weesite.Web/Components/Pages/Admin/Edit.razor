@@ -650,7 +650,7 @@
     private string? DraftPreviewUrl =>
         Form?.Path is { Length: > 0 } path
             && Content.Current.Unpublished.FirstOrDefault(i => i.SourcePath == path) is { } item
-            ? Weesite.Web.Components.Pages.Preview.UrlOf(item)
+            ? PreviewUrls.Of(item)
             : null;
 
     // What the card preview shows: the item's image, or its generated card once it's public.

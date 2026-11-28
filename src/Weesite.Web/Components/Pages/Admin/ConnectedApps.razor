@@ -66,7 +66,7 @@
 @code {
     /// <summary>Gets or sets the grants to list.</summary>
     [Parameter]
-    public IReadOnlyList<App> Grants { get; set; } = [];
+    public IReadOnlyList<Weesite.Web.Agents.OAuth.ConnectedApp> Grants { get; set; } = [];
 
     /// <summary>Gets or sets whether to show whose each grant is (the Editors page).</summary>
     [Parameter]
@@ -83,19 +83,10 @@
         _ => null,
     };
 
-    /// <summary>A connected app as the table shows it.</summary>
-    /// <param name="Id">The grant's ID.</param>
-    /// <param name="ClientName">The app's name.</param>
-    /// <param name="Email">The editor who allowed it.</param>
-    /// <param name="Access">What it may do: the resource name of its label.</param>
-    /// <param name="CreatedAt">When it was allowed.</param>
-    /// <param name="UsedAt">When it last refreshed its access.</param>
-    /// <param name="ClientId">The app's client ID: the address of its metadata document, or the ID it registered with.</param>
-    public sealed record App(string Id, string ClientName, string Email, string Access, DateTimeOffset CreatedAt, DateTimeOffset UsedAt, string? ClientId = null);
 
     // Where an app comes from: its metadata document's host, such as claude.ai, or the start of the
     // ID it registered with.
-    private string? Source(App grant) => grant.ClientId switch
+    private string? Source(Weesite.Web.Agents.OAuth.ConnectedApp grant) => grant.ClientId switch
     {
         null or "" => null,
         { } id when Uri.TryCreate(id, UriKind.Absolute, out var address) && address.Scheme is "https" or "http" => T["AppFrom", address.Host].Value,

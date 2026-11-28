@@ -26,6 +26,8 @@ internal static partial class AnalyticsExtensions
             services.AddSingleton<IPageViewStore, TablePageViewStore>();
         }
 
+        services.AddSingleton<IDaySalts>(s => s.GetRequiredService<IPageViewStore>());
+
         services.AddSingleton<AnalyticsData>();
         services.AddSingleton<PageViewRecorder>();
         services.AddHostedService<PageViewWriter>();

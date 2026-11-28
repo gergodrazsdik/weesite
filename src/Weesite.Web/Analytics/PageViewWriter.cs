@@ -60,7 +60,7 @@ internal sealed partial class PageViewWriter(
 internal sealed partial class PageViewCleanUp(IPageViewStore store, TimeProvider time, ILogger<PageViewCleanUp> logger) : DailyCleanUp(time, logger)
 {
     /// <summary>How many months of page views are kept.</summary>
-    public const int RetentionMonths = 13;
+    public const int RetentionMonths = VisitorRetention.Months;
 
     /// <inheritdoc />
     public override TimeSpan FirstRun => TimeSpan.FromSeconds(75);

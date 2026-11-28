@@ -375,11 +375,11 @@ internal sealed partial class OAuthTokens(
     /// <param name="email">The editor, or null for all.</param>
     /// <param name="cancellationToken">Cancels the listing.</param>
     /// <returns>The grants.</returns>
-    public async Task<IReadOnlyList<Components.Pages.Admin.ConnectedApps.App>> ListGrantsAsync(string? email, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<ConnectedApp>> ListGrantsAsync(string? email, CancellationToken cancellationToken) =>
         [.. (await store.ListGrantsAsync(email, cancellationToken))
             .Where(g => g.RefreshExpiresAt > time.GetUtcNow())
             .OrderByDescending(g => g.CreatedAt)
-            .Select(g => new Components.Pages.Admin.ConnectedApps.App(g.Id, g.ClientName, g.Email, g.Access switch
+            .Select(g => new ConnectedApp(g.Id, g.ClientName, g.Email, g.Access switch
             {
                 AppAccess.Publish => "ConnectedAppPublishing",
                 AppAccess.Edit => "ConnectedAppEdits",

@@ -162,7 +162,7 @@ their role, and the connected apps. Each change is its own small form post. *@
     public string? AppsStatus { get; set; }
 
     // Every editor's connected apps (ADR 0007).
-    private IReadOnlyList<ConnectedApps.App> Apps { get; set; } = [];
+    private IReadOnlyList<Weesite.Web.Agents.OAuth.ConnectedApp> Apps { get; set; } = [];
 
     // A change done, or nothing to change, rather than an error.
     private bool IsGood => Status is "saved" or "removed" or "unchanged" && Invite != "failed";

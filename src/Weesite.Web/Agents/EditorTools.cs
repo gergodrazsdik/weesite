@@ -272,9 +272,9 @@ internal sealed class EditorTools(
             var request = http.HttpContext!.Request;
             // A special page Site settings don't place has no address: its preview page, not "/" (F-0233).
             previewUrl = catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == path) is { } item
-                ? urls.Absolute(request, ContentUrls.PathOf(item) is { Length: > 0 } address ? address : Components.Pages.Preview.UrlOf(item))
+                ? urls.Absolute(request, ContentUrls.PathOf(item) is { Length: > 0 } address ? address : PreviewUrls.Of(item))
                 : catalog.Unpublished.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } waiting
-                    ? urls.Absolute(request, Components.Pages.Preview.UrlOf(waiting))
+                    ? urls.Absolute(request, PreviewUrls.Of(waiting))
                     : null;
         }
         else
@@ -881,11 +881,11 @@ internal sealed class EditorTools(
             // A special page Site settings don't place is published but has no address, not "/" (F-0233).
             return Seo.ContentUrls.PathOf(item) is { Length: > 0 } path
                 ? new EditorSaved(saved.Path, saved.ETag, StatusOf(item), urls.Absolute(request, path), null, saved.Unchanged)
-                : new EditorSaved(saved.Path, saved.ETag, StatusOf(item), null, urls.Absolute(request, Components.Pages.Preview.UrlOf(item)), saved.Unchanged, NotPlaced);
+                : new EditorSaved(saved.Path, saved.ETag, StatusOf(item), null, urls.Absolute(request, PreviewUrls.Of(item)), saved.Unchanged, NotPlaced);
         }
 
         return catalog.Unpublished.FirstOrDefault(i => i.SourcePath == saved.Path) is { } waiting
-            ? new EditorSaved(saved.Path, saved.ETag, StatusOf(waiting), null, waiting.Status == ContentStatus.Archived ? null : urls.Absolute(request, Components.Pages.Preview.UrlOf(waiting)), saved.Unchanged)
+            ? new EditorSaved(saved.Path, saved.ETag, StatusOf(waiting), null, waiting.Status == ContentStatus.Archived ? null : urls.Absolute(request, PreviewUrls.Of(waiting)), saved.Unchanged)
             : new EditorSaved(saved.Path, saved.ETag, "draft", null, null, saved.Unchanged);
     }
 

@@ -8,7 +8,7 @@ using Azure.Data.Tables;
 namespace Weesite.Web.Analytics;
 
 /// <summary>Keeps page views, and the salt each day's visitor hashes use.</summary>
-internal interface IPageViewStore
+internal interface IPageViewStore : IDaySalts
 {
     /// <summary>Adds page views.</summary>
     /// <param name="views">The views.</param>
@@ -22,12 +22,6 @@ internal interface IPageViewStore
     /// <param name="cancellationToken">Stops the read.</param>
     /// <returns>The views.</returns>
     IAsyncEnumerable<PageView> ReadAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken);
-
-    /// <summary>The day's salt for visitor hashes, made on first use; every replica gets the same one.</summary>
-    /// <param name="day">The day (UTC).</param>
-    /// <param name="cancellationToken">Stops the read.</param>
-    /// <returns>32 random bytes.</returns>
-    Task<byte[]> SaltAsync(DateOnly day, CancellationToken cancellationToken);
 
     /// <summary>Deletes views from before a day, and salts from before another.</summary>
     /// <param name="viewsFrom">The first day whose views are kept.</param>
