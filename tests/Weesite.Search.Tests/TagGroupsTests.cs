@@ -112,7 +112,7 @@ internal sealed class TagGroupsTests
     {
         // T-0144: with e5, as on test, the groups were technical, personal and the site's own.
         var model = EmbeddingModel.Find(name)!;
-        var source = new FileContentSource(Weesite.Tests.RepoPaths.Seed);
+        var source = new FileContentStore(Weesite.Tests.RepoPaths.Seed);
         var site = SiteSettings.Parse((await source.ReadSettingsAsync(CancellationToken.None))!);
         var files = await source.ReadContentAsync(CancellationToken.None);
         var catalog = ContentCatalog.Build(site, files.Select(f => ContentParser.Parse(f.Path, f.Text, site.Language)));

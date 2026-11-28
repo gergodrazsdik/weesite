@@ -156,7 +156,7 @@ public sealed record VersionRetention(int Keep, int Days)
 /// <param name="retention">How long earlier versions stay.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">Logs versions it couldn't delete.</param>
-public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRetention retention, TimeProvider time, ILogger<BlobContentStore> logger) : IContentStore
+public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRetention retention, TimeProvider time, ILogger<BlobContentStore> logger) : IContentStore, IContentSource
 {
     /// <summary>Initializes a new instance of the <see cref="BlobContentStore"/> class with the default retention.</summary>
     /// <param name="blobs">The storage account.</param>
@@ -168,6 +168,60 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
     private BlobContainerClient Content => blobs.GetBlobContainerClient(ContentContainers.Content);
 
     private BlobContainerClient Settings => blobs.GetBlobContainerClient(ContentContainers.Settings);
+
+    // As a content source (T-0208): the same containers, so one class reads and writes them, and
+    // owns the version marker it bumps.
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SourceFile>> ReadContentAsync(CancellationToken cancellationToken)
+    {
+        if (!await Content.ExistsAsync(cancellationToken))
+        {
+            return [];
+        }
+
+        var names = new List<string>();
+        await foreach (var blob in Content.GetBlobsAsync(cancellationToken: cancellationToken))
+        {
+            if (blob.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            {
+                names.Add(blob.Name);
+            }
+        }
+
+        // Eight at a time; a file deleted between the listing and its download (on another
+        // replica) is skipped, not the whole load (F-0108).
+        var files = new System.Collections.Concurrent.ConcurrentBag<SourceFile>();
+        await Parallel.ForEachAsync(names, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = cancellationToken }, async (name, token) =>
+        {
+            if (await ReadAsync(Content, name, token) is { } file)
+            {
+                files.Add(new SourceFile(name, file.Text));
+            }
+        });
+        return [.. files.OrderBy(f => f.Path, StringComparer.Ordinal)];
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> ReadSettingsAsync(CancellationToken cancellationToken) =>
+        (await ReadSettingsFileAsync(ContentContainers.SiteSettingsFile, cancellationToken))?.Text;
+
+    /// <inheritdoc />
+    async Task<string?> IContentSource.ReadSettingsFileAsync(string name, CancellationToken cancellationToken) =>
+        (await ReadSettingsFileAsync(name, cancellationToken))?.Text;
+
+    /// <inheritdoc />
+    public async Task<string?> ReadVersionAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return (await Settings.GetBlobClient(ContentContainers.VersionFile).GetPropertiesAsync(cancellationToken: cancellationToken)).Value.ETag.ToString();
+        }
+        catch (RequestFailedException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
+    }
 
     /// <inheritdoc />
     public Task<StoredFile?> ReadAsync(string path, CancellationToken cancellationToken) => ReadAsync(Content, path, cancellationToken);
@@ -394,10 +448,44 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
 /// Content files in a directory (tests): ETags are content hashes, no revisions, and the version
 /// marker lives in memory (only one app reads a directory).
 /// </summary>
-public sealed class FileContentStore(string root) : IContentStore
+public sealed class FileContentStore(string root) : IContentStore, IContentSource
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new(StringComparer.Ordinal);
     private int _version;
+
+    // As a content source (T-0208): the same directory, so one class reads and writes it, and
+    // owns the version marker it bumps: a save's reload sees the version it made.
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SourceFile>> ReadContentAsync(CancellationToken cancellationToken)
+    {
+        var content = Path.Combine(root, ContentContainers.Content);
+        if (!Directory.Exists(content))
+        {
+            return [];
+        }
+
+        var files = new List<SourceFile>();
+        foreach (var file in Directory.EnumerateFiles(content, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            var path = Path.GetRelativePath(content, file).Replace('\\', '/');
+            files.Add(new SourceFile(path, await File.ReadAllTextAsync(file, cancellationToken)));
+        }
+
+        return files;
+    }
+
+    /// <inheritdoc />
+    public async Task<string?> ReadSettingsAsync(CancellationToken cancellationToken) =>
+        (await ReadSettingsFileAsync(ContentContainers.SiteSettingsFile, cancellationToken))?.Text;
+
+    /// <inheritdoc />
+    async Task<string?> IContentSource.ReadSettingsFileAsync(string name, CancellationToken cancellationToken) =>
+        (await ReadSettingsFileAsync(name, cancellationToken))?.Text;
+
+    /// <inheritdoc />
+    public Task<string?> ReadVersionAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<string?>(Volatile.Read(ref _version).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <inheritdoc />
     public Task<StoredFile?> ReadAsync(string path, CancellationToken cancellationToken) => ReadFileAsync(path, FullPath(path), cancellationToken);

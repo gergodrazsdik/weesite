@@ -45,7 +45,7 @@ internal sealed class BackupTests
     public async Task The_backup_holds_the_media_files_as_they_are()
     {
         var media = new FileMediaStore(Path.Combine(SiteFactory.SeedPath, "media"));
-        var source = new FileContentSource(SiteFactory.SeedPath);
+        var source = new FileContentStore(SiteFactory.SeedPath);
         using var buffer = new MemoryStream();
 
         await SiteBackup.WriteAsync(buffer, source, media, "Example Site", DateTimeOffset.UtcNow, CancellationToken.None);

@@ -13,9 +13,28 @@ internal sealed class SourceTests
     private static readonly string SeedPath = Weesite.Tests.RepoPaths.Seed;
 
     [Test]
+    public async Task A_save_from_files_is_loaded_once_not_again_at_the_next_check()
+    {
+        // T-0208: the files' reader always said version null, and a save recorded the writer's
+        // version, so every check after a save loaded everything again.
+        var services = new ServiceCollection().AddLogging()
+            .AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        services.AddContentFromFiles(SeedPath);
+        await using var provider = services.BuildServiceProvider();
+        var reloader = provider.GetRequiredService<ContentReloader>();
+        await provider.GetRequiredService<ContentLoader>().LoadAsync(CancellationToken.None);
+        await reloader.CheckAsync(CancellationToken.None);
+
+        await reloader.ReloadAfterWriteAsync(provider.GetRequiredService<IContentStore>());
+
+        await Assert.That(await reloader.CheckAsync(CancellationToken.None)).IsFalse();
+        await Assert.That(provider.GetRequiredService<IContentSource>()).IsSameReferenceAs(provider.GetRequiredService<IContentStore>());
+    }
+
+    [Test]
     public async Task File_source_reads_the_sample_site()
     {
-        var source = new FileContentSource(SeedPath);
+        var source = new FileContentStore(SeedPath);
 
         var files = await source.ReadContentAsync(CancellationToken.None);
         var settings = await source.ReadSettingsAsync(CancellationToken.None);
@@ -27,7 +46,7 @@ internal sealed class SourceTests
     [Test]
     public async Task Sample_site_builds_without_problems()
     {
-        var source = new FileContentSource(SeedPath);
+        var source = new FileContentStore(SeedPath);
         var site = SiteSettings.Parse((await source.ReadSettingsAsync(CancellationToken.None))!);
         var files = await source.ReadContentAsync(CancellationToken.None);
 
@@ -54,7 +73,7 @@ internal sealed class SourceTests
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
 
         await new ContentSeeder(blobs, NullLogger<ContentSeeder>.Instance).SeedAsync(SeedPath, CancellationToken.None);
-        var source = new BlobContentSource(blobs);
+        var source = new BlobContentStore(blobs);
         var files = await source.ReadContentAsync(CancellationToken.None);
         var settings = await source.ReadSettingsAsync(CancellationToken.None);
 

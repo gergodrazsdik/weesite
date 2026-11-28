@@ -214,7 +214,7 @@ internal sealed class SearchQualityTests
 
     private static ContentCatalog LoadSample()
     {
-        var source = new FileContentSource(Weesite.Tests.RepoPaths.Seed);
+        var source = new FileContentStore(Weesite.Tests.RepoPaths.Seed);
         var site = SiteSettings.Parse(source.ReadSettingsAsync(CancellationToken.None).GetAwaiter().GetResult()!);
         var files = source.ReadContentAsync(CancellationToken.None).GetAwaiter().GetResult();
         return ContentCatalog.Build(site, files.Select(f => ContentParser.Parse(f.Path, f.Text, site.Language)));

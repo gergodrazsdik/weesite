@@ -17,8 +17,10 @@ public static class ContentServiceCollectionExtensions
     /// <returns>The same services.</returns>
     public static IServiceCollection AddContentFromFiles(this IServiceCollection services, string root)
     {
-        services.AddSingleton<IContentSource>(new FileContentSource(root));
-        services.AddSingleton<IContentStore>(new FileContentStore(root));
+        // One instance for reading and writing, so the version marker it bumps is the one it reads (T-0208).
+        var store = new FileContentStore(root);
+        services.AddSingleton<IContentSource>(store);
+        services.AddSingleton<IContentStore>(store);
         services.AddSingleton<IMediaStore>(new FileMediaStore(Path.Combine(root, ContentContainers.Media)));
         return services.AddContentCore();
     }
@@ -31,12 +33,13 @@ public static class ContentServiceCollectionExtensions
     /// <returns>The same services.</returns>
     public static IServiceCollection AddContentFromBlobs(this IServiceCollection services)
     {
-        services.AddSingleton<IContentSource, BlobContentSource>();
-        services.AddSingleton<IContentStore>(sp => new BlobContentStore(
+        services.AddSingleton(sp => new BlobContentStore(
             sp.GetRequiredService<BlobServiceClient>(),
             sp.GetRequiredService<VersionRetention>(),
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<BlobContentStore>>()));
+        services.AddSingleton<IContentSource>(sp => sp.GetRequiredService<BlobContentStore>());
+        services.AddSingleton<IContentStore>(sp => sp.GetRequiredService<BlobContentStore>());
         services.AddSingleton<IMediaStore, BlobMediaStore>();
         services.AddSingleton<ContentSeeder>();
         return services.AddContentCore();

@@ -226,7 +226,7 @@ internal sealed class ContentEditorTests
         await azurite.StartAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         var store = new BlobContentStore(blobs);
-        var source = new BlobContentSource(blobs);
+        var source = new BlobContentStore(blobs);
 
         var created = await store.WriteAsync("posts/x.md", "one", null, CancellationToken.None);
         var again = await store.WriteAsync("posts/x.md", "two", null, CancellationToken.None);
