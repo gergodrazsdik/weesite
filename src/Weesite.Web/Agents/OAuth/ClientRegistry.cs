@@ -41,7 +41,7 @@ internal sealed class ClientMetadata
 /// Document, whose client ID is the HTTPS URL of a JSON document Weesite fetches, and those that
 /// registered themselves at <c>/oauth/register</c> (RFC 7591). All are public clients with PKCE.
 /// </summary>
-internal sealed partial class ClientRegistry(IOAuthStore store, IHttpClientFactory http, ILogger<ClientRegistry> logger, ClientDocumentTimeout? documentTimeout = null) : IDisposable
+internal sealed partial class ClientRegistry(IClientStore store, IHttpClientFactory http, ILogger<ClientRegistry> logger, ClientDocumentTimeout? documentTimeout = null) : IDisposable
 {
     /// <summary>The name of the HTTP client that fetches metadata documents.</summary>
     public const string HttpClientName = "oauth-client-metadata";

@@ -40,7 +40,7 @@ namespace Weesite.Web.Agents;
 /// OAuth store, which also counts towards an app's open uploads.
 /// </remarks>
 internal sealed class MediaFileUploads(
-    IOAuthStore store,
+    IUploadTicketStore store,
     EditorMediaWrites writes,
     IAuditLog audit,
     IDataProtectionProvider protection,

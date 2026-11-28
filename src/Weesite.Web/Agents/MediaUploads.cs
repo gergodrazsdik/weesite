@@ -32,7 +32,8 @@ internal sealed record EditorUploadAddress(string Url, string Method, string Aut
 /// when the address is made and again when the file comes.
 /// </summary>
 internal sealed class MediaUploads(
-    IOAuthStore store,
+    IUploadTicketStore uploads,
+    IGrantStore grants,
     MediaLibrary media,
     EditorMediaWrites writes,
     ContentCatalogProvider content,
@@ -108,7 +109,7 @@ internal sealed class MediaUploads(
 
         var grantId = user.FindFirstValue(EditorBearerHandler.GrantClaim) ?? throw new McpException("Not signed in.");
         var now = time.GetUtcNow();
-        if (await store.CountUploadsAsync(grantId, now, cancellationToken) >= MaxOpen)
+        if (await uploads.CountUploadsAsync(grantId, now, cancellationToken) >= MaxOpen)
         {
             throw new McpException($"This app has {MaxOpen} upload addresses it hasn't used yet: use one, or wait until they expire ({Lifetime.TotalMinutes:0} minutes after each was made).");
         }
@@ -116,7 +117,7 @@ internal sealed class MediaUploads(
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var expiresAt = now + Lifetime;
         var client = EditorPrincipal.App(user);
-        await store.SaveUploadAsync(new MediaUploadTicket(OAuthTokens.Hash(token), grantId, EditorClaims.Email(user), client, fileName, alt, expiresAt, replaces), cancellationToken);
+        await uploads.SaveUploadAsync(new MediaUploadTicket(OAuthTokens.Hash(token), grantId, EditorClaims.Email(user), client, fileName, alt, expiresAt, replaces), cancellationToken);
         var target = replaces is null ? fileName : $"{fileName}, to replace {replaces}";
         await audit.WriteAsync(new AuditEntry(now, EditorClaims.Email(user), "mcp-upload-address", $"{target} (via {client})"), CancellationToken.None);
 
@@ -169,7 +170,7 @@ internal sealed class MediaUploads(
             return Error(StatusCodes.Status413PayloadTooLarge, $"The file is larger than {MaxBytes / (1024 * 1024)} MB. Upload larger files in /admin, under Media.");
         }
 
-        if (await store.TakeUploadAsync(OAuthTokens.Hash(token), cancellationToken) is not { } ticket)
+        if (await uploads.TakeUploadAsync(OAuthTokens.Hash(token), cancellationToken) is not { } ticket)
         {
             return Error(StatusCodes.Status401Unauthorized, "This upload address is unknown or was used already. Ask for a new one with create_media_upload.");
         }
@@ -180,7 +181,7 @@ internal sealed class MediaUploads(
         }
 
         // The app's access and the editor's role as they are now, not as they were.
-        if (await store.FindGrantAsync(ticket.GrantId, cancellationToken) is not { } grant
+        if (await grants.FindGrantAsync(ticket.GrantId, cancellationToken) is not { } grant
             || !string.Equals(grant.Email, ticket.Email, StringComparison.OrdinalIgnoreCase)
             || (await SignIn.FindStatusAsync(cache, editors, ticket.Email, cancellationToken)).Role is not { } role)
         {

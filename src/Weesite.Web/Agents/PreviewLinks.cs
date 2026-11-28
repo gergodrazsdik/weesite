@@ -27,7 +27,7 @@ internal sealed record EditorPreviewLink(string Url, string? ExpiresAt, string N
 /// </summary>
 internal sealed class PreviewLinks(
     IDataProtectionProvider protection,
-    IOAuthStore store,
+    IGrantStore store,
     IEditorDirectory editors,
     IMemoryCache cache,
     ContentCatalogProvider content,

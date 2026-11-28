@@ -47,6 +47,12 @@ internal static class OAuthEndpoints
             services.AddSingleton<IOAuthStore, TableOAuthStore>();
         }
 
+        // One store, by each kind of row it keeps (T-0210).
+        services.AddSingleton<IUploadTicketStore>(sp => sp.GetRequiredService<IOAuthStore>());
+        services.AddSingleton<IClientStore>(sp => sp.GetRequiredService<IOAuthStore>());
+        services.AddSingleton<ICodeStore>(sp => sp.GetRequiredService<IOAuthStore>());
+        services.AddSingleton<IGrantStore>(sp => sp.GetRequiredService<IOAuthStore>());
+
         services.AddSingleton<ClientRegistry>();
         services.AddSingleton<OAuthTokens>();
         services.AddSingleton<AuthorizationRequests>();

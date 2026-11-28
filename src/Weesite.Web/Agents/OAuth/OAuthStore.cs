@@ -116,8 +116,15 @@ internal sealed record MediaUploadTicket(
     DateTimeOffset ExpiresAt,
     string? Replaces = null);
 
-/// <summary>Where the authorization server keeps registered clients, codes, grants and upload addresses (ADR 0007).</summary>
-internal interface IOAuthStore
+/// <summary>
+/// Where the authorization server keeps registered clients, codes, grants and upload addresses
+/// (ADR 0007): the four kinds of row, each its own interface, so a service takes only what it uses
+/// (T-0210). The stores implement all four.
+/// </summary>
+internal interface IOAuthStore : IUploadTicketStore, IClientStore, ICodeStore, IGrantStore;
+
+/// <summary>The one-time upload addresses apps ask for (T-0137).</summary>
+internal interface IUploadTicketStore
 {
     /// <summary>Saves a new upload address.</summary>
     /// <param name="ticket">The address.</param>
@@ -146,7 +153,11 @@ internal interface IOAuthStore
     /// <param name="cancellationToken">Cancels the delete.</param>
     /// <returns>How many it deleted.</returns>
     Task<int> DeleteExpiredUploadsAsync(DateTimeOffset now, CancellationToken cancellationToken);
+}
 
+/// <summary>The apps that registered (dynamic client registration).</summary>
+internal interface IClientStore
+{
     /// <summary>Saves a registered client.</summary>
     /// <param name="client">The client.</param>
     /// <param name="cancellationToken">Cancels the save.</param>
@@ -182,7 +193,11 @@ internal interface IOAuthStore
     /// <param name="cancellationToken">Cancels the delete.</param>
     /// <returns>A task.</returns>
     Task DeleteClientAsync(string id, CancellationToken cancellationToken);
+}
 
+/// <summary>The authorization codes, used once.</summary>
+internal interface ICodeStore
+{
     /// <summary>Saves a new code.</summary>
     /// <param name="code">The code.</param>
     /// <param name="cancellationToken">Cancels the save.</param>
@@ -221,7 +236,11 @@ internal interface IOAuthStore
     /// <param name="cancellationToken">Cancels the delete.</param>
     /// <returns>How many it deleted.</returns>
     Task<int> DeleteExpiredCodesAsync(DateTimeOffset now, CancellationToken cancellationToken);
+}
 
+/// <summary>The grants: an app's access for an editor, and its refresh token.</summary>
+internal interface IGrantStore
+{
     /// <summary>Adds a new grant.</summary>
     /// <param name="grant">The grant.</param>
     /// <param name="cancellationToken">Cancels the save.</param>
@@ -425,7 +444,7 @@ internal sealed class TableOAuthStore(TableServiceClient tables, TimeProvider ti
     private const string Uploads = "upload";
     private readonly TableClient _clients = tables.GetTableClient("oauthclients");
     private readonly TableClient _grants = tables.GetTableClient("oauthgrants");
-    private int _created;
+    private readonly TableCreation _creation = new();
 
     /// <inheritdoc />
     public async Task SaveUploadAsync(MediaUploadTicket ticket, CancellationToken cancellationToken)
@@ -921,13 +940,6 @@ internal sealed class TableOAuthStore(TableServiceClient tables, TimeProvider ti
         : AppAccess.Drafts;
 
     // In Azure the tables come from infra/app; locally (Azurite) the app creates them.
-    private async Task EnsureTablesAsync(CancellationToken cancellationToken)
-    {
-        if (Volatile.Read(ref _created) == 0)
-        {
-            await _clients.CreateIfNotExistsAsync(cancellationToken);
-            await _grants.CreateIfNotExistsAsync(cancellationToken);
-            Volatile.Write(ref _created, 1);
-        }
-    }
+    // Both tables, once per store, as the other Table stores do (T-0210).
+    private Task EnsureTablesAsync(CancellationToken cancellationToken) => _creation.EnsureAsync(cancellationToken, _clients, _grants);
 }
