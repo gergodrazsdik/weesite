@@ -4,13 +4,13 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0225, F-0281, Q-0013.
+Next free IDs: T-0227, F-0281, Q-0013.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0224 in order; Lit for the admin (Q-0010) still to decide
+1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0226 in order, the import map and the Lit trial (T-0225, T-0226) before T-0224's dialog helper; Lit for the admin (Q-0010) decided after the trial
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -87,7 +87,9 @@ Next free IDs: T-0225, F-0281, Q-0013.
 - [ ] T-0221 Closed outcome types (Q-0011): `SaveOutcome`, `UploadOutcome` and `ReplaceOutcome` closed like `InviteOutcome`; the results that allow invalid combinations (`ParseResult`, `ItemEditResult`, `PreviewLinkResult`, the OAuth renewal's tuple) as closed records; their consumers as switch expressions without a `_` arm, so a new case fails the build (with T-0209)
 - [ ] T-0222 The admin's script strings (about 100) in `AdminResource.resx`, passed as `data-*` attributes or Razor-rendered `<template>`s as the public scripts do, so the admin can be translated as `docs/languages.md` says (Q-0012)
 - [ ] T-0223 Unit tests for the scripts with `node --test`, no packages: a recipe in `just lint-core` and CI; first the proof's key derivation, `comments.js`'s text helpers (moved into a module), the Markdown editor's text edits and the menu editor's serialization (Q-0010)
-- [ ] T-0224 Shared frontend modules and components (Q-0010): a dialog helper (9 modules open a `<dialog>`), `ws-tag-input.js` out of `editor-form.js`, one copy module (4 use the clipboard), the status line and stored JSON helpers; the dialogs' markup as Razor `<template>`s with T-0222
+- [ ] T-0224 Shared frontend modules and components (Q-0010): a dialog helper (9 modules open a `<dialog>`), `ws-tag-input.js` out of `editor-form.js`, one copy module (4 use the clipboard), the status line and stored JSON helpers; the dialogs' markup as Razor `<template>`s with T-0222 (the dialog helper after T-0226, as Lit would change how dialogs are built)
+- [ ] T-0225 An import map (F-0273): ASP.NET's `<ImportMap>` maps every module to its fingerprinted address, so imported modules are cached as long as the page scripts; its SHA-256 in the CSP's `script-src`, computed at startup from the same map, with a test that they match (a wrong hash blocks every script); `AGENTS.md` true again (maintainer, 2026-11-28)
+- [ ] T-0226 A Lit trial for the admin (Q-0010): `ws-media-picker` in Lit 3 without shadow DOM, compared with today's for lines, readability, the browser tests and accessibility; Lit (about 7.4 KB gzipped, four packages) in a `package.json` and `package-lock.json` that Dependabot watches with the 7-day cooldown, its runtime files committed under `wwwroot/lib/` by `just vendor`, and a lint check that they match the lockfile, so `dotnet build` needs no Node; the import map from T-0225. Then the maintainer decides whether the larger admin components move to Lit (maintainer, 2026-11-28)
 
 ## Findings
 
@@ -111,7 +113,7 @@ Next free IDs: T-0225, F-0281, Q-0013.
 - [ ] F-0270 An unreadable `settings/media.json` is read as empty, and the next archive or description change writes that back: every description and archived flag is lost (`MediaLibrary.ReadSettingsAsync`; F-0235 fixed the same loss for authors) (codebase review, 2026-11-28)
 - [ ] F-0271 The highlighter's shared state keeps a failure to list its languages (`Lazy<Shared>`), after which every `CodeHighlighter` throws instead of rendering plain code as ADR 0012 says; a panic on one block is swallowed without a log line (codebase review)
 - [ ] F-0272 The visitor, reaction, message and comment clean-ups first run 5 to 9 minutes after a start; F-0253 moved the page views' to 1 minute because a woken replica on test lives about five, so theirs may never run (codebase review; T-0204)
-- [ ] F-0273 `AGENTS.md` says "ES modules through an import map", but there's none: modules import each other by relative path, and those imports may not get the fingerprinted, immutable caching the page scripts get (check with `curl -I`; codebase review, Q-0010)
+- [ ] F-0273 `AGENTS.md` says "ES modules through an import map", but there's none: modules import each other by relative path, and those imports may not get the fingerprinted, immutable caching the page scripts get (check with `curl -I`; codebase review; T-0225)
 - [ ] F-0274 A search can fail with `ObjectDisposedException`: the provider disposes the index from two swaps back while a request may hold it, and a start swaps twice seconds apart (keyword-only, then with embeddings) (codebase review)
 - [ ] F-0275 To check: a token refresh whose write landed but whose answer was lost gets 412 on the SDK's retry (`TableOAuthStore.ReplaceGrantAsync`), and the app is told to sign in again: the F-0215 and F-0232 pattern (codebase review)
 - [ ] F-0276 `EditorTools.ScheduleTime` re-implements `ContentParser`'s check for an offset in a publish time, and the copy rejects a lowercase `z` (codebase review; T-0207)
@@ -124,6 +126,6 @@ Next free IDs: T-0225, F-0281, Q-0013.
 
 <!-- questions for the maintainer; ID Q-NNNN -->
 
-- [!] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28). **Answered in part 2026-11-28:** no Vue or Svelte (a build step, or `unsafe-eval` under the CSP); unit tests with `node --test` (T-0223); the shared modules and components (T-0224). Still open: Lit for the admin's larger components, with an import map (F-0273) and a `package.json` that Dependabot watches; coverage of the scripts from the browser tests
+- [!] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28). **Answered in part 2026-11-28:** no Vue or Svelte (a build step, or `unsafe-eval` under the CSP); unit tests with `node --test` (T-0223); the shared modules and components (T-0224). Still open: Lit for the admin's larger components, decided after the trial (T-0226, on the import map of T-0225); coverage of the scripts from the browser tests
 - [x] Q-0011 Modern C#: which C# 14 and 15 features the code should use, and what agents need told about them in `AGENTS.md`, as most models were trained before C# 15 (maintainer, 2026-11-28). **Answered 2026-11-28:** closed outcome types where results now allow invalid combinations (T-0221); unions only for types Weesite doesn't own; `field`, extension blocks and `[with(...)]` in new code where they fit, no migration; the build enforces the styles the code nearly follows, and `AGENTS.md` gets a short C# section (T-0220)
 - [x] Q-0012 Translating the admin: about 100 English strings are in the admin's scripts, not in `AdminResource.resx`, while `docs/languages.md` says the admin can be translated. Move them (as `data-*` attributes or `<template>`s), or say in the docs that the admin is English only (codebase review, 2026-11-28). **Answered 2026-11-28:** move them, so the admin can be translated as the docs say (T-0222)
