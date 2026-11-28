@@ -34,6 +34,12 @@ unmodified), Copyright (c) 2017 IBM
 Corp. with Reserved Font Name "Plex", licensed under the SIL Open Font
 License 1.1 (src/Weesite.Web/wwwroot/fonts/OFL.txt).
 
+The admin's browser components may use Lit (https://lit.dev): lit,
+lit-html, lit-element and @lit/reactive-element, Copyright (c) 2017 Google
+LLC, BSD 3-Clause License. They are copied from their npm packages,
+unmodified, into src/Weesite.Web/wwwroot/lib/ (`just vendor`, T-0226),
+each with its LICENSE file.
+
 The code highlighter in native/highlight/ (ADR 0012) is built from crates
 fetched at build time, not stored in this repository, and linked into one
 library the container image includes:

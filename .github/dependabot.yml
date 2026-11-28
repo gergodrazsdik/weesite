@@ -71,6 +71,22 @@ updates:
       highlighter:
         patterns: ["*"]
 
+  # The browser packages (package.json, Lit; T-0226). Their files are
+  # committed under src/Weesite.Web/wwwroot/lib/: an update's PR fails
+  # `just lint-core` until `just vendor` runs on its branch.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      browser:
+        patterns: ["*"]
+
   # Base images in the Containerfile, pinned by digest: new digests carry OS fixes.
   # The rust image builds the code highlighter: its tag is the Rust the image
   # uses, at least Cargo.toml's rust-version.

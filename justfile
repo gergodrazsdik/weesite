@@ -108,7 +108,7 @@ highlighter:
 
 # Linters for the whole repository (the lint workflow)
 [group('lint')]
-lint-core: lint-md lint-yaml lint-actions zizmor pinact-check lint-sh lint-js minify typos editorconfig gitleaks lint-containerfile
+lint-core: lint-md lint-yaml lint-actions zizmor pinact-check lint-sh lint-js minify typos editorconfig gitleaks lint-containerfile vendor-check
 
 # Static infrastructure checks: formatting, validation, TFLint, Checkov and the policy (the infra-static workflow)
 [group('infra')]
@@ -149,6 +149,11 @@ lint-sh:
 lint-js:
     git ls-files -z '*.js' '*.mjs' | xargs -0 scripts/check-js.sh
 
+# Copy the browser packages package.json pins into wwwroot/lib/, after changing the lockfile or a Dependabot update (T-0226)
+[group('dotnet')]
+vendor:
+    scripts/vendor.sh
+
 # Minify the browser scripts and stylesheets into a temporary directory; fails on errors (esbuild)
 [group('lint')]
 minify:
@@ -159,10 +164,15 @@ minify:
 typos:
     scripts/with-tool.sh typos
 
-# Check files against .editorconfig (editorconfig-checker)
+# Check files against .editorconfig (editorconfig-checker); not the vendored packages, kept as they come
 [group('lint')]
 editorconfig:
-    git ls-files -z | xargs -0 scripts/with-tool.sh editorconfig-checker
+    git ls-files -z ':!src/Weesite.Web/wwwroot/lib/' | xargs -0 scripts/with-tool.sh editorconfig-checker
+
+# Check that the vendored browser packages are what package-lock.json gives (T-0226)
+[group('lint')]
+vendor-check:
+    scripts/vendor.sh --check
 
 # Scan the git history for secrets (gitleaks)
 [group('lint')]

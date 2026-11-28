@@ -20,7 +20,7 @@ What you need to work on Weesite. Linux, macOS, Windows and WSL2 all work. On Wi
 | [typos](https://github.com/crate-ci/typos) | Spelling | `cargo install typos-cli`, `brew install typos-cli`, `pipx install typos` |
 | [editorconfig-checker](https://github.com/editorconfig-checker/editorconfig-checker) | `.editorconfig` compliance | [installation](https://github.com/editorconfig-checker/editorconfig-checker#installation) |
 | [ShellCheck](https://www.shellcheck.net/) | Shell script lint | [installing](https://github.com/koalaman/shellcheck#installing) |
-| [Node.js](https://nodejs.org/) | Script syntax check (`node --check`), and markdownlint-cli2 | [download](https://nodejs.org/en/download) |
+| [Node.js](https://nodejs.org/) | Script syntax check (`node --check`), markdownlint-cli2, and npm for the browser packages (`just vendor`, its check in `just lint-core`); `dotnet build` doesn't need it | [download](https://nodejs.org/en/download) |
 | [esbuild](https://esbuild.github.io/) | Checks that the browser scripts and stylesheets minify (`just minify`); the image build minifies them | `npm install -g esbuild`, or `scripts/install-esbuild.sh ~/.local/bin` (Linux x64, the version the image uses) |
 | [gitleaks](https://github.com/gitleaks/gitleaks) | Secret scan | [installing](https://github.com/gitleaks/gitleaks#installing) |
 | [Conftest](https://www.conftest.dev/) | Rego policy baseline: tests and checks | [install](https://www.conftest.dev/install/) |

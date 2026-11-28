@@ -9,7 +9,7 @@ Weesite takes a new version once it's **7 days old**, a new major version too, a
 
 ## Who covers what
 
-- **Dependabot** (`.github/dependabot.yml`): the actions in the workflows and in `.github/actions/*`, the base images in the `Containerfile` (by digest; the rust image's tag is the Rust the image builds the highlighter with), NuGet packages, the highlighter's crates (`native/highlight/Cargo.lock`), and the OpenTofu providers. Elsewhere the highlighter builds with rustup's stable Rust (`native/highlight/rust-toolchain.toml`). Don't update these by hand: its grouped PRs come weekly, past the cooldown.
+- **Dependabot** (`.github/dependabot.yml`): the actions in the workflows and in `.github/actions/*`, the base images in the `Containerfile` (by digest; the rust image's tag is the Rust the image builds the highlighter with), NuGet packages, the highlighter's crates (`native/highlight/Cargo.lock`), the browser packages (`package.json`, Lit: run `just vendor` on the PR's branch and commit `src/Weesite.Web/wwwroot/lib/`, or `just lint-core` fails), and the OpenTofu providers. Elsewhere the highlighter builds with rustup's stable Rust (`native/highlight/rust-toolchain.toml`). Don't update these by hand: its grouped PRs come weekly, past the cooldown.
 - **This skill**: the versions written as plain strings, which no bot reads. `scripts/tool-updates.py` lists them in `PINS`, with where each is pinned and where its releases are.
 - **The maintainer's machine** (the tools the local hooks and `just` run): the home-directory session's `update-sources` skill. Never install or update machine-wide tools from a project session; say which ones differ from the pins.
 

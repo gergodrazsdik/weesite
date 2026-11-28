@@ -16,6 +16,7 @@ pre-commit:
     - name: typos
       run: scripts/with-tool.sh typos --force-exclude {staged_files}
     - name: editorconfig
+      exclude: "src/Weesite.Web/wwwroot/lib/**"
       run: scripts/with-tool.sh editorconfig-checker {staged_files}
     - name: rustfmt
       glob: "native/highlight/**/*.rs"
@@ -28,6 +29,7 @@ pre-commit:
       run: scripts/check-js.sh {staged_files}
     - name: minify
       glob: "src/Weesite.Web/wwwroot/*.{js,css}"
+      exclude: "src/Weesite.Web/wwwroot/lib/**"
       run: scripts/minify.sh {staged_files}
     - name: actionlint
       glob: ".github/workflows/*.{yml,yaml}"

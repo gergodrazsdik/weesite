@@ -21,6 +21,7 @@ Where the truth lives:
 AGENTS.md CLAUDE.md README.md CONTRIBUTING.md SECURITY.md SUPPORT.md CHANGELOG.md LICENSE NOTICE
 justfile  local.just.example  lefthook.yml  .editorconfig  .tflint.hcl  lint configs
 Containerfile  .dockerignore  the web app's container image (published to GHCR by the app workflow)
+package.json  package-lock.json  the browser packages (Lit), copied into src/Weesite.Web/wwwroot/lib/ by `just vendor`
 .claude/settings.json      committed Claude Code sandbox and deny rules
 .claude/skills/mcp-test/   the MCP test skill: a timed test runner (McpTest.cs) and its instructions
 .claude/skills/tool-updates/ the tool updates skill: what's pinned outside Dependabot, the cooldown, how to update each

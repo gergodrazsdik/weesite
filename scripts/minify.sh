@@ -6,7 +6,8 @@
 # Usage:
 #   scripts/minify.sh [file...]             check: minify into a temporary directory, fail on errors
 #   scripts/minify.sh --in-place [file...]  replace each file with its minified form (image build, CI)
-# Without files: every .js and .css file under src/Weesite.Web/wwwroot.
+# Without files: every .js and .css file under src/Weesite.Web/wwwroot, but the vendored packages in
+# wwwroot/lib/, which come minified and are served as they come (T-0226).
 #
 # Scripts are ES modules (every page loads them with type="module"), so top-level names can be
 # shortened. No target: esbuild keeps modern syntax (CSS nesting, light-dark()) as it is.
@@ -33,9 +34,9 @@ fi
 
 if [ $# -eq 0 ]; then
   if [ "$in_place" = 1 ]; then
-    exec find src/Weesite.Web/wwwroot -type f \( -name '*.js' -o -name '*.css' \) -exec "$0" --in-place {} +
+    exec find src/Weesite.Web/wwwroot -path src/Weesite.Web/wwwroot/lib -prune -o -type f \( -name '*.js' -o -name '*.css' \) -exec "$0" --in-place {} +
   fi
-  exec find src/Weesite.Web/wwwroot -type f \( -name '*.js' -o -name '*.css' \) -exec "$0" {} +
+  exec find src/Weesite.Web/wwwroot -path src/Weesite.Web/wwwroot/lib -prune -o -type f \( -name '*.js' -o -name '*.css' \) -exec "$0" {} +
 fi
 
 if [ "$in_place" = 1 ]; then

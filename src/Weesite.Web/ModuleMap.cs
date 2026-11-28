@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.StaticAssets;
+using Microsoft.Extensions.FileProviders;
 
 namespace Weesite.Web;
 
@@ -33,6 +34,9 @@ namespace Weesite.Web;
 /// <param name="environment">The web root, to read the scripts' imports.</param>
 internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEnvironment environment)
 {
+    // Where the vendored browser packages are (scripts/vendor.sh, T-0226).
+    private const string Lib = "lib/";
+
     private readonly Lazy<State> _state = new(() => Build(endpoints, environment));
 
     /// <summary>Gets the text of the <c>&lt;script type="importmap"&gt;</c> element; empty when no module imports another.</summary>
@@ -59,8 +63,8 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
     private static State Build(EndpointDataSource endpoints, IWebHostEnvironment environment)
     {
         // A script's fingerprinted address, by its file: the identity encoding's descriptor. The
-        // site's own scripts only: not the framework's and packages' (_framework/, _content/), such
-        // as Development's hot reload script.
+        // site's own scripts and its vendored packages: not the framework's and NuGet packages'
+        // (_framework/, _content/), such as Development's hot reload script.
         var fingerprinted = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var descriptor in endpoints.Endpoints.Select(e => e.Metadata.GetMetadata<StaticAssetDescriptor>()).OfType<StaticAssetDescriptor>())
         {
@@ -73,20 +77,34 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
             }
         }
 
+        var files = environment.WebRootFileProvider;
+        var packages = Packages(files);
+
+        // Each script's imports: the specifier it writes (the map's key) and the file it means.
         var imports = fingerprinted.Keys.ToDictionary(
             script => script,
-            script => ImportsOf(environment.WebRootFileProvider, script).Where(fingerprinted.ContainsKey).ToList(),
+            script => ImportsOf(files, script, packages).Where(i => fingerprinted.ContainsKey(i.File)).ToList(),
             StringComparer.Ordinal);
-        var imported = imports.Values.SelectMany(i => i).ToHashSet(StringComparer.Ordinal);
-        if (imported.Count == 0)
+
+        // Only what the site's own scripts reach: Lit's core, not every module it ships.
+        var reached = new HashSet<string>(StringComparer.Ordinal);
+        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var next = new Queue<string>(fingerprinted.Keys.Where(s => !s.StartsWith(Lib, StringComparison.Ordinal)));
+        while (next.TryDequeue(out var script))
         {
-            return new State("", "", FrozenDictionary<string, IReadOnlyList<string>>.Empty);
+            foreach (var (specifier, file) in imports[script])
+            {
+                map[specifier] = fingerprinted[file];
+                if (reached.Add(file))
+                {
+                    next.Enqueue(file);
+                }
+            }
         }
 
-        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var script in imported)
+        if (map.Count == 0)
         {
-            map["/" + script] = fingerprinted[script];
+            return new State("", "", FrozenDictionary<string, IReadOnlyList<string>>.Empty);
         }
 
         var json = JsonSerializer.Serialize(new Dictionary<string, SortedDictionary<string, string>> { ["imports"] = map });
@@ -99,14 +117,14 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
     }
 
     // The modules a script reaches through its imports, breadth first, each once.
-    private static List<string> Reachable(string script, Dictionary<string, List<string>> imports)
+    private static List<string> Reachable(string script, Dictionary<string, List<Import>> imports)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal) { script };
         var order = new List<string>();
         var next = new Queue<string>([script]);
         while (next.TryDequeue(out var current))
         {
-            foreach (var target in imports.GetValueOrDefault(current) ?? [])
+            foreach (var target in (imports.GetValueOrDefault(current) ?? []).Select(i => i.File))
             {
                 if (seen.Add(target))
                 {
@@ -119,29 +137,156 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         return order;
     }
 
-    // A script's static imports of modules beside it (./name.js), as files in the web root.
-    private static IEnumerable<string> ImportsOf(Microsoft.Extensions.FileProviders.IFileProvider files, string script)
+    // A script's static imports, as the specifier it writes and the file in the web root it means:
+    // a module beside or above it (./name.js, ../name.js), or a vendored package by its name
+    // (lit-html, @lit/reactive-element, lit-html/directives/repeat.js). Anything else is left out.
+    private static List<Import> ImportsOf(IFileProvider files, string script, IReadOnlyDictionary<string, Package> packages)
     {
-        var file = files.GetFileInfo(script);
-        if (!file.Exists || file.IsDirectory)
+        if (Read(files, script) is not { } text)
         {
             return [];
         }
 
-        string text;
-        using (var stream = file.CreateReadStream())
-        using (var reader = new StreamReader(stream, Encoding.UTF8))
+        var folder = script.Contains('/', StringComparison.Ordinal) ? script[..(script.LastIndexOf('/', StringComparison.Ordinal) + 1)] : "";
+        var found = new List<Import>();
+        foreach (var specifier in StaticImport().Matches(text).Select(m => m.Groups["specifier"].Value).Distinct(StringComparer.Ordinal))
         {
-            text = reader.ReadToEnd();
+            if (specifier.StartsWith("./", StringComparison.Ordinal) || specifier.StartsWith("../", StringComparison.Ordinal))
+            {
+                if (specifier.EndsWith(".js", StringComparison.Ordinal) && Normalize(folder + specifier) is { } file)
+                {
+                    found.Add(new Import("/" + file, file));
+                }
+
+                continue;
+            }
+
+            // The longest package name the specifier starts with: @lit/reactive-element, not lit.
+            var package = packages.Values
+                .Where(p => specifier == p.Name || specifier.StartsWith(p.Name + "/", StringComparison.Ordinal))
+                .MaxBy(p => p.Name.Length);
+            if (package is not null && package.Resolve(specifier == package.Name ? "." : "./" + specifier[(package.Name.Length + 1)..]) is { } target
+                && Normalize(package.Folder + target[2..]) is { } resolved)
+            {
+                found.Add(new Import(specifier, resolved));
+            }
         }
 
-        var folder = script.Contains('/', StringComparison.Ordinal) ? script[..(script.LastIndexOf('/', StringComparison.Ordinal) + 1)] : "";
-        return [.. StaticImport().Matches(text).Select(m => folder + m.Groups["name"].Value).Distinct(StringComparer.Ordinal)];
+        return found;
     }
 
-    // import … from "./name.js", or import "./name.js"; minified too, without the spaces.
-    [GeneratedRegex("""(?:\bfrom|\bimport)\s*["']\./(?<name>[A-Za-z0-9_.-]+\.js)["']""", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+    // The vendored packages in lib/, by name, with what their package.json exports.
+    private static Dictionary<string, Package> Packages(IFileProvider files)
+    {
+        var packages = new Dictionary<string, Package>(StringComparer.Ordinal);
+        foreach (var folder in Folders(files, Lib.TrimEnd('/')))
+        {
+            if (Read(files, folder + "/package.json") is not { } json)
+            {
+                continue;
+            }
+
+            using var manifest = JsonDocument.Parse(json);
+            if (manifest.RootElement.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } packageName)
+            {
+                var exports = manifest.RootElement.TryGetProperty("exports", out var e) ? e.Clone() : default;
+                packages[packageName] = new Package(packageName, folder + "/", exports);
+            }
+        }
+
+        return packages;
+    }
+
+    // The folders a package can be in: lib/name and lib/@scope/name.
+    private static IEnumerable<string> Folders(IFileProvider files, string lib)
+    {
+        foreach (var entry in files.GetDirectoryContents(lib).Where(e => e.IsDirectory))
+        {
+            if (entry.Name.StartsWith('@', StringComparison.Ordinal))
+            {
+                foreach (var scoped in files.GetDirectoryContents($"{lib}/{entry.Name}").Where(e => e.IsDirectory))
+                {
+                    yield return $"{lib}/{entry.Name}/{scoped.Name}";
+                }
+            }
+            else
+            {
+                yield return $"{lib}/{entry.Name}";
+            }
+        }
+    }
+
+    private static string? Read(IFileProvider files, string path)
+    {
+        var file = files.GetFileInfo(path);
+        if (!file.Exists || file.IsDirectory)
+        {
+            return null;
+        }
+
+        using var stream = file.CreateReadStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    // A path with its . and .. segments resolved; null when it climbs out of the web root.
+    private static string? Normalize(string path)
+    {
+        var parts = new List<string>();
+        foreach (var part in path.Split('/'))
+        {
+            if (part is "" or ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                if (parts.Count == 0)
+                {
+                    return null;
+                }
+
+                parts.RemoveAt(parts.Count - 1);
+                continue;
+            }
+
+            parts.Add(part);
+        }
+
+        return string.Join('/', parts);
+    }
+
+    // import … from "x", export … from "x", or import "x"; minified too, without the spaces.
+    [GeneratedRegex("""(?:\bfrom|\bimport)\s*["'](?<specifier>[@A-Za-z0-9_./-]+)["']""", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
     private static partial Regex StaticImport();
+
+    private sealed record Import(string Specifier, string File);
+
+    // A vendored package: its name, its folder in the web root, and its package.json's exports.
+    private sealed record Package(string Name, string Folder, JsonElement Exports)
+    {
+        // The file a subpath (".", "./directives/repeat.js") means, for a browser: the export's
+        // "browser" or "default" condition, never "development" or "node". Without exports, the
+        // subpath itself.
+        public string? Resolve(string subpath)
+        {
+            if (Exports.ValueKind != JsonValueKind.Object)
+            {
+                return subpath == "." ? null : subpath;
+            }
+
+            return Exports.TryGetProperty(subpath, out var entry) ? Pick(entry) : null;
+        }
+
+        private static string? Pick(JsonElement entry) => entry.ValueKind switch
+        {
+            JsonValueKind.String => entry.GetString(),
+            JsonValueKind.Object => entry.TryGetProperty("browser", out var browser) && Pick(browser) is { } b ? b
+                : entry.TryGetProperty("default", out var fallback) ? Pick(fallback) : null,
+            _ => null,
+        };
+    }
 
     private sealed record State(string Json, string Hash, FrozenDictionary<string, IReadOnlyList<string>> Preloads);
 }

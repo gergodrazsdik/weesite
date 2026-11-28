@@ -6,6 +6,8 @@ extend-exclude = [
   "native/highlight/SYNTAX-LICENSES.md",
   # Upstream grammars, their licences and their conversions, verbatim.
   "native/highlight/grammars/*/source.json", "native/highlight/grammars/*/*.sublime-syntax", "native/highlight/grammars/*/LICENSE",
+  # The browser packages, as they come from npm (T-0226).
+  "src/Weesite.Web/wwwroot/lib/",
   # The sample site's posts in Hungarian (lang: hu): typos knows English only.
   "seed/content/posts/egy-kagylo-ket-oldala.md",
   "seed/content/posts/kerékpárral-a-romos-apátsághoz.md",
