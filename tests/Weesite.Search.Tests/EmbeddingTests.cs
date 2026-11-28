@@ -73,8 +73,8 @@ internal sealed class EmbeddingTests
     {
         var catalog = ContentCatalog.Build(SiteSettings.Empty,
         [
-            new ParseResult(Post("pets", "Caring for a puppy", "Feed it well, walk it daily and see the vet twice a year."), null),
-            new ParseResult(Post("k8s", "Cluster notes", "Kubernetes schedules containers onto nodes."), null),
+            new ParsedItem(Post("pets", "Caring for a puppy", "Feed it well, walk it daily and see the vet twice a year.")),
+            new ParsedItem(Post("k8s", "Cluster notes", "Kubernetes schedules containers onto nodes.")),
         ]);
         using var index = SearchIndex.Build(catalog, Model.Value);
 
@@ -89,7 +89,7 @@ internal sealed class EmbeddingTests
     [Test]
     public async Task Without_a_model_search_by_meaning_is_empty()
     {
-        var catalog = ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("a", "A", "Text."), null)]);
+        var catalog = ContentCatalog.Build(SiteSettings.Empty, [new ParsedItem(Post("a", "A", "Text."))]);
         using var index = SearchIndex.Build(catalog);
 
         await Assert.That(index.HasVectors).IsFalse();

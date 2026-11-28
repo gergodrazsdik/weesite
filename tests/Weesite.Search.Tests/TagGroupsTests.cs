@@ -58,15 +58,15 @@ internal sealed class TagGroupsTests
             new(ContentKind.Post, slug, slug, "en", "Text.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1), Tags = tags };
         var catalog = ContentCatalog.Build(SiteSettings.Empty,
         [
-            new ParseResult(Post("a", "azure", "opentofu"), null),
-            new ParseResult(Post("b", "azure", "opentofu", "ci"), null),
-            new ParseResult(Post("c", "opentofu", "ci"), null),
-            new ParseResult(Post("d", "baking", "cake"), null),
-            new ParseResult(Post("e", "baking", "cake", "bread"), null),
-            new ParseResult(Post("f", "bread", "baking"), null),
-            new ParseResult(Post("g", "roses", "soil"), null),
-            new ParseResult(Post("h", "roses", "soil", "tulips"), null),
-            new ParseResult(Post("i", "tulips", "roses"), null),
+            new ParsedItem(Post("a", "azure", "opentofu")),
+            new ParsedItem(Post("b", "azure", "opentofu", "ci")),
+            new ParsedItem(Post("c", "opentofu", "ci")),
+            new ParsedItem(Post("d", "baking", "cake")),
+            new ParsedItem(Post("e", "baking", "cake", "bread")),
+            new ParsedItem(Post("f", "bread", "baking")),
+            new ParsedItem(Post("g", "roses", "soil")),
+            new ParsedItem(Post("h", "roses", "soil", "tulips")),
+            new ParsedItem(Post("i", "tulips", "roses")),
         ]);
         using var index = SearchIndex.Build(catalog);
 
@@ -92,7 +92,7 @@ internal sealed class TagGroupsTests
         // T-0177: grouping takes time in the cube of the tags; thousands took minutes and gigabytes.
         static ContentItem Post(string slug, IReadOnlyList<string> tags) =>
             new(ContentKind.Post, slug, slug, "en", "Text.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1), Tags = tags };
-        var posts = Enumerable.Range(0, 200).Select(p => new ParseResult(Post($"p{p}", [.. Enumerable.Range(0, 20).Select(t => $"t{(p * 20) + t}"), "common"]), null));
+        var posts = Enumerable.Range(0, 200).Select(p => new ParsedItem(Post($"p{p}", [.. Enumerable.Range(0, 20).Select(t => $"t{(p * 20) + t}"), "common"])));
         var catalog = ContentCatalog.Build(SiteSettings.Empty, posts);
         using var index = SearchIndex.Build(catalog);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();

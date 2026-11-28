@@ -54,9 +54,9 @@ else if (Problem is PreviewLinkProblem.Expired or PreviewLinkProblem.AccessEnded
     protected override async Task OnInitializedAsync()
     {
         var found = await Links.ResolveAsync(Token, HttpContext?.RequestAborted ?? CancellationToken.None);
-        if (found.Item is not { } item)
+        if (found is not PreviewLinkResult.Found { Item: var item, ExpiresAt: var expiresAt })
         {
-            Problem = found.Problem;
+            Problem = ((PreviewLinkResult.Refused)found).Problem;
             if (Problem == PreviewLinkProblem.Unknown)
             {
                 Navigation.NotFound();
@@ -77,6 +77,6 @@ else if (Problem is PreviewLinkProblem.Expired or PreviewLinkProblem.AccessEnded
         }
 
         Item = item;
-        ExpiresAt = found.ExpiresAt ?? default;
+        ExpiresAt = expiresAt;
     }
 }

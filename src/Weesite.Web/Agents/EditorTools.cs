@@ -527,13 +527,13 @@ internal sealed class EditorTools(
             var stored = await OpenEditableAsync(path, cancellationToken);
             var before = stored.Draft.ToMarkdown();
             var rebased = !string.Equals(stored.ETag, version, StringComparison.Ordinal);
-            var applied = ItemEdits.Apply(before, edits);
-            if (applied.Text is not { } markdown)
+            var markdown = ItemEdits.Apply(before, edits) switch
             {
-                throw new McpException(rebased
-                    ? $"Someone saved this item since the version you have, and the edits don't apply to the new version. {applied.Error} get_item again, then make your edits to the new version."
-                    : applied.Error!);
-            }
+                ItemEditResult.Applied applied => applied.File,
+                ItemEditResult.Refused refused => throw new McpException(rebased
+                    ? $"Someone saved this item since the version you have, and the edits don't apply to the new version. {refused.Reason} get_item again, then make your edits to the new version."
+                    : refused.Reason),
+            };
 
             var draft = KeepIdentity(Parse(path, markdown), stored.Draft);
             if (await TrySaveAsync(path, draft, stored.ETag, "mcp-item-edited", cancellationToken, ContentParser.BodyLine(markdown)) is not { } saved)

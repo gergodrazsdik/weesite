@@ -11,7 +11,7 @@ internal sealed class SearchIndexTests
         new(ContentKind.Page, slug, title, "en", markdown, $"pages/{slug}.md");
 
     private static SearchIndex Index(params ContentItem[] items) =>
-        SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, items.Select(i => new ParseResult(i, null))));
+        SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, items.Select(i => new ParsedItem(i))));
 
     [Test]
     [Arguments("quotes")]
@@ -307,7 +307,7 @@ internal sealed class SearchIndexTests
     public async Task Meaning_search_embeds_the_written_form()
     {
         var embedder = new RecordingEmbedder();
-        using var index = SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("a", "A", "Text."), null)]), embedder);
+        using var index = SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, [new ParsedItem(Post("a", "A", "Text."))]), embedder);
 
         _ = index.SearchSimilar("dotnet csharp records");
 
@@ -335,11 +335,11 @@ internal sealed class SearchIndexTests
     public async Task Provider_rebuilds_when_the_catalog_changes()
     {
         var content = new ContentCatalogProvider();
-        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("a", "Alpha", "First."), null)]));
+        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParsedItem(Post("a", "Alpha", "First."))]));
         using var provider = new SearchIndexProvider(content, new NoEmbedder());
         var first = provider.Current;
 
-        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("b", "Beta", "Second."), null)]));
+        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParsedItem(Post("b", "Beta", "Second."))]));
         await provider.RefreshAsync();
 
         await Assert.That(provider.Current).IsNotSameReferenceAs(first);

@@ -3,7 +3,7 @@ using Weesite.Content.Sources;
 namespace Weesite.Content;
 
 /// <summary>What happened to a save: <see cref="ContentSaved"/>, <see cref="ContentConflict"/> or <see cref="ContentInvalid"/>.</summary>
-public abstract record SaveOutcome;
+public closed record SaveOutcome;
 
 /// <summary>The item was saved.</summary>
 /// <param name="Path">Its path in the content store.</param>

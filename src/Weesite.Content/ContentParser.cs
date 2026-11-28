@@ -2,10 +2,26 @@ using System.Globalization;
 
 namespace Weesite.Content;
 
-/// <summary>The outcome of parsing one content file: an item, or why it was skipped.</summary>
-/// <param name="Item">The parsed item, if the file was valid.</param>
-/// <param name="Error">Why the file was skipped, if it wasn't.</param>
-public sealed record ParseResult(ContentItem? Item, string? Error);
+/// <summary>
+/// The outcome of parsing one content file: an item, or why it was skipped. Closed (T-0221): one or
+/// the other, never both or neither.
+/// </summary>
+public closed record ParseResult
+{
+    /// <summary>Gets the item, when the file parsed.</summary>
+    public ContentItem? Item => this is ParsedItem parsed ? parsed.Content : null;
+
+    /// <summary>Gets why it didn't, <c>path: reason</c>, when it didn't.</summary>
+    public string? Error => this is ParseFailure failed ? failed.Reason : null;
+}
+
+/// <summary>A file that parsed.</summary>
+/// <param name="Content">The item.</param>
+public sealed record ParsedItem(ContentItem Content) : ParseResult;
+
+/// <summary>A file that didn't parse, and is skipped.</summary>
+/// <param name="Reason">Why, <c>path: reason</c>.</param>
+public sealed record ParseFailure(string Reason) : ParseResult;
 
 /// <summary>Parses Markdown files with front matter into content items.</summary>
 public static class ContentParser
@@ -140,10 +156,10 @@ public static class ContentParser
             Status = status.Value,
             PublishAt = publishAt,
         };
-        return new ParseResult(item, null);
+        return new ParsedItem(item);
     }
 
-    private static ParseResult Fail(string sourcePath, string reason) => new(null, $"{sourcePath}: {reason}");
+    private static ParseFailure Fail(string sourcePath, string reason) => new($"{sourcePath}: {reason}");
 
     /// <summary>Gets a parse error without the file's path in front, for an editor or an app.</summary>
     /// <param name="error">The error, <c>path: reason</c>.</param>

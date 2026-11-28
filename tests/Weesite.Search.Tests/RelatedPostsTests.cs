@@ -16,10 +16,10 @@ internal sealed class RelatedPostsTests
 
     private static ContentCatalog Catalog() => ContentCatalog.Build(SiteSettings.Empty,
     [
-        new ParseResult(Post("tofu", "OpenTofu plans in CI", "Every pull request runs a plan; policies check it before apply.", "infra"), null),
-        new ParseResult(Post("terraform", "Reviewing infrastructure changes", "Plans of Terraform code show what an apply would change in the cloud.", "infra", "review"), null),
-        new ParseResult(Post("cake", "Chocolate cake", "Melt the chocolate, fold in the eggs and bake for forty minutes.", "baking"), null),
-        new ParseResult(new ContentItem(ContentKind.Page, "about", "About", "en", "About infrastructure plans.", "pages/about.md"), null),
+        new ParsedItem(Post("tofu", "OpenTofu plans in CI", "Every pull request runs a plan; policies check it before apply.", "infra")),
+        new ParsedItem(Post("terraform", "Reviewing infrastructure changes", "Plans of Terraform code show what an apply would change in the cloud.", "infra", "review")),
+        new ParsedItem(Post("cake", "Chocolate cake", "Melt the chocolate, fold in the eggs and bake for forty minutes.", "baking")),
+        new ParsedItem(new ContentItem(ContentKind.Page, "about", "About", "en", "About infrastructure plans.", "pages/about.md")),
     ]);
 
     [Test]

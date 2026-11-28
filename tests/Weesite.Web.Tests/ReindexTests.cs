@@ -77,13 +77,13 @@ internal sealed partial class ReindexTests
         var content = new ContentCatalogProvider();
         string[] slugs = ["one", "two", "three"];
         content.Set(ContentCatalog.Build(SiteSettings.Empty, slugs.Select(slug =>
-            new ParseResult(new ContentItem(ContentKind.Post, slug, slug, "en", $"Text of {slug}.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1) }, null))));
+            new ParsedItem(new ContentItem(ContentKind.Post, slug, slug, "en", $"Text of {slug}.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1) }))));
         var configuration = new ConfigurationBuilder().AddInMemoryCollection([new("Search:EmbedLimit", "1")]).Build();
         var requests = new CountingRequests();
         using var provider = new SearchIndexProvider(content, new HashEmbedder(), store: new MemoryVectorStore(), configuration: configuration, reindex: requests);
 
         var index = provider.Current;
-        content.Set(ContentCatalog.Build(SiteSettings.Empty, content.Current.Posts.Select(p => new ParseResult(p, null))));
+        content.Set(ContentCatalog.Build(SiteSettings.Empty, content.Current.Posts.Select(p => new ParsedItem(p))));
         await provider.RefreshAsync();
         await requests.Sent.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -117,7 +117,7 @@ internal sealed partial class ReindexTests
 
     private static ContentCatalog Catalog(params string[] slugs) =>
         ContentCatalog.Build(SiteSettings.Empty, slugs.Select(slug =>
-            new ParseResult(new ContentItem(ContentKind.Post, slug, slug, "en", $"Text of {slug}.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1) }, null)));
+            new ParsedItem(new ContentItem(ContentKind.Post, slug, slug, "en", $"Text of {slug}.", $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1) })));
 
     [Test]
     [Category("containers")]

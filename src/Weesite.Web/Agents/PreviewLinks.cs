@@ -67,18 +67,18 @@ internal sealed class PreviewLinks(
         }
         catch (CryptographicException)
         {
-            return new PreviewLinkResult(null, PreviewLinkProblem.Unknown);
+            return new PreviewLinkResult.Refused(PreviewLinkProblem.Unknown);
         }
 
         if (parts is not [var expires, var grantId, var email, var path]
             || !long.TryParse(expires, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
         {
-            return new PreviewLinkResult(null, PreviewLinkProblem.Unknown);
+            return new PreviewLinkResult.Refused(PreviewLinkProblem.Unknown);
         }
 
         if (DateTimeOffset.FromUnixTimeSeconds(seconds) <= time.GetUtcNow())
         {
-            return new PreviewLinkResult(null, PreviewLinkProblem.Expired);
+            return new PreviewLinkResult.Refused(PreviewLinkProblem.Expired);
         }
 
         // The app's access and the editor's role as they are now, not as they were.
@@ -86,7 +86,7 @@ internal sealed class PreviewLinks(
             || !string.Equals(grant.Email, email, StringComparison.OrdinalIgnoreCase)
             || (await SignIn.FindStatusAsync(cache, editors, email, cancellationToken)).Role is not { } role)
         {
-            return new PreviewLinkResult(null, PreviewLinkProblem.AccessEnded);
+            return new PreviewLinkResult.Refused(PreviewLinkProblem.AccessEnded);
         }
 
         var editor = new ClaimsPrincipal(new ClaimsIdentity(
@@ -96,8 +96,8 @@ internal sealed class PreviewLinks(
             ClaimTypes.Role));
         return content.Current.AllItems.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } item
             && EditorRights.CanEdit(editor, item.Kind, item.AuthorId, isNew: false)
-            ? new PreviewLinkResult(item, null, DateTimeOffset.FromUnixTimeSeconds(seconds))
-            : new PreviewLinkResult(null, PreviewLinkProblem.Unknown);
+            ? new PreviewLinkResult.Found(item, DateTimeOffset.FromUnixTimeSeconds(seconds))
+            : new PreviewLinkResult.Refused(PreviewLinkProblem.Unknown);
     }
 
     /// <summary>
@@ -131,8 +131,15 @@ internal enum PreviewLinkProblem
     AccessEnded,
 }
 
-/// <summary>The item a preview link shows, or why it shows none.</summary>
-/// <param name="Item">The item.</param>
-/// <param name="Problem">Why there's none.</param>
-/// <param name="ExpiresAt">When the link stops working, when it shows an item.</param>
-internal sealed record PreviewLinkResult(ContentItem? Item, PreviewLinkProblem? Problem, DateTimeOffset? ExpiresAt = null);
+/// <summary>The item a preview link shows, or why it shows none (closed, T-0221).</summary>
+internal closed record PreviewLinkResult
+{
+    /// <summary>The link shows an item.</summary>
+    /// <param name="Item">The item.</param>
+    /// <param name="ExpiresAt">When the link stops working.</param>
+    internal sealed record Found(ContentItem Item, DateTimeOffset ExpiresAt) : PreviewLinkResult;
+
+    /// <summary>The link shows nothing.</summary>
+    /// <param name="Problem">Why.</param>
+    internal sealed record Refused(PreviewLinkProblem Problem) : PreviewLinkResult;
+}

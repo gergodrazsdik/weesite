@@ -74,16 +74,17 @@ internal sealed class EditorMediaWrites(MediaLibrary media, MediaReplacer replac
     /// <returns>Replaced, or refused with the reason.</returns>
     public async Task<EditorReplacement> ReplaceAsync(string email, string app, string oldName, string fileName, byte[] data, string? alt, CancellationToken cancellationToken)
     {
-        switch (await replacer.ReplaceAsync(oldName, fileName, data, alt, cancellationToken))
+        var outcome = await replacer.ReplaceAsync(oldName, fileName, data, alt, cancellationToken);
+        if (outcome is ReplaceOutcome.Replaced replaced)
         {
-            case ReplaceOutcome.Replaced replaced:
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, "mcp-media-replaced", $"{oldName} → {replaced.Item.Name} ({replaced.Updated.Count} items) (via {app})"), CancellationToken.None);
-                return new EditorReplacement.Replaced(Describe(replaced, oldName));
-            case ReplaceOutcome.Refused refused:
-                return new EditorReplacement.Refused(refused.Reason);
-            default:
-                return new EditorReplacement.Refused("The file wasn't replaced.");
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), email, "mcp-media-replaced", $"{oldName} → {replaced.Item.Name} ({replaced.Updated.Count} items) (via {app})"), CancellationToken.None);
         }
+
+        return outcome switch
+        {
+            ReplaceOutcome.Replaced r => new EditorReplacement.Replaced(Describe(r, oldName)),
+            ReplaceOutcome.Refused refused => new EditorReplacement.Refused(refused.Reason),
+        };
     }
 
     /// <summary>Describes a stored file as the tools return it: its address, size and Markdown.</summary>

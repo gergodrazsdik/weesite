@@ -133,7 +133,7 @@ public sealed partial class ContentLoader(
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
-            return new ParseResult(null, $"{file.Path}: it couldn't be read ({ex.GetType().Name}: {ex.Message})");
+            return new ParseFailure($"{file.Path}: it couldn't be read ({ex.GetType().Name}: {ex.Message})");
         }
     }
 
@@ -150,7 +150,7 @@ public sealed partial class ContentLoader(
             LogSkipped($"{item.SourcePath}: {problem}");
         }
 
-        return result with { Item = item with { Html = rendered.Html, PlainText = rendered.PlainText } };
+        return new ParsedItem(item with { Html = rendered.Html, PlainText = rendered.PlainText });
     }
 
     // Sizes come from the originals' headers, read once per image; the variants are found by name.

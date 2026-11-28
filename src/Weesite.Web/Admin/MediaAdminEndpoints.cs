@@ -105,9 +105,10 @@ internal static class MediaAdminEndpoints
                     return Results.Redirect(replaced.Failed.Count == 0
                         ? Notice("replaced", $"{replaced.Item.Name}|{replaced.Updated.Count}")
                         : Notice("error", $"Stored as {replaced.Item.Name}, but these were saved by someone else meanwhile and still use {name}, which stays: {string.Join(", ", replaced.Failed)}. Replace it again."));
-                default:
-                    return Results.Redirect(list);
             }
+
+            // Closed: the two cases above are all there are.
+            throw new System.Diagnostics.UnreachableException();
         })
         .RequireAuthorization(EditorClaims.AdminPolicy)
         .WithMetadata(new RequestSizeLimitAttribute(MediaLibrary.MaxBytes + (1024 * 1024)))

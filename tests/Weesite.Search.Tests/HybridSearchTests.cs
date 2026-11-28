@@ -22,9 +22,9 @@ internal sealed class HybridSearchTests
         var content = new ContentCatalogProvider();
         content.Set(ContentCatalog.Build(SiteSettings.Empty,
         [
-            new ParseResult(Post("pets", "Caring for a puppy", "Feed it well, walk it daily and see the vet twice a year."), null),
-            new ParseResult(Post("infra", "OpenTofu notes", "Plans run on every pull request; policies check them."), null),
-            new ParseResult(Post("site", "Static rendering", "Every page is plain HTML rendered on the server."), null),
+            new ParsedItem(Post("pets", "Caring for a puppy", "Feed it well, walk it daily and see the vet twice a year.")),
+            new ParsedItem(Post("infra", "OpenTofu notes", "Plans run on every pull request; policies check them.")),
+            new ParsedItem(Post("site", "Static rendering", "Every page is plain HTML rendered on the server.")),
         ]));
         var settings = new Dictionary<string, string?> { ["Search:MinSimilarity"] = minSimilarity };
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(settings).Build();
@@ -76,7 +76,7 @@ internal sealed class HybridSearchTests
         // F-0274: an index is disposed two swaps after it was current; a request that took it
         // before both must not fail.
         var content = new ContentCatalogProvider();
-        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("infra", "OpenTofu notes", "Plans run on every pull request."), null)]));
+        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParsedItem(Post("infra", "OpenTofu notes", "Plans run on every pull request."))]));
         var configuration = new ConfigurationBuilder().Build();
         var old = new SearchIndexProvider(content, Model.Value);
         var disposed = old.Current;

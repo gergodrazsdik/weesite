@@ -238,23 +238,30 @@ internal sealed partial class OAuthTokens(
             return (null, InvalidGrant("The refresh token is unknown or revoked."));
         }
 
-        var (renewed, newSecret, error) = await RenewAsync(grant, secret, resource, cancellationToken);
-        if (error is not null)
-        {
-            return (null, error);
-        }
-
         // Two refreshes with the same token at the same moment (two sessions of one client): the one
         // whose replace loses signs in again. Going round once more would take the retry path, which
         // retires the token the winner was just given, so the winner's next refresh would revoke the
         // whole grant as a reused token (F-0253).
-        return await store.ReplaceGrantAsync(renewed!, cancellationToken)
-            ? (Tokens(renewed!, newSecret!), null)
-            : (null, InvalidGrant("The refresh token was replaced at the same moment; sign in again."));
+        return await RenewAsync(grant, secret, resource, cancellationToken) switch
+        {
+            Renewal.Refused refused => (null, refused.Error),
+            Renewal.Renewed(var renewed, var newSecret) => await store.ReplaceGrantAsync(renewed, cancellationToken)
+                ? (Tokens(renewed, newSecret), null)
+                : (null, InvalidGrant("The refresh token was replaced at the same moment; sign in again.")),
+        };
+    }
+
+    // A refresh token checked against its grant (closed, T-0221): the renewed grant and its new
+    // token, not stored yet, or why there's none.
+    private closed record Renewal
+    {
+        internal sealed record Renewed(OAuthGrant Grant, string Secret) : Renewal;
+
+        internal sealed record Refused(OAuthError Error) : Renewal;
     }
 
     // Checks a refresh token against its grant and makes the renewed grant, not stored yet.
-    private async Task<(OAuthGrant? Renewed, string? Secret, OAuthError? Error)> RenewAsync(OAuthGrant grant, string secret, string? resource, CancellationToken cancellationToken)
+    private async Task<Renewal> RenewAsync(OAuthGrant grant, string secret, string? resource, CancellationToken cancellationToken)
     {
         var hash = Hash(secret);
         var now = time.GetUtcNow();
@@ -269,12 +276,12 @@ internal sealed partial class OAuthTokens(
         if ((previous && !retry) || (!current && !previous && IsRetired(grant, hash)))
         {
             await RevokeGrantAsync(grant, "oauth-refresh-reuse", cancellationToken);
-            return (null, null, InvalidGrant("The refresh token was used before; the grant is revoked."));
+            return new Renewal.Refused(InvalidGrant("The refresh token was used before; the grant is revoked."));
         }
 
         if (!current && !retry)
         {
-            return (null, null, InvalidGrant("The refresh token is unknown, replaced or expired."));
+            return new Renewal.Refused(InvalidGrant("The refresh token is unknown, replaced or expired."));
         }
 
         // Before the token's own expiry, which never runs past the grant's end: checked after it,
@@ -282,23 +289,23 @@ internal sealed partial class OAuthTokens(
         if (grant.CreatedAt + GrantLifetime <= now)
         {
             await RevokeGrantAsync(grant, "oauth-grant-ended", cancellationToken);
-            return (null, null, InvalidGrant("The grant has reached its longest lifetime; ask the editor to allow the app again."));
+            return new Renewal.Refused(InvalidGrant("The grant has reached its longest lifetime; ask the editor to allow the app again."));
         }
 
         if (grant.RefreshExpiresAt <= now)
         {
-            return (null, null, InvalidGrant("The refresh token is unknown, replaced or expired."));
+            return new Renewal.Refused(InvalidGrant("The refresh token is unknown, replaced or expired."));
         }
 
         if (!SameResource(resource, grant.Resource))
         {
-            return (null, null, new OAuthError("invalid_target", "The resource isn't the one the grant is for."));
+            return new Renewal.Refused(new OAuthError("invalid_target", "The resource isn't the one the grant is for."));
         }
 
         if (await editors.FindRoleAsync(grant.Email, cancellationToken) is null)
         {
             await RevokeGrantAsync(grant, "oauth-revoke", cancellationToken);
-            return (null, null, InvalidGrant("The editor is no longer an editor."));
+            return new Renewal.Refused(InvalidGrant("The editor is no longer an editor."));
         }
 
         var newSecret = Random();
@@ -319,7 +326,7 @@ internal sealed partial class OAuthTokens(
                 Retried = false,
                 RefreshExpiresAt = Min(now + RefreshLifetime, grant.CreatedAt + GrantLifetime),
             };
-        return (renewed, newSecret, null);
+        return new Renewal.Renewed(renewed, newSecret);
     }
 
     private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a < b ? a : b;

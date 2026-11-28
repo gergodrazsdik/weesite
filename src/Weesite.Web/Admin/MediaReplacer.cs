@@ -5,7 +5,7 @@ using Weesite.Content.Sources;
 namespace Weesite.Web.Admin;
 
 /// <summary>What a replacement did (F-0143).</summary>
-internal abstract record ReplaceOutcome
+internal closed record ReplaceOutcome
 {
     /// <summary>The new file is stored and every post, page and site setting that used the old one uses it now.</summary>
     /// <param name="Item">The new file.</param>

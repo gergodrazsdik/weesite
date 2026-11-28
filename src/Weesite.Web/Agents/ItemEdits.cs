@@ -18,10 +18,23 @@ internal sealed class ItemEdit
     public string? NewText { get; set; }
 }
 
-/// <summary>A file after <c>edit_item</c>'s replacements, or why they don't apply.</summary>
-/// <param name="Text">The new file, when every edit applied.</param>
-/// <param name="Error">What was wrong, naming the edit, when one didn't.</param>
-internal sealed record ItemEditResult(string? Text, string? Error);
+/// <summary>A file after <c>edit_item</c>'s replacements, or why they don't apply (closed, T-0221).</summary>
+internal closed record ItemEditResult
+{
+    /// <summary>Gets the new file, when every edit applied.</summary>
+    public string? Text => this is Applied applied ? applied.File : null;
+
+    /// <summary>Gets what was wrong, naming the edit, when one didn't apply.</summary>
+    public string? Error => this is Refused refused ? refused.Reason : null;
+
+    /// <summary>Every edit applied.</summary>
+    /// <param name="File">The new file.</param>
+    internal sealed record Applied(string File) : ItemEditResult;
+
+    /// <summary>An edit didn't apply: none were.</summary>
+    /// <param name="Reason">What was wrong, naming the edit.</param>
+    internal sealed record Refused(string Reason) : ItemEditResult;
+}
 
 /// <summary>
 /// Applies <c>edit_item</c>'s replacements to a whole file (T-0197), in the str_replace style: in
@@ -45,12 +58,12 @@ internal static class ItemEdits
         ArgumentNullException.ThrowIfNull(file);
         if (edits is not { Count: > 0 })
         {
-            return new(null, "Give at least one edit: an old_text from the file and the new_text that replaces it.");
+            return new ItemEditResult.Refused("Give at least one edit: an old_text from the file and the new_text that replaces it.");
         }
 
         if (edits.Count > MaxEdits)
         {
-            return new(null, $"Give at most {MaxEdits} edits in one call; this has {edits.Count}. Split them over several calls, or send the whole file with update_item.");
+            return new ItemEditResult.Refused($"Give at most {MaxEdits} edits in one call; this has {edits.Count}. Split them over several calls, or send the whole file with update_item.");
         }
 
         var text = Lf(file);
@@ -60,24 +73,24 @@ internal static class ItemEdits
             var old = Lf(edits[i]?.OldText ?? "");
             if (old.Length == 0)
             {
-                return new(null, $"Edit {number}: its old_text is empty. Give the text to replace, copied from get_item; to add text, put the text next to where it goes in both old_text and new_text.");
+                return new ItemEditResult.Refused($"Edit {number}: its old_text is empty. Give the text to replace, copied from get_item; to add text, put the text next to where it goes in both old_text and new_text.");
             }
 
             var at = Occurrences(text, old);
             switch (at.Count)
             {
                 case 0:
-                    return new(null, $"Edit {number}: its old_text isn't in the file{(i > 0 ? " as the edits before it left it" : "")}. Copy it exactly from get_item, spaces and line breaks included.");
+                    return new ItemEditResult.Refused($"Edit {number}: its old_text isn't in the file{(i > 0 ? " as the edits before it left it" : "")}. Copy it exactly from get_item, spaces and line breaks included.");
                 case > 1:
                     var lines = string.Join(", ", at.Take(ListedLines).Select(p => LineOf(text, p).ToString(CultureInfo.InvariantCulture)));
                     var more = at.Count > ListedLines ? ", …" : "";
-                    return new(null, $"Edit {number}: its old_text appears {at.Count} times (lines {lines}{more}): include more of the text around it so it matches once.");
+                    return new ItemEditResult.Refused($"Edit {number}: its old_text appears {at.Count} times (lines {lines}{more}): include more of the text around it so it matches once.");
             }
 
             text = string.Concat(text.AsSpan(0, at[0]), Lf(edits[i]!.NewText ?? ""), text.AsSpan(at[0] + old.Length));
         }
 
-        return new(text, null);
+        return new ItemEditResult.Applied(text);
     }
 
     // Where the old text starts, overlapping matches included: "aa" is twice in "aaa", so an edit

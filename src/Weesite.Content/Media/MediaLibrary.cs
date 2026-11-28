@@ -18,7 +18,7 @@ public sealed record MediaItem(string Name, bool IsImage, int? Width = null, int
 }
 
 /// <summary>What happened to an upload: <see cref="MediaUploaded"/> or <see cref="MediaRejected"/>.</summary>
-public abstract record UploadOutcome;
+public closed record UploadOutcome;
 
 /// <summary>The file is stored (or was already).</summary>
 /// <param name="Item">The stored file.</param>

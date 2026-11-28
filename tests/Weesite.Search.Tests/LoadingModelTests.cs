@@ -22,8 +22,8 @@ internal sealed class LoadingModelTests
         var content = new ContentCatalogProvider();
         content.Set(ContentCatalog.Build(SiteSettings.Empty,
         [
-            new ParseResult(Post("ferries", "Ferries cross the bay every hour."), null),
-            new ParseResult(Post("trails", "Mountain trails close in winter."), null),
+            new ParsedItem(Post("ferries", "Ferries cross the bay every hour.")),
+            new ParsedItem(Post("trails", "Mountain trails close in winter.")),
         ]));
         return content;
     }

@@ -14,7 +14,7 @@ internal sealed class MeaningLeadTests
     private static SearchIndex Index(params (string Slug, float Similarity)[] posts)
     {
         var embedder = new FixedEmbedder(posts.ToDictionary(p => p.Slug, p => p.Similarity));
-        return SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, posts.Select(p => new ParseResult(Post(p.Slug), null))), embedder);
+        return SearchIndex.Build(ContentCatalog.Build(SiteSettings.Empty, posts.Select(p => new ParsedItem(Post(p.Slug)))), embedder);
     }
 
     [Test]

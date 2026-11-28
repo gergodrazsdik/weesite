@@ -9,7 +9,7 @@ internal sealed class VectorStoreTests
         new(ContentKind.Post, slug, slug, "en", markdown, $"posts/{slug}.md") { Date = new DateOnly(2026, 1, 1) };
 
     private static ContentCatalog Catalog(params ContentItem[] items) =>
-        ContentCatalog.Build(SiteSettings.Empty, items.Select(i => new ParseResult(i, null)));
+        ContentCatalog.Build(SiteSettings.Empty, items.Select(i => new ParsedItem(i)));
 
     [Test]
     public async Task A_build_embeds_only_chunks_it_has_no_stored_vector_for()
