@@ -4,13 +4,13 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0220, F-0281, Q-0013.
+Next free IDs: T-0225, F-0281, Q-0013.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0219 in order; the frontend, modern C# and admin translation questions (Q-0010 to Q-0012) before the work that depends on them
+1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0224 in order; Lit for the admin (Q-0010) still to decide
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -72,7 +72,7 @@ Next free IDs: T-0220, F-0281, Q-0013.
 - [ ] T-0211 The slices' cycles broken: an `IDaySalts` for `ClientHashes`, one retention constant for reactions and page views, `OAuthTokens` returning its own record instead of `ConnectedApps.App`, preview addresses outside the `Preview` component
 - [ ] T-0212 Registrations: `AddAdmin(inMemory)` and `AddWeesiteMcp`/`MapWeesiteMcp` out of `Program.cs` (`AddEditorSignIn` stops registering media and email), and the content and search hosted services added by `Program.cs` alone instead of removed again by the commands
 - [ ] T-0213 Admin tidies: `FormNotice` for the 45 hand-written notices (F-0278), `AuditActions` constants with a test that each has a phrase, one query string helper instead of four
-- [ ] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s text helpers in a module and its moderation loaded only for moderators, `ws-tag-input.js` out of `editor-form.js` (after Q-0010)
+- [ ] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s moderation loaded only for moderators
 - [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
 - [ ] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects
 - [ ] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now)
@@ -81,8 +81,13 @@ Next free IDs: T-0220, F-0281, Q-0013.
   - [ ] The seed command (0 %), against Azurite
   - [ ] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones
   - [ ] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures, `ImportStaging`
-  - [ ] JavaScript: as Q-0010 decides
+  - [ ] JavaScript: unit tests in T-0223; coverage from the browser tests still open (Q-0010)
 - [ ] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops
+- [ ] T-0220 C# guidance (Q-0011): a short C# section in `AGENTS.md` (C# 15 compiles here; outcomes as closed records, switch expressions without a `_` arm; unions only for types Weesite doesn't own; `field` and extension blocks in new code; check new syntax with a build), and the styles the code nearly follows raised from suggestion to warning in `.editorconfig` (collection expressions, primary constructors, deconstruction: 52 places)
+- [ ] T-0221 Closed outcome types (Q-0011): `SaveOutcome`, `UploadOutcome` and `ReplaceOutcome` closed like `InviteOutcome`; the results that allow invalid combinations (`ParseResult`, `ItemEditResult`, `PreviewLinkResult`, the OAuth renewal's tuple) as closed records; their consumers as switch expressions without a `_` arm, so a new case fails the build (with T-0209)
+- [ ] T-0222 The admin's script strings (about 100) in `AdminResource.resx`, passed as `data-*` attributes or Razor-rendered `<template>`s as the public scripts do, so the admin can be translated as `docs/languages.md` says (Q-0012)
+- [ ] T-0223 Unit tests for the scripts with `node --test`, no packages: a recipe in `just lint-core` and CI; first the proof's key derivation, `comments.js`'s text helpers (moved into a module), the Markdown editor's text edits and the menu editor's serialization (Q-0010)
+- [ ] T-0224 Shared frontend modules and components (Q-0010): a dialog helper (9 modules open a `<dialog>`), `ws-tag-input.js` out of `editor-form.js`, one copy module (4 use the clipboard), the status line and stored JSON helpers; the dialogs' markup as Razor `<template>`s with T-0222
 
 ## Findings
 
@@ -119,6 +124,6 @@ Next free IDs: T-0220, F-0281, Q-0013.
 
 <!-- questions for the maintainer; ID Q-NNNN -->
 
-- [!] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28)
-- [!] Q-0011 Modern C#: which C# 14 and 15 features the code should use, and what agents need told about them in `AGENTS.md`, as most models were trained before C# 15 (maintainer, 2026-11-28)
-- [!] Q-0012 Translating the admin: about 100 English strings are in the admin's scripts, not in `AdminResource.resx`, while `docs/languages.md` says the admin can be translated. Move them (as `data-*` attributes or `<template>`s), or say in the docs that the admin is English only (codebase review, 2026-11-28)
+- [!] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28). **Answered in part 2026-11-28:** no Vue or Svelte (a build step, or `unsafe-eval` under the CSP); unit tests with `node --test` (T-0223); the shared modules and components (T-0224). Still open: Lit for the admin's larger components, with an import map (F-0273) and a `package.json` that Dependabot watches; coverage of the scripts from the browser tests
+- [x] Q-0011 Modern C#: which C# 14 and 15 features the code should use, and what agents need told about them in `AGENTS.md`, as most models were trained before C# 15 (maintainer, 2026-11-28). **Answered 2026-11-28:** closed outcome types where results now allow invalid combinations (T-0221); unions only for types Weesite doesn't own; `field`, extension blocks and `[with(...)]` in new code where they fit, no migration; the build enforces the styles the code nearly follows, and `AGENTS.md` gets a short C# section (T-0220)
+- [x] Q-0012 Translating the admin: about 100 English strings are in the admin's scripts, not in `AdminResource.resx`, while `docs/languages.md` says the admin can be translated. Move them (as `data-*` attributes or `<template>`s), or say in the docs that the admin is English only (codebase review, 2026-11-28). **Answered 2026-11-28:** move them, so the admin can be translated as the docs say (T-0222)
