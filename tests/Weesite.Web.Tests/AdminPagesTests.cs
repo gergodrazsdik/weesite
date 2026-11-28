@@ -15,6 +15,23 @@ internal sealed class AdminPagesTests
     private const string Notes = "abcdef012345-notes.pdf";
 
     [Test]
+    public async Task Every_admin_success_notice_takes_the_focus()
+    {
+        // F-0278, U-31: keyboard and screen reader users start where the page says what a post did.
+        var pages = Path.Combine(Weesite.Tests.RepoPaths.Root, "src", "Weesite.Web", "Components", "Pages", "Admin");
+        var missing = Directory.EnumerateFiles(pages, "*.razor")
+            .SelectMany(file => File.ReadLines(file).Select((text, at) => (File: Path.GetFileName(file), Line: at + 1, Text: text)))
+            .Where(line => line.Text.Contains("<p class=\"notice success\"", StringComparison.Ordinal)
+                && !line.Text.Contains("data-focus", StringComparison.Ordinal)
+                // The editor's "Saved.": editor-form.js moves the focus to it.
+                && !line.Text.Contains("data-saved-notice", StringComparison.Ordinal))
+            .Select(line => $"{line.File}:{line.Line}")
+            .ToList();
+
+        await Assert.That(missing).IsEmpty();
+    }
+
+    [Test]
     public async Task An_images_description_is_edited_on_its_card_without_a_new_file()
     {
         using var copy = MediaCopy();

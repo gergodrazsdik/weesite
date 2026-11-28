@@ -20,7 +20,7 @@ refuses it too. *@
 
 @if (Done == "1" && Error is null)
 {
-    <p class="notice success" role="status">@T["ResetDone", string.Join(", ", ResetParts.All.Where(Deleted.Contains).Select(p => T[$"ResetPart{p}"].Value))]</p>
+    <p class="notice success" role="status" data-focus>@T["ResetDone", string.Join(", ", ResetParts.All.Where(Deleted.Contains).Select(p => T[$"ResetPart{p}"].Value))]</p>
 }
 else if (Error == "confirm")
 {

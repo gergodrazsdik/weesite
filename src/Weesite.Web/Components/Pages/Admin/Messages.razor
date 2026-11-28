@@ -24,7 +24,7 @@ Messages never reach an app through MCP. *@
 "No messages yet." under it (U-50). *@
 @if (Deleted == "1")
 {
-    <p class="notice success" role="status">@(Page.Total == 0 ? T["MessageDeletedNoneLeft"] : T["MessageDeleted"])</p>
+    <p class="notice success" role="status" data-focus>@(Page.Total == 0 ? T["MessageDeletedNoneLeft"] : T["MessageDeleted"])</p>
 }
 else if (Gone == "1")
 {
@@ -32,7 +32,7 @@ else if (Gone == "1")
 }
 else if (DeletedReadCount is { } count)
 {
-    <p class="notice success" role="status">@(count == 1 ? T["MessagesDeletedReadOne"] : T["MessagesDeletedRead", count])@(Page.Total == 0 ? " " + T["MessagesNoneLeft"] : "")</p>
+    <p class="notice success" role="status" data-focus>@(count == 1 ? T["MessagesDeletedReadOne"] : T["MessagesDeletedRead", count])@(Page.Total == 0 ? " " + T["MessagesNoneLeft"] : "")</p>
 }
 
 @if (Page.Total == 0)
