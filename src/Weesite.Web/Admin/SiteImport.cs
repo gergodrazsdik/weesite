@@ -539,25 +539,10 @@ internal sealed partial class SiteImport(
     private static string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];
 
     // An image goes through the same processing as an upload: its metadata (camera, location)
-    // stripped, its copies made; the original last, so a cut-short import leaves nothing that
-    // looks done (T-0122).
+    // stripped, its copies made, the original last (T-0122, T-0205).
     private async Task<bool> WriteMediaAsync(string path, byte[] data, CancellationToken cancellationToken)
     {
-        var name = path["media/".Length..];
-        if (ImageProcessor.IsProcessable(name))
-        {
-            // Within the uploads' limit of two at a time: decoding a large one takes a few hundred MB (F-0248).
-            var image = await MediaLibrary.ProcessAsync(name, data, cancellationToken);
-            foreach (var variant in image.Variants)
-            {
-                await media.WriteAsync(variant.Name, variant.Data, cancellationToken);
-            }
-
-            await media.WriteAsync(name, image.Original, cancellationToken);
-            return true;
-        }
-
-        await media.WriteAsync(name, data, cancellationToken);
+        await MediaLibrary.StoreAsync(media, path["media/".Length..], data, cancellationToken);
         return true;
     }
 

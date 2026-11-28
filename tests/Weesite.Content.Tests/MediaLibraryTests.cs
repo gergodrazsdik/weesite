@@ -91,6 +91,32 @@ internal sealed class MediaLibraryTests
     }
 
     [Test]
+    public async Task An_image_is_stored_variants_first_and_original_last()
+    {
+        // T-0205: uploads, the import and the seeder store images this one way (F-0033, T-0122).
+        var jpeg = await File.ReadAllBytesAsync(Path.Combine(SeedMedia, "c0f10a37852f-gradient.jpg"));
+        var store = new RecordingStore();
+
+        var written = await MediaLibrary.StoreAsync(store, "c0f10a37852f-gradient.jpg", jpeg, CancellationToken.None);
+        var notes = await MediaLibrary.StoreAsync(store, "abcdef012345-notes.txt", "hello"u8.ToArray(), CancellationToken.None);
+
+        await Assert.That(written).IsEqualTo(store.Writes.Count - 1);
+        await Assert.That(written).IsGreaterThan(1);
+        await Assert.That(store.Writes[..^2].All(MediaIndex.IsVariant)).IsTrue();
+        await Assert.That(store.Writes[^2]).IsEqualTo("c0f10a37852f-gradient.jpg");
+        await Assert.That(notes).IsEqualTo(1);
+        await Assert.That(store.Writes[^1]).IsEqualTo("abcdef012345-notes.txt");
+    }
+
+    [Test]
+    [Arguments("a.png", null, true)]
+    [Arguments("a.jpg", "  ", true)]
+    [Arguments("a.png", "A blue square", false)]
+    [Arguments("notes.txt", null, false)]
+    public async Task Every_image_needs_a_description(string fileName, string? alt, bool refused) =>
+        await Assert.That(MediaLibrary.NeedsDescription(fileName, alt)).IsEqualTo(refused);
+
+    [Test]
     [Arguments("{\"archived\": [\"a.png\"], \"descriptions\": {\"a.png\": \"A blue")]
     [Arguments("[\"a.png\"]")]
     [Arguments("{\"archived\": \"a.png\"}")]
@@ -289,5 +315,23 @@ internal sealed class MediaLibraryTests
             Services.Dispose();
             Directory.Delete(Root, recursive: true);
         }
+    }
+
+    // Records the order of writes; nothing else is called.
+    private sealed class RecordingStore : Weesite.Content.Sources.IMediaStore
+    {
+        public List<string> Writes { get; } = [];
+
+        public Task WriteAsync(string name, ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+        {
+            Writes.Add(name);
+            return Task.CompletedTask;
+        }
+
+        public Task<Weesite.Content.Sources.MediaFile?> OpenAsync(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<string>> ListAsync(CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> DeleteAsync(string name, CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

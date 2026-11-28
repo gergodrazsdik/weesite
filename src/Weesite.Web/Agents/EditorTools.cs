@@ -706,7 +706,7 @@ internal sealed class EditorTools(
         CancellationToken cancellationToken = default)
     {
         var user = User();
-        if (ImageProcessor.IsProcessable(fileName) && string.IsNullOrWhiteSpace(alt))
+        if (MediaLibrary.NeedsDescription(fileName, alt))
         {
             throw new McpException("Describe the image (alt): what does it show?");
         }

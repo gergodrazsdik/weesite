@@ -55,7 +55,7 @@ internal static class MediaAdminEndpoints
                 return Refuse("The file is larger than 20 MB.");
             }
 
-            if (ImageProcessor.IsProcessable(file.FileName) && string.IsNullOrWhiteSpace(alt))
+            if (MediaLibrary.NeedsDescription(file.FileName, alt))
             {
                 return Refuse("Describe the image (alt text): what does it show?");
             }

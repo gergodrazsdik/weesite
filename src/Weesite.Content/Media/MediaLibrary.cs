@@ -63,6 +63,46 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
         InTurnAsync(() => ImageProcessor.Process(name, data), cancellationToken);
 
     /// <summary>
+    /// Writes a checked file to a media store, the one way uploads, the import and the seeder all
+    /// store one (T-0205): an image is processed within the two-at-a-time limit (F-0248), then its
+    /// WebP variants go first and the original last, so a write cut short leaves nothing that looks
+    /// done (F-0033, T-0122); any other file is written as it is.
+    /// </summary>
+    /// <param name="media">The store.</param>
+    /// <param name="name">The file's media name.</param>
+    /// <param name="data">Its bytes, already checked.</param>
+    /// <param name="cancellationToken">Stops it.</param>
+    /// <returns>How many files it wrote: the original and its variants.</returns>
+    public static async Task<int> StoreAsync(IMediaStore media, string name, byte[] data, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(media);
+        if (!ImageProcessor.IsProcessable(name))
+        {
+            await media.WriteAsync(name, data, cancellationToken);
+            return 1;
+        }
+
+        var image = await ProcessAsync(name, data, cancellationToken);
+        foreach (var variant in image.Variants)
+        {
+            await media.WriteAsync(variant.Name, variant.Data, cancellationToken);
+        }
+
+        await media.WriteAsync(name, image.Original, cancellationToken);
+        return image.Variants.Count + 1;
+    }
+
+    /// <summary>
+    /// Gets whether an upload must be refused for want of a description: every image needs its alt
+    /// text. Each way in asks before it reads the file (T-0205).
+    /// </summary>
+    /// <param name="fileName">The name it's uploaded with.</param>
+    /// <param name="alt">The description given, if any.</param>
+    /// <returns>True for an image without one.</returns>
+    public static bool NeedsDescription(string fileName, string? alt) =>
+        ImageProcessor.IsProcessable(fileName) && string.IsNullOrWhiteSpace(alt);
+
+    /// <summary>
     /// Runs other work on images within the same limit, two at a time across the app, such as
     /// drawing a logo's icons (T-0177).
     /// </summary>
@@ -142,33 +182,7 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
             return new MediaUploaded(Describe(name, isImage) with { Alt = description });
         }
 
-        if (isImage)
-        {
-            // Variants first, the original last: an upload cut short leaves nothing that looks done.
-            // Two images at a time: decoding a large one takes a few hundred MB (T-0122).
-            await Processing.WaitAsync(cancellationToken);
-            ProcessedImage image;
-            try
-            {
-                image = ImageProcessor.Process(name, data);
-            }
-            finally
-            {
-                Processing.Release();
-            }
-
-            foreach (var variant in image.Variants)
-            {
-                await media.WriteAsync(variant.Name, variant.Data, cancellationToken);
-            }
-
-            await media.WriteAsync(name, image.Original, cancellationToken);
-        }
-        else
-        {
-            await media.WriteAsync(name, data, cancellationToken);
-        }
-
+        await StoreAsync(media, name, data, cancellationToken);
         Interlocked.Increment(ref _changes);
         await reloader.ReloadAfterWriteAsync(content);
         return new MediaUploaded(Describe(name, isImage) with { Alt = description });

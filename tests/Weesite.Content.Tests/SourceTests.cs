@@ -93,14 +93,19 @@ internal sealed class SourceTests
         services.AddContentFromBlobs();
         await using var provider = services.BuildServiceProvider();
 
+        // Seeded images are stored as uploads are, with their size (T-0205); one written to the
+        // container some other way, without it, gets it from the first load.
         var seeded = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == Name);
+        await blobs.GetBlobContainerClient(ContentContainers.Media).GetBlobClient("456789abcdef-bare.jpg").UploadAsync(new BinaryData(data));
+        var bare = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == "456789abcdef-bare.jpg");
         await provider.GetRequiredService<ContentLoader>().LoadAsync(CancellationToken.None);
-        var loaded = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == Name);
+        var loaded = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == "456789abcdef-bare.jpg");
         await store.WriteAsync("0123456789ab-copy.jpg", data, CancellationToken.None);
         var uploaded = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == "0123456789ab-copy.jpg");
         var variant = (await store.ListWithSizesAsync(CancellationToken.None)).Single(f => f.Name == "c0f10a37852f-gradient-480w.webp");
 
-        await Assert.That(seeded.Size).IsNull();
+        await Assert.That(seeded.Size).IsEqualTo(size);
+        await Assert.That(bare.Size).IsNull();
         await Assert.That(loaded.Size).IsEqualTo(size);
         await Assert.That(uploaded.Size).IsEqualTo(size);
         await Assert.That(variant.Size).IsNull();

@@ -83,7 +83,7 @@ internal sealed class MediaUploads(
 
         alt = string.IsNullOrWhiteSpace(alt) ? null : alt.Trim();
         replaces = string.IsNullOrWhiteSpace(replaces) ? null : replaces.Trim();
-        if (replaces is null && ImageProcessor.IsProcessable(fileName) && alt is null)
+        if (replaces is null && MediaLibrary.NeedsDescription(fileName, alt))
         {
             throw new McpException("Describe the image (alt): what does it show?");
         }

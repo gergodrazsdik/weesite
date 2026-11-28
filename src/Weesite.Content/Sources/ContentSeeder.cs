@@ -22,6 +22,9 @@ public sealed partial class ContentSeeder(BlobServiceClient blobs, ILogger<Conte
     /// <summary>The blob metadata key holding the hash of the seed file a blob was written from.</summary>
     public const string SeedHashKey = "seedhash";
 
+    // Images are stored as uploads store them, through the media store (T-0205).
+    private readonly BlobMediaStore _media = new(blobs);
+
     private enum SeedResult
     {
         Written,
@@ -65,14 +68,10 @@ public sealed partial class ContentSeeder(BlobServiceClient blobs, ILogger<Conte
                         continue;
                     }
 
-                    var image = ImageProcessor.Process(name, await File.ReadAllBytesAsync(file.FullName, cancellationToken));
-                    foreach (var variant in image.Variants)
-                    {
-                        await container.GetBlobClient(variant.Name).UploadAsync(new BinaryData(variant.Data), overwrite: true, cancellationToken);
-                        count++;
-                    }
-
-                    await original.UploadAsync(new BinaryData(image.Original), overwrite: true, cancellationToken);
+                    // As uploads store one (T-0205), so it keeps its size with it and waits its
+                    // turn: two images at a time (F-0248).
+                    var data = await File.ReadAllBytesAsync(file.FullName, cancellationToken);
+                    count += await MediaLibrary.StoreAsync(_media, name, data, cancellationToken) - 1;
                 }
                 else
                 {

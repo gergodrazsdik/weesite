@@ -217,7 +217,7 @@ internal sealed class MediaFileUploads(
             return $"Give the file's name with one of these extensions: {string.Join(", ", MediaLibrary.AllowedExtensions.Order(StringComparer.Ordinal))}.";
         }
 
-        if (ImageProcessor.IsProcessable(fileName) && alt is null)
+        if (MediaLibrary.NeedsDescription(fileName, alt))
         {
             return "Describe the image (alt): what does it show?";
         }
