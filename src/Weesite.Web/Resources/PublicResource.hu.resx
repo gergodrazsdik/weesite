@@ -337,9 +337,6 @@
   <data name="ContactLeaveEmpty" xml:space="preserve">
     <value>Ezt hagyd üresen</value>
   </data>
-  <data name="ContactPrivacyLink" xml:space="preserve">
-    <value>Adatvédelmi tájékoztató</value>
-  </data>
   <data name="ContactSend" xml:space="preserve">
     <value>Küldés</value>
   </data>
