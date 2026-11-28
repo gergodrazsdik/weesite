@@ -71,6 +71,30 @@ internal sealed class HybridSearchTests
     }
 
     [Test]
+    public async Task A_search_whose_index_was_disposed_meanwhile_searches_the_current_one()
+    {
+        // F-0274: an index is disposed two swaps after it was current; a request that took it
+        // before both must not fail.
+        var content = new ContentCatalogProvider();
+        content.Set(ContentCatalog.Build(SiteSettings.Empty, [new ParseResult(Post("infra", "OpenTofu notes", "Plans run on every pull request."), null)]));
+        var configuration = new ConfigurationBuilder().Build();
+        var old = new SearchIndexProvider(content, Model.Value);
+        var disposed = old.Current;
+        old.Dispose();
+        using var provider = new SearchIndexProvider(content, Model.Value);
+        var taken = 0;
+        using var searcher = new HybridSearch(provider, configuration, TimeSpan.FromSeconds(1))
+        {
+            Take = indexes => taken++ == 0 ? disposed : indexes.Current,
+        };
+
+        var results = searcher.Search("opentofu");
+
+        await Assert.That(taken).IsEqualTo(2);
+        await Assert.That(results.Hits[0].Item.Slug).IsEqualTo("infra");
+    }
+
+    [Test]
     public async Task Queries_unlike_anything_on_the_site_find_nothing()
     {
         using var search = Searcher(Model.Value);

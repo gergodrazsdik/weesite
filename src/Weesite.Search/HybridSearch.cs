@@ -101,7 +101,24 @@ public sealed class HybridSearch : IDisposable
             return SearchResults.Empty;
         }
 
-        var index = _indexes.Current;
+        // An index is disposed two swaps after it was current, and a start swaps twice within
+        // seconds (keywords only, then with the model): a request that took it before both
+        // searches the one that's current now instead (F-0274).
+        try
+        {
+            return SearchIn(Take(_indexes), query!, limit);
+        }
+        catch (ObjectDisposedException ex) when (ex.ObjectName == typeof(SearchIndex).FullName)
+        {
+            return SearchIn(Take(_indexes), query!, limit);
+        }
+    }
+
+    /// <summary>Gets or sets how a search takes the current index: tests hand out a disposed one first.</summary>
+    internal Func<SearchIndexProvider, SearchIndex> Take { get; init; } = indexes => indexes.Current;
+
+    private SearchResults SearchIn(SearchIndex index, string query, int limit)
+    {
         // The index's own number, and the whole text with its spacing and case folded: the
         // meaning leg embeds all of it, words past the keyword limit included.
         var key = $"{index.Id}|{limit}|{string.Join(' ', query!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant()}";
