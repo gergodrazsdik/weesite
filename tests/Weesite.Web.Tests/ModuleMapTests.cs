@@ -38,12 +38,18 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         var map = shared.Factory.Services.GetRequiredService<ModuleMap>();
         var imports = JsonElement.Parse(map.Json).GetProperty("imports").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
 
-        await Assert.That(string.Join(' ', imports.Keys.Order(StringComparer.Ordinal))).IsEqualTo("/admin/clipboard.js /admin/files.js /admin/scroll-sync.js /visitor-proof-kdf.js /visitor-proof.js");
+        // The site's own imports, and Lit's (T-0226) by the names its modules use: only what the
+        // site's scripts reach, not every module Lit ships, and never a development or Node build.
+        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/visitor-proof-kdf.js").And.Contains("/admin/clipboard.js")
+            .And.Contains("/admin/files.js").And.Contains("/admin/scroll-sync.js").And.Contains("lit").And.Contains("lit/directives/live.js").And.Contains("lit-html");
+        await Assert.That(imports.Values.Where(v => v.Contains("/development/", StringComparison.Ordinal) || v.Contains("/node/", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(imports.Keys.Where(k => k.Contains("directives/", StringComparison.Ordinal) && !k.Contains("live", StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(map.Json.Length).IsLessThan(3_000);
         foreach (var (name, address) in imports)
         {
             using var response = await client.GetAsync(new Uri(address, UriKind.Relative));
             await Assert.That(address).IsNotEqualTo(name);
-            await Assert.That(address).StartsWith(name[..^".js".Length] + ".");
+            await Assert.That(address).EndsWith(".js");
             await Assert.That(response.IsSuccessStatusCode).IsTrue();
             await Assert.That(response.Headers.CacheControl?.NoStore).IsNotEqualTo(true);
         }
@@ -75,6 +81,8 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
             [imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/scroll-sync.js").GetString()]);
+        await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
+            .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
         await Assert.That(map.PreloadsOf("article.js")).IsEmpty();
         await Assert.That(map.PreloadsOf("no-such-script.js")).IsEmpty();
     }
