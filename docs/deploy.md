@@ -287,6 +287,8 @@ The sample site comes with a privacy policy (`/privacy`) and terms of use (`/ter
 
 The site's own choices (its name, menu, theme, footer, privacy and terms pages) are site settings, edited in the admin. App settings tune the software: rate limits, search, telemetry, sign-in. [`src/Weesite.Web/appsettings.example.json`](../src/Weesite.Web/appsettings.example.json) lists every one, with its default and what it does; set only what you change.
 
+The per-minute rate limits (`RateLimits:*`) count on each replica, in memory. The ingress spreads requests over the replicas, so while two run (`max_replicas` in `infra/app` is 2), an address can make up to twice the limit. That fits what they protect, which is each replica's CPU (search, the preview, MCP), and the sign-in and OAuth limits guard nothing that can be guessed. The limits that must hold across replicas, such as how many comments an address may send an hour, are kept in Table Storage.
+
 Where to set them:
 
 - **Per environment, not secret:** the repository variables `APP_SETTINGS_TEST` and `APP_SETTINGS_PROD`, each a JSON object of environment variable names (`:` becomes `__`) and string values. `infra-apply` passes them to the Container App, and a change to them takes effect with the next apply (start `infra-apply` from the Actions tab). `gh variable set` replaces the whole object, so give every setting each time:
