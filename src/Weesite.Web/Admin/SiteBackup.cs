@@ -78,7 +78,7 @@ internal static class SiteBackup
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapBackup(this IEndpointRouteBuilder app) =>
-        app.MapPost("/admin/backup/file", async (HttpContext context, Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery, IContentSource source, IMediaStore media, ContentCatalogProvider content, IAuditLog audit, TimeProvider time) =>
+        app.MapPost("/backup/file", async (HttpContext context, Microsoft.AspNetCore.Antiforgery.IAntiforgery antiforgery, IContentSource source, IMediaStore media, ContentCatalogProvider content, IAuditLog audit, TimeProvider time) =>
         {
             // Checked here, as nothing is bound from the form (the middleware's check is off for it).
             if (!await antiforgery.IsRequestValidAsync(context))

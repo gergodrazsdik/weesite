@@ -82,6 +82,24 @@ internal static class OAuthEndpoints
         return services;
     }
 
+    /// <summary>
+    /// Maps <c>POST /admin/connected-apps/revoke</c> (Your profile, Editors): an editor revokes
+    /// their own grants, an admin anyone's.
+    /// </summary>
+    /// <param name="admin">The <c>/admin</c> group, which requires an editor (T-0203).</param>
+    public static void MapConnectedApps(this IEndpointRouteBuilder admin) =>
+        admin.MapPost("/connected-apps/revoke", async ([FromForm] string grant, [FromForm] string? returnTo, HttpContext context, OAuthTokens tokens) =>
+        {
+            var back = returnTo == "editors" && context.User.IsInRole(nameof(EditorRole.Admin)) ? "/admin/editors" : "/admin/profile";
+            if (!await Confirmation.IsConfirmedAsync(context))
+            {
+                return Confirmation.Refused(back);
+            }
+
+            var revoked = await tokens.RevokeAsync(grant, context.User, context.RequestAborted);
+            return Results.Redirect($"{back}?apps={(revoked ? "revoked" : "missing")}#connected-apps");
+        });
+
     /// <summary>Maps the endpoints.</summary>
     /// <param name="app">The app.</param>
     public static void MapOAuthServer(this IEndpointRouteBuilder app)
@@ -182,19 +200,6 @@ internal static class OAuthEndpoints
             var code = await tokens.IssueCodeAsync(client, parameters.RedirectUri!, parameters.CodeChallenge!, email, check.Resource, ChosenAccess(form["access"]), form["ask_before_publishing"] == "true", context.RequestAborted);
             return Results.Redirect(requests.Reply(parameters.RedirectUri!, context.Request, parameters.State, ("code", code)));
         }).RequireAuthorization(EditorClaims.EditorPolicy).DisableAntiforgery();
-
-        // Connected apps (Your profile, Editors): an editor revokes their own grants, an admin anyone's.
-        app.MapPost("/admin/connected-apps/revoke", async ([FromForm] string grant, [FromForm] string? returnTo, HttpContext context, OAuthTokens tokens) =>
-        {
-            var back = returnTo == "editors" && context.User.IsInRole(nameof(EditorRole.Admin)) ? "/admin/editors" : "/admin/profile";
-            if (!await Confirmation.IsConfirmedAsync(context))
-            {
-                return Confirmation.Refused(back);
-            }
-
-            var revoked = await tokens.RevokeAsync(grant, context.User, context.RequestAborted);
-            return Results.Redirect($"{back}?apps={(revoked ? "revoked" : "missing")}#connected-apps");
-        }).RequireAuthorization(EditorClaims.EditorPolicy);
 
         app.MapPost("/oauth/token", async (HttpContext context, OAuthTokens tokens) =>
         {

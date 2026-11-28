@@ -170,7 +170,7 @@ internal static class PostReport
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapAnalyticsReport(this IEndpointRouteBuilder app) =>
-        app.MapGet("/admin/analytics/report", (string? days, HttpContext context) =>
+        app.MapGet("/analytics/report", (string? days, HttpContext context) =>
         {
             context.Response.Headers.CacheControl = "no-store";
             return new Microsoft.AspNetCore.Http.HttpResults.RazorComponentResult<Components.Shared.AnalyticsReportView>(
@@ -227,7 +227,7 @@ internal static class PostReport
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapPostReport(this IEndpointRouteBuilder app) =>
-        app.MapGet("/admin/analytics/posts.csv", async (string? days, string? sort, string? dir, HttpContext context, ContentCatalogProvider content, AnalyticsData data, TimeProvider time) =>
+        app.MapGet("/analytics/posts.csv", async (string? days, string? sort, string? dir, HttpContext context, ContentCatalogProvider content, AnalyticsData data, TimeProvider time) =>
         {
             var catalog = content.Current;
             var now = time.GetUtcNow();

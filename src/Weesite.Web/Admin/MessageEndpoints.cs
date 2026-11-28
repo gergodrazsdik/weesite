@@ -15,7 +15,7 @@ internal static class MessageEndpoints
     /// <param name="app">The app.</param>
     public static void MapMessages(IEndpointRouteBuilder app)
     {
-        app.MapPost("/admin/messages/delete", async ([FromForm] string id, [FromForm] string? from, HttpContext context, IMessageStore store, IAuditLog audit, TimeProvider time) =>
+        app.MapPost("/messages/delete", async ([FromForm] string id, [FromForm] string? from, HttpContext context, IMessageStore store, IAuditLog audit, TimeProvider time) =>
         {
             // Not confirmed: back where it was asked, the message's own page when it came from there.
             if (!await Confirmation.IsConfirmedAsync(context))
@@ -33,7 +33,7 @@ internal static class MessageEndpoints
         })
         .RequireAuthorization(EditorClaims.AdminPolicy);
 
-        app.MapPost("/admin/messages/delete-read", async ([FromForm] string? scope, HttpContext context, IMessageStore store, IAuditLog audit, TimeProvider time) =>
+        app.MapPost("/messages/delete-read", async ([FromForm] string? scope, HttpContext context, IMessageStore store, IAuditLog audit, TimeProvider time) =>
         {
             if (!await Confirmation.IsConfirmedAsync(context))
             {

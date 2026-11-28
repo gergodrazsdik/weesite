@@ -1,18 +1,14 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Weesite.Content;
-using Weesite.Content.Media;
 using Weesite.Search;
 
 namespace Weesite.Web.Admin;
 
 /// <summary>
-/// Deleting for good (T-0110): <c>POST /admin/delete</c> for a post or page and
-/// <c>POST /admin/media/delete</c> for a media file; and <c>POST /admin/media/archive</c>, which
-/// archives a file or brings it back (T-0111). Each needs an antiforgery token (a form field
-/// binds, so it's checked) and the item's slug (a special page's file name) or the media file's
-/// name typed as confirmation; the confirmation pages (<c>DeleteItem</c>, <c>DeleteMedia</c>)
-/// post here. Audited.
+/// Deleting a post or page for good (T-0110): <c>POST /admin/delete</c>. It needs an antiforgery
+/// token (a form field binds, so it's checked) and the item's slug (a special page's file name)
+/// typed as confirmation; the confirmation page (<c>DeleteItem</c>) posts here. Audited. Deleting
+/// and archiving media files is in <see cref="MediaAdminEndpoints"/>.
 /// </summary>
 internal static class Deletion
 {
@@ -21,7 +17,7 @@ internal static class Deletion
     public static void MapDeletion(IEndpointRouteBuilder app)
     {
         // Rights like editing: admins any post or page, authors their own posts.
-        app.MapPost("/admin/delete", async (
+        app.MapPost("/delete", async (
             [FromForm] string path,
             [FromForm] string etag,
             [FromForm] string? confirm,
@@ -83,76 +79,7 @@ internal static class Deletion
             var list = opened.Draft.Kind == ContentKind.Page ? "/admin/pages" : "/admin/posts";
             // A title is free text, so it's sealed for the page (T-0177).
             return Results.Redirect(list + "?deleted=" + AdminNotices.Seal(context, opened.Draft.Title));
-        })
-        .RequireAuthorization(EditorClaims.EditorPolicy);
-
-        // Admins only: a file can be used by anyone's posts.
-        app.MapPost("/admin/media/delete", async (
-            [FromForm] string name,
-            [FromForm] string? confirm,
-            [FromForm] string? back,
-            HttpContext context,
-            MediaLibrary library,
-            IAuditLog audit,
-            TimeProvider time) =>
-        {
-            var cancel = context.RequestAborted;
-            var list = MediaList(back);
-            if (!MediaEndpoint.IsValidName(name))
-            {
-                return Results.Redirect(list);
-            }
-
-            var again = $"/admin/media/delete?name={Uri.EscapeDataString(name)}&back={Uri.EscapeDataString(list)}";
-            if (!string.Equals(confirm?.Trim(), name, StringComparison.Ordinal))
-            {
-                return Results.Redirect(again + "&error=confirm");
-            }
-
-            var deleted = await library.DeleteAsync(name, cancel);
-            if (deleted == 0)
-            {
-                return Results.Redirect(again + "&error=changed");
-            }
-
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), "media-deleted", $"{name} ({deleted.ToString(CultureInfo.InvariantCulture)} {(deleted == 1 ? "file" : "files")})"), CancellationToken.None);
-            return Results.Redirect(WithNotice(list, "deleted", name));
-        })
-        .RequireAuthorization(EditorClaims.AdminPolicy);
-
-        // Archiving a file (T-0111) or bringing it back, admins only. Archiving asks first on its
-        // own page (ArchiveMedia) when posts or pages still use the file; unarchiving doesn't ask.
-        app.MapPost("/admin/media/archive", async (
-            [FromForm] string name,
-            [FromForm] bool archived,
-            [FromForm] string? back,
-            HttpContext context,
-            MediaLibrary library,
-            IAuditLog audit,
-            TimeProvider time) =>
-        {
-            var cancel = context.RequestAborted;
-            var list = MediaList(back);
-            if (!MediaEndpoint.IsValidName(name) || !(await library.ListAsync(cancel)).Any(f => f.Name == name))
-            {
-                return Results.Redirect(list);
-            }
-
-            var saved = await library.SetArchivedAsync(name, archived, cancel);
-            if (saved == SettingsSaveResult.Unreadable)
-            {
-                return Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, MediaSettingsUnreadable), escaped: true));
-            }
-
-            if (saved == SettingsSaveResult.Conflict)
-            {
-                return Results.Redirect(WithNotice(list, "error", AdminNotices.Seal(context, "Someone else changed the archived files at the same moment; try again."), escaped: true));
-            }
-
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor(context), archived ? "media-archived" : "media-unarchived", name), CancellationToken.None);
-            return Results.Redirect(WithNotice(list, archived ? "archived" : "unarchived", name));
-        })
-        .RequireAuthorization(EditorClaims.AdminPolicy);
+        });
     }
 
     /// <summary>
@@ -191,30 +118,6 @@ internal static class Deletion
                 return;
             }
         }
-    }
-
-    /// <summary>
-    /// Gets the media list to go back to, with its filter and tab (F-0096): a <c>/admin/media</c>
-    /// address from the request, or the plain list for anything else.
-    /// </summary>
-    /// <param name="back">The address the list had, if any.</param>
-    /// <returns>A local media list address.</returns>
-    public static string MediaList(string? back) =>
-        back is not null && (back == "/admin/media" || back.StartsWith("/admin/media?", StringComparison.Ordinal))
-            && !back.Contains("//", StringComparison.Ordinal) && !back.Contains('\\', StringComparison.Ordinal)
-            ? back
-            : "/admin/media";
-
-    /// <summary>The notice when <c>settings/media.json</c> doesn't parse, so archiving or describing a file wrote nothing (F-0270).</summary>
-    internal const string MediaSettingsUnreadable = "The stored media settings (settings/media.json) can't be read, so nothing was saved: saving would remove every description and archived file in it. Whoever runs the site can fix the file, or restore an earlier version of it in storage; then try again.";
-
-    // The list's address with an outcome for its notice, in place of an earlier one.
-    internal static string WithNotice(string list, string key, string value, bool escaped = false)
-    {
-        var at = list.IndexOf('?', StringComparison.Ordinal);
-        var kept = at < 0 ? [] : list[(at + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries)
-            .Where(p => p.StartsWith("q=", StringComparison.Ordinal) || p.StartsWith("show=", StringComparison.Ordinal) || p.StartsWith("page=", StringComparison.Ordinal));
-        return "/admin/media?" + string.Join('&', [.. kept, $"{key}={(escaped ? value : Uri.EscapeDataString(value))}"]);
     }
 
     private static string Actor(HttpContext context) => EditorClaims.Email(context.User);

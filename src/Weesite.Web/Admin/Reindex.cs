@@ -100,7 +100,7 @@ internal static class ReindexEndpoint
     /// <param name="app">The app.</param>
     public static void MapReindex(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/admin/search/reindex", async (HttpContext context, IAntiforgery antiforgery, IReindexRequests reindex, IAuditLog audit, TimeProvider time) =>
+        app.MapPost("/search/reindex", async (HttpContext context, IAntiforgery antiforgery, IReindexRequests reindex, IAuditLog audit, TimeProvider time) =>
         {
             if (!await antiforgery.IsRequestValidAsync(context))
             {

@@ -240,7 +240,7 @@ internal sealed partial class SiteImport(
         // The form's first field is the antiforgery token, then the file. The body is read as a
         // stream, never buffered: the token goes into the request's antiforgery header and is
         // checked before the file is read, then the file streams into staging.
-        app.MapPost("/admin/backup/import", async (HttpContext context, IAntiforgery antiforgery, SiteImport import) =>
+        app.MapPost("/backup/import", async (HttpContext context, IAntiforgery antiforgery, SiteImport import) =>
         {
             // Errors are free text, so they're sealed for the page (T-0177).
             IResult Back(string error) => Results.Redirect("/admin/backup?importError=" + AdminNotices.Seal(context, error));
@@ -288,7 +288,7 @@ internal sealed partial class SiteImport(
         .DisableAntiforgery()
         .WithMetadata(new RequestSizeLimitAttribute(MaxZipBytes + (1024 * 1024)));
 
-        app.MapPost("/admin/backup/import/apply", async ([FromForm] string id, [FromForm] string? action, [FromForm(Name = "overwrite")] string[]? overwrite, HttpContext context, SiteImport import, IAuditLog audit, TimeProvider time, ILogger<SiteImport> logger) =>
+        app.MapPost("/backup/import/apply", async ([FromForm] string id, [FromForm] string? action, [FromForm(Name = "overwrite")] string[]? overwrite, HttpContext context, SiteImport import, IAuditLog audit, TimeProvider time, ILogger<SiteImport> logger) =>
         {
             var cancel = context.RequestAborted;
             var actor = EditorClaims.Email(context.User);

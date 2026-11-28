@@ -38,7 +38,7 @@ Posts to /admin/media/replace (AdminEndpoints). *@
         <form method="post" action="/admin/media/replace" enctype="multipart/form-data">
             <AntiforgeryToken />
             <input type="hidden" name="name" value="@file.Name" />
-            <input type="hidden" name="back" value="@Deletion.MediaList(Back)" />
+            <input type="hidden" name="back" value="@MediaAdminEndpoints.MediaList(Back)" />
             <div class="field">
                 <label for="file">@T["ReplaceNewFile"]</label>
                 <input id="file" type="file" name="file" required accept="@Accept(file)" />
@@ -52,7 +52,7 @@ Posts to /admin/media/replace (AdminEndpoints). *@
                 </div>
             }
             <div class="form-actions">
-                <a class="btn" href="@Deletion.MediaList(Back)">@T["Cancel"]</a>
+                <a class="btn" href="@MediaAdminEndpoints.MediaList(Back)">@T["Cancel"]</a>
                 <button class="btn primary" type="submit">@T["ReplaceButton"]</button>
             </div>
         </form>

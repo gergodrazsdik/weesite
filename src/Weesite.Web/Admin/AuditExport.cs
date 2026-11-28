@@ -78,7 +78,7 @@ internal static class AuditExport
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapAuditExport(this IEndpointRouteBuilder app) =>
-        app.MapGet("/admin/audit/export.csv", async (string? month, string? q, HttpContext context, IAuditLog log, TimeProvider time) =>
+        app.MapGet("/audit/export.csv", async (string? month, string? q, HttpContext context, IAuditLog log, TimeProvider time) =>
         {
             var now = time.GetUtcNow();
             var (from, to, name) = TryMonth(month, out var start)

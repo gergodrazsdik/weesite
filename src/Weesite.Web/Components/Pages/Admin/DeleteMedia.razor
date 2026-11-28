@@ -9,7 +9,7 @@
 @inject IStringLocalizer<AdminResource> T
 
 @* Deleting a media file for good (T-0110), admins only: a warning when posts or pages still use it
-(T-0112), then the file's name typed as confirmation. Posts to /admin/media/delete (Deletion.cs). *@
+(T-0112), then the file's name typed as confirmation. Posts to /admin/media/delete (MediaAdminEndpoints.cs). *@
 <PageTitle>@T["DeleteMediaTitle", Name ?? ""]</PageTitle>
 
 @if (Found)
@@ -44,7 +44,7 @@
         <form method="post" action="/admin/media/delete">
             <AntiforgeryToken />
             <input type="hidden" name="name" value="@Name" />
-            <input type="hidden" name="back" value="@Deletion.MediaList(Back)" />
+            <input type="hidden" name="back" value="@MediaAdminEndpoints.MediaList(Back)" />
             <div class="field typed-confirm">
                 <label for="delete-confirm">@T["DeleteMediaConfirmLabel", Name!]</label>
                 <div class="copy-row">
@@ -56,7 +56,7 @@
                 <p class="copy-status" role="status"></p>
             </div>
             <div class="form-actions">
-                <a class="btn" href="@Deletion.MediaList(Back)" data-cancel>@T["Cancel"]</a>
+                <a class="btn" href="@MediaAdminEndpoints.MediaList(Back)" data-cancel>@T["Cancel"]</a>
                 <button class="btn danger" type="submit">@T["DeletePermanently"]</button>
             </div>
         </form>

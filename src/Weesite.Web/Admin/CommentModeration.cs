@@ -49,7 +49,7 @@ internal static class CommentModeration
     // tab, each as its own button would, at the version the page showed: a comment changed since,
     // or one this editor may not moderate, is left alone and counted, never decided unseen.
     private static void MapBulk(IEndpointRouteBuilder app) =>
-        app.MapPost("/admin/comments/bulk", async ([FromForm(Name = "do")] string? choice, [FromForm] string? tab, HttpContext context, CommentDesk desk) =>
+        app.MapPost("/comments/bulk", async ([FromForm(Name = "do")] string? choice, [FromForm] string? tab, HttpContext context, CommentDesk desk) =>
         {
             var back = Tabs.Contains(tab) ? tab : "waiting";
             // "do", not "action": a button named action would hide the form's own action from scripts.
@@ -81,15 +81,14 @@ internal static class CommentModeration
 
             var verb = choice == "approve" ? "approved" : "rejected";
             return Results.Redirect(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"/admin/comments?tab={back}&done=bulk-{verb}&n={done}&left={selected.Count - done}"));
-        })
-        .RequireAuthorization(EditorClaims.EditorPolicy);
+        });
 
     private static void Map(
         IEndpointRouteBuilder app,
         string action,
         Func<CommentDesk, System.Security.Claims.ClaimsPrincipal, string, string, string?, CancellationToken, Task<ModerationOutcome>> moderate)
     {
-        app.MapPost("/admin/comments/" + action, async ([FromForm] string post, [FromForm] string id, [FromForm] string? version, [FromForm] string? tab, HttpContext context, CommentDesk desk) =>
+        app.MapPost("/comments/" + action, async ([FromForm] string post, [FromForm] string id, [FromForm] string? version, [FromForm] string? tab, HttpContext context, CommentDesk desk) =>
         {
             var back = Tabs.Contains(tab) ? tab : "waiting";
             if (action == "delete" && !await Confirmation.IsConfirmedAsync(context))
@@ -111,7 +110,6 @@ internal static class CommentModeration
                 _ => "unchanged",
             };
             return Results.Redirect($"/admin/comments?tab={back}&done={done}");
-        })
-        .RequireAuthorization(EditorClaims.EditorPolicy);
+        });
     }
 }

@@ -432,7 +432,7 @@ internal sealed partial class SiteReset(ISiteFiles files, IVectorStore vectors, 
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapSiteReset(IEndpointRouteBuilder app) =>
-        app.MapPost("/admin/reset", async ([FromForm(Name = "part")] string[]? part, [FromForm] string? confirm, HttpContext context, ContentCatalogProvider content, SiteReset reset, IAuditLog audit, ConfiguredAdmins admins, TimeProvider time, ILogger<SiteReset> logger) =>
+        app.MapPost("/reset", async ([FromForm(Name = "part")] string[]? part, [FromForm] string? confirm, HttpContext context, ContentCatalogProvider content, SiteReset reset, IAuditLog audit, ConfiguredAdmins admins, TimeProvider time, ILogger<SiteReset> logger) =>
         {
             var parts = ResetParts.Parse(part);
             var again = string.Concat(ResetParts.All.Where(parts.Contains).Select(p => "&part=" + ResetParts.Key(p)));

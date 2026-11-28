@@ -104,7 +104,7 @@ internal static class PostExport
     /// <summary>Maps <c>GET /admin/export/file?path=…&amp;footer=1</c>: the export as a download.</summary>
     /// <param name="app">The app.</param>
     public static void MapExport(this IEndpointRouteBuilder app) =>
-        app.MapGet("/admin/export/file", async ([FromQuery] string? path, [FromQuery] string? footer, HttpContext context, ContentCatalogProvider content, SiteUrls urls, RenderGate gate) =>
+        app.MapGet("/export/file", async ([FromQuery] string? path, [FromQuery] string? footer, HttpContext context, ContentCatalogProvider content, SiteUrls urls, RenderGate gate) =>
         {
             var catalog = content.Current;
             if (Find(catalog, path, context.User) is not { } item)
@@ -122,8 +122,7 @@ internal static class PostExport
             var export = HtmlExporter.Export(item.Markdown, Canonical(item, urls, context.Request), footer == "1");
             var bytes = Encoding.UTF8.GetBytes(Document(item, export, item.Language));
             return Results.File(bytes, "text/html; charset=utf-8", $"{FileNameOf(item)}.html");
-        })
-        .RequireAuthorization(EditorClaims.EditorPolicy);
+        });
 
     /// <summary>
     /// Maps <c>GET /admin/export/bundle?path=…&amp;footer=1</c> (T-0095): a zip with the HTML file
@@ -132,7 +131,7 @@ internal static class PostExport
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapExportBundle(this IEndpointRouteBuilder app) =>
-        app.MapGet("/admin/export/bundle", async ([FromQuery] string? path, [FromQuery] string? footer, HttpContext context, ContentCatalogProvider content, SiteUrls urls, IMediaStore media, RenderGate gate) =>
+        app.MapGet("/export/bundle", async ([FromQuery] string? path, [FromQuery] string? footer, HttpContext context, ContentCatalogProvider content, SiteUrls urls, IMediaStore media, RenderGate gate) =>
         {
             var catalog = content.Current;
             if (Find(catalog, path, context.User) is not { } item)
@@ -177,6 +176,5 @@ internal static class PostExport
                     await file.Content.CopyToAsync(stream, cancel);
                 }
             }
-        })
-        .RequireAuthorization(EditorClaims.EditorPolicy);
+        });
 }
