@@ -141,6 +141,20 @@ resource "azurerm_container_app" "web" {
         }
       }
 
+      # A ceiling for the .NET heap (F-0268). By default the GC may take 75% of the container's
+      # memory, too much beside the native memory (the embedding model, the highlighter, the
+      # runtime itself): prod's heap kept up to 270 MiB it no longer needed, and the container was
+      # restarted at its memory limit every day or two. With a ceiling the GC collects before the
+      # container runs out. DOTNET_GCHeapHardLimit in var.app_settings replaces it.
+      dynamic "env" {
+        for_each = contains([for name in keys(var.app_settings) : lower(name)], "dotnet_gcheaphardlimit") ? [] : [local.web_size.gc_heap_limit]
+
+        content {
+          name  = "DOTNET_GCHeapHardLimit"
+          value = env.value
+        }
+      }
+
       # This environment's own settings (var.app_settings, from the repository variable
       # APP_SETTINGS_TEST or APP_SETTINGS_PROD).
       dynamic "env" {

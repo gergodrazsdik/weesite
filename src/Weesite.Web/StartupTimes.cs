@@ -78,8 +78,18 @@ internal static partial class StartupTimes
                 : "not finished";
             var tokens = Tokens.IsEmpty ? "none asked for, or none back yet" : string.Join(", ", Tokens.Values.Order(StringComparer.Ordinal));
             LogBeside(logger, tokens, warmUp);
+            if (logger.IsEnabled(LogLevel.Information))
+            {
+                var container = MemoryLimits.Container();
+                var containerSays = MemoryLimits.Describe(container);
+                var heapSays = MemoryLimits.Describe(MemoryLimits.Heap(), container is null ? "the GC's default" : "75% of the container's (the GC's default)");
+                LogMemory(logger, containerSays, heapSays);
+            }
         });
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Memory: the container may use {Container}; the .NET heap {Heap}")]
+    private static partial void LogMemory(ILogger logger, string container, string heap);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Started {Started} ms after the process began: the host built at {Built} ms; content and the search index the rest")]
     private static partial void LogStarted(ILogger logger, long started, long built);

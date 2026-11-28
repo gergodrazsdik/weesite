@@ -297,7 +297,7 @@ Where to set them:
   gh variable set APP_SETTINGS_PROD --body '{"RateLimits__SearchPerMinute": "60", "Telemetry__SamplingRatio": "0.1"}'
   ```
 
-  The settings `infra/app` sets itself (storage, Key Vault, telemetry and Data Protection connections, `Site__NoIndex`) can't be overridden this way; the plan says so.
+  The settings `infra/app` sets itself (storage, Key Vault, telemetry and Data Protection connections, `Site__NoIndex`) can't be overridden this way; the plan says so. The one exception is `DOTNET_GCHeapHardLimit`, the .NET heap's ceiling, which `infra/app` sets by replica size (192 MiB of 0.5 GiB, 384 MiB of 1 GiB) so the heap leaves room for the native memory beside it. A value here replaces it: bytes in hex, as the runtime reads it (`"0x10000000"` is 256 MiB). The app's startup log says which limits it runs under ("Memory: the container may use …").
 
   For a site whose posts aren't all in English, `"Search__EmbeddingModel": "multilingual-e5-small"` switches search by meaning to a model that knows about a hundred languages ([Languages](languages.md#search)). It gives the web replica 0.5 vCPU and 1 GiB instead of 0.25 and 0.5 GiB, about twice the compute cost, and the re-index job gets the same model; everything is re-embedded once.
 - **Secrets:** the environment's Key Vault, as a secret named with `--` for `:` (`Authentication--Google--ClientSecret`). The app reads its Key Vault once, in the background as it starts (sign-in and mail wait for it; [ADR 0004](adr/0004-sign-in.md)), so restart it after a change: `just restart <env>`. `just site-admins`, `just google-signin` and `just smtp` store their settings there.

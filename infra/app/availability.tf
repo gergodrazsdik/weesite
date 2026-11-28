@@ -63,6 +63,33 @@ moved {
   to   = azurerm_monitor_action_group.owners
 }
 
+# A container restarted inside its replica: the platform does it when the app exits or runs out
+# of memory, and nothing else said so. prod's was restarted four times in two weeks at its memory
+# limit, unnoticed until the logs were read for something else (F-0268). Both environments; a
+# deploy starts new replicas, which doesn't count.
+resource "azurerm_monitor_metric_alert" "restarts" {
+  name                = "alert-${local.workload}-${var.environment}-restarts"
+  resource_group_name = data.azurerm_resource_group.env.name
+  scopes              = [azurerm_container_app.web.id]
+  description         = "The web app's container restarted inside its replica: it exited or ran out of memory. Read its console log and the WorkingSetBytes metric for that time."
+  severity            = 2
+  frequency           = "PT5M"
+  window_size         = "PT15M"
+  tags                = local.tags
+
+  criteria {
+    metric_namespace = "Microsoft.App/containerApps"
+    metric_name      = "RestartCount"
+    aggregation      = "Total"
+    operator         = "GreaterThan"
+    threshold        = 0
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.owners.id
+  }
+}
+
 resource "azurerm_monitor_metric_alert" "home" {
   for_each = local.availability
 

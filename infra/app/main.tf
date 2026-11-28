@@ -43,7 +43,9 @@ locals {
   # four times bge-small-en-v1.5 and doesn't fit 0.5 GiB beside the content, so it gets the next
   # size Container Apps offers. Setting names are compared in any case, as the app reads them.
   multilingual = anytrue([for name, value in var.app_settings : lower(name) == "search__embeddingmodel" && lower(value) == "multilingual-e5-small"])
-  web_size     = local.multilingual ? { cpu = 0.5, memory = "1Gi" } : { cpu = 0.25, memory = "0.5Gi" }
+  # gc_heap_limit caps the .NET heap (F-0268), in hex bytes as the runtime reads it: 192 MiB of
+  # 0.5 GiB and 384 MiB of 1 GiB, leaving the rest to the native memory beside it.
+  web_size = local.multilingual ? { cpu = 0.5, memory = "1Gi", gc_heap_limit = "0x18000000" } : { cpu = 0.25, memory = "0.5Gi", gc_heap_limit = "0xC000000" }
 }
 
 data "azurerm_resource_group" "env" {
