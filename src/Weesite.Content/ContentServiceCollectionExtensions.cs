@@ -47,13 +47,20 @@ public static class ContentServiceCollectionExtensions
         services.AddSingleton<ContentCatalogProvider>();
         services.AddSingleton(provider =>
         {
-            // Without the native library (a build without Rust), code renders plain: say so once.
+            // Without the native library (a build without Rust), or with one that can't list its
+            // languages (F-0271), code renders plain: say so once.
+            var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger<CodeHighlighter>();
+            var highlighter = new CodeHighlighter(logger: logger);
             if (!CodeHighlighter.IsAvailable)
             {
-                HighlighterLog.Missing(provider.GetRequiredService<ILoggerFactory>().CreateLogger<CodeHighlighter>());
+                HighlighterLog.Missing(logger);
+            }
+            else if (CodeHighlighter.LanguagesFailure is { } failure)
+            {
+                HighlighterLog.NoLanguages(logger, failure);
             }
 
-            return new CodeHighlighter();
+            return highlighter;
         });
         services.AddSingleton<MarkdownRenderer>();
         // The loader runs once at startup (a hosted service), then the reloader keeps it current.
@@ -78,4 +85,10 @@ internal static partial class HighlighterLog
     /// <param name="logger">The logger.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The code highlighter's library isn't next to the app (a build without Rust?): code renders plain")]
     public static partial void Missing(ILogger logger);
+
+    /// <summary>Logs that the native highlighter loaded but couldn't list its languages.</summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="reason">What it said.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The code highlighter's library couldn't list its languages ({Reason}): code renders plain")]
+    public static partial void NoLanguages(ILogger logger, string reason);
 }

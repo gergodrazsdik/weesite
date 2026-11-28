@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Net;
+using Microsoft.Extensions.Logging;
 
 namespace Weesite.Content.Markdown;
 
@@ -13,7 +14,8 @@ namespace Weesite.Content.Markdown;
 /// The time a block cut short may have taken itself and still be kept as it came out: it would
 /// take that again at every load (T-0177). A second by default; tests set less.
 /// </param>
-public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
+/// <param name="logger">Where a block the library fails on is logged, once each; none by default.</param>
+public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILogger? logger = null)
 {
     /// <summary>
     /// Lines longer than this stay plain, and so does the rest of their block: highlighting time
@@ -28,7 +30,7 @@ public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
 
     // The library's languages and the blocks highlighted, shared by every highlighter: its
     // syntaxes load once per process and never change while the app runs.
-    private static readonly Lazy<Shared> State = new(() => new Shared());
+    private static readonly Lazy<Shared> State = new(() => new Shared(() => NativeHighlighter.IsAvailable ? NativeHighlighter.Languages() : []));
 
     // Fence names that ask for plain code on purpose: no syntax, and nothing to warn about.
     private static readonly FrozenSet<string> PlainNames = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "text", "plaintext", "plain", "txt");
@@ -38,6 +40,15 @@ public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
 
     /// <summary>Gets a value indicating whether the native highlighter is there; without it, code renders plain.</summary>
     public static bool IsAvailable => NativeHighlighter.IsAvailable;
+
+    /// <summary>
+    /// Gets why the library, though it loaded, couldn't list its languages, or null. Every block
+    /// then renders plain, as without the library (F-0271).
+    /// </summary>
+    public static string? LanguagesFailure => State.Value.Failure;
+
+    /// <summary>Gets or sets the call into the library: tests stand in a failing one.</summary>
+    internal Func<string, string, TimeSpan, int, NativeHighlight?> Native { get; init; } = NativeHighlighter.Highlight;
 
     /// <summary>Gets the languages with a syntax, by name, each with the fence names that pick it.</summary>
     public IReadOnlyList<CodeLanguage> Languages => _shared.Languages;
@@ -94,12 +105,20 @@ public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
         NativeHighlight? result;
         try
         {
-            result = NativeHighlighter.Highlight(code, language, budget.Remaining, MaxLineLength);
+            result = Native(code, language, budget.Remaining, MaxLineLength);
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException ex)
         {
-            // The library failed on this block (it caught a panic): plain, as for no syntax.
-            return WebUtility.HtmlEncode(code);
+            // The library failed on this block (it caught a panic): plain, as for no syntax. Kept
+            // like that, so the same block doesn't fail and log again at every render (F-0271).
+            var plain = WebUtility.HtmlEncode(code);
+            shared.Cache.Keep(name, code, plain);
+            if (logger is not null)
+            {
+                LogBlockFailed(logger, name, code.Length, ex.Message);
+            }
+
+            return plain;
         }
 
         if (result is null)
@@ -122,12 +141,27 @@ public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
         return result.Html;
     }
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The code highlighter failed on a {Language} block of {Length} characters ({Reason}): it renders plain")]
+    private static partial void LogBlockFailed(ILogger logger, string language, int length, string reason);
+
     // The languages, the fence names that pick them, and the blocks highlighted.
-    private sealed class Shared
+    internal sealed class Shared
     {
-        public Shared()
+        public Shared(Func<IReadOnlyList<CodeLanguage>> languages)
         {
-            Languages = NativeHighlighter.IsAvailable ? NativeHighlighter.Languages() : [];
+            // A library that loaded but can't list its languages highlights nothing: every block
+            // renders plain. Thrown from here, the Lazy above would keep the exception and every
+            // CodeHighlighter, so every render with it, would throw instead (F-0271).
+            try
+            {
+                Languages = languages();
+            }
+            catch (InvalidOperationException ex)
+            {
+                Languages = [];
+                Failure = ex.Message;
+            }
+
             var fences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var language in Languages)
             {
@@ -142,6 +176,9 @@ public sealed class CodeHighlighter(TimeSpan? lineTimeLimit = null)
 
         /// <summary>Gets the languages by name, with their fence names.</summary>
         public IReadOnlyList<CodeLanguage> Languages { get; }
+
+        /// <summary>Gets why the languages couldn't be listed, or null.</summary>
+        public string? Failure { get; }
 
         /// <summary>Gets the fence names, mapped to the names of their languages.</summary>
         public FrozenDictionary<string, string> Fences { get; }
