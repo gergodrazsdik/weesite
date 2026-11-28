@@ -65,7 +65,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
         ArgumentNullException.ThrowIfNull(user);
         var grantId = user.FindFirstValue(EditorBearerHandler.GrantClaim) ?? throw new McpException("Not signed in.");
         var at = publishAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
-        var target = $"{path} ({status}, via {user.FindFirstValue(EditorBearerHandler.ClientClaim) ?? "an app"})";
+        var target = $"{path} ({status}, via {EditorPrincipal.App(user)})";
 
         // The retry, with the editor's answer.
         if (request.Params?.RequestState is { } state)

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.ComponentModel;
 using System.Globalization;
 using System.Security.Claims;
@@ -130,7 +131,7 @@ internal sealed class EditorTools(
     MediaLibrary media,
     Weesite.Content.Markdown.MarkdownRenderer renderer,
     Weesite.Content.Markdown.CodeHighlighter highlighter,
-    MediaReplacer replacer,
+    EditorMediaWrites writes,
     MediaUploads uploads,
     IAuditLog audit,
     SiteUrls urls,
@@ -140,16 +141,16 @@ internal sealed class EditorTools(
     PreviewLinks links,
     PublishConfirmations confirmations)
 {
-    /// <summary>The names of the editor tools: <c>/mcp/editor</c> serves these and nothing else, <c>/mcp</c> never these.</summary>
-    public static readonly IReadOnlySet<string> Names = new HashSet<string>(StringComparer.Ordinal)
-    {
-        "list_items", "get_item", "list_media", "create_item", "update_item", "edit_item", "set_status", "upload_media",
-        "preview_item", "list_versions", "get_version_diff", "markdown_guide", "replace_media", "create_media_upload",
-        "list_tags", "set_tags", "create_preview_link",
-
-        // Comments (ADR 0011), in CommentTools.
-        "list_comments", "moderate_comment", "delete_comment",
-    };
+    /// <summary>
+    /// The names of the editor tools: <c>/mcp/editor</c> serves these and nothing else, <c>/mcp</c>
+    /// never these. Found from the tool methods of this class and <see cref="CommentTools"/>, so a
+    /// new tool can't be left off (T-0206).
+    /// </summary>
+    public static readonly IReadOnlySet<string> Names = new[] { typeof(EditorTools), typeof(CommentTools) }
+        .SelectMany(type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static))
+        .Select(method => System.Reflection.CustomAttributeExtensions.GetCustomAttribute<McpServerToolAttribute>(method)?.Name)
+        .OfType<string>()
+        .ToFrozenSet(StringComparer.Ordinal);
 
     private const int MaxLimit = 200;
 
@@ -353,7 +354,7 @@ internal sealed class EditorTools(
         }
 
         var (link, expiresAt) = links.Create(user, item.SourcePath);
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), "mcp-preview-link", Via(user, item.SourcePath)), CancellationToken.None);
+        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), "mcp-preview-link", EditorPrincipal.Via(user, item.SourcePath)), CancellationToken.None);
         return new EditorPreviewLink(
             urls.Absolute(request, link),
             expiresAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
@@ -495,20 +496,8 @@ internal sealed class EditorTools(
         [Description("The whole new file: --- front matter --- then the Markdown text.")] string markdown,
         CancellationToken cancellationToken)
     {
-        var stored = await OpenAsync(path, cancellationToken);
-        if (!Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) && stored.Draft.Status != ContentStatus.Draft)
-        {
-            throw new McpException(DraftsOnly);
-        }
-
-        var draft = Parse(path, markdown) with
-        {
-            Kind = stored.Draft.Kind,
-            AuthorId = stored.Draft.AuthorId,
-            Status = stored.Draft.Status,
-            PublishAt = stored.Draft.PublishAt,
-            RedirectFrom = stored.Draft.RedirectFrom,
-        };
+        var stored = await OpenEditableAsync(path, cancellationToken);
+        var draft = KeepIdentity(Parse(path, markdown), stored.Draft);
         return await SaveAsync(path, draft, version, "mcp-item-saved", cancellationToken, ContentParser.BodyLine(markdown));
     }
 
@@ -533,14 +522,9 @@ internal sealed class EditorTools(
 
         // At the version read; if someone saves in between, apply the edits to theirs, as set_tags
         // does, but only when every old text still matches once.
-        for (var attempt = 1; ; attempt++)
+        return await RebasingAsync(async () =>
         {
-            var stored = await OpenAsync(path, cancellationToken);
-            if (!Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) && stored.Draft.Status != ContentStatus.Draft)
-            {
-                throw new McpException(DraftsOnly);
-            }
-
+            var stored = await OpenEditableAsync(path, cancellationToken);
             var before = stored.Draft.ToMarkdown();
             var rebased = !string.Equals(stored.ETag, version, StringComparison.Ordinal);
             var applied = ItemEdits.Apply(before, edits);
@@ -551,29 +535,16 @@ internal sealed class EditorTools(
                     : applied.Error!);
             }
 
-            var draft = Parse(path, markdown) with
+            var draft = KeepIdentity(Parse(path, markdown), stored.Draft);
+            if (await TrySaveAsync(path, draft, stored.ETag, "mcp-item-edited", cancellationToken, ContentParser.BodyLine(markdown)) is not { } saved)
             {
-                Kind = stored.Draft.Kind,
-                AuthorId = stored.Draft.AuthorId,
-                Status = stored.Draft.Status,
-                PublishAt = stored.Draft.PublishAt,
-                RedirectFrom = stored.Draft.RedirectFrom,
-            };
-            var saved = await TrySaveAsync(path, draft, stored.ETag, "mcp-item-edited", cancellationToken, ContentParser.BodyLine(markdown));
-            if (saved is null)
-            {
-                if (attempt < 3)
-                {
-                    continue;
-                }
-
-                throw new McpException(Conflict);
+                return null;
             }
 
             var lines = saved.Unchanged ? null : LineDiff.Compare(before, draft.ToMarkdown());
             var diff = lines is null || lines.All(l => l.Kind == DiffKind.Same) ? null : LineDiff.Text(LineDiff.Around(lines, 3));
             return new EditorEdited(saved.Path, saved.Version, saved.Status, saved.Url, saved.PreviewUrl, saved.Unchanged, rebased, diff, saved.Note);
-        }
+        });
     }
 
     /// <summary>Publishes, schedules, unpublishes or archives a post or page.</summary>
@@ -661,29 +632,18 @@ internal sealed class EditorTools(
         }
 
         // At the version just read; if someone saves in between, read again and apply the change to theirs.
-        for (var attempt = 1; ; attempt++)
+        return await RebasingAsync(async () =>
         {
-            var stored = await OpenAsync(path, cancellationToken);
-            if (!Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) && stored.Draft.Status != ContentStatus.Draft)
-            {
-                throw new McpException(DraftsOnly);
-            }
-
+            var stored = await OpenEditableAsync(path, cancellationToken);
             List<string> tags = [.. stored.Draft.Tags.Where(t => !removing.Contains(t)), .. adding.Where(t => !stored.Draft.Tags.Contains(t))];
-            var saved = await TrySaveAsync(path, stored.Draft with { Tags = tags }, stored.ETag, "mcp-tags-saved", cancellationToken);
-            if (saved is null)
+            if (await TrySaveAsync(path, stored.Draft with { Tags = tags }, stored.ETag, "mcp-tags-saved", cancellationToken) is not { } saved)
             {
-                if (attempt < 3)
-                {
-                    continue;
-                }
-
-                throw new McpException(Conflict);
+                return null;
             }
 
             var inUse = content.Current.AllItems.Where(i => i.SourcePath != saved.Path).SelectMany(i => i.Tags).ToHashSet(StringComparer.Ordinal);
             return new EditorTagsSaved(saved.Path, saved.Version, tags, [.. tags.Where(t => !inUse.Contains(t))], saved.Unchanged);
-        }
+        });
     }
 
     // Tags as given: trimmed, without a leading #, in lowercase as the editor writes them, once each.
@@ -712,15 +672,11 @@ internal sealed class EditorTools(
         }
 
         var data = Decode(contentBase64, "Upload");
-        var outcome = await media.UploadAsync(fileName, data, cancellationToken, alt, replaceDescription: user.IsInRole(nameof(EditorRole.Admin)));
-        if (outcome is not MediaUploaded uploaded)
+        return await writes.UploadAsync(Email(user), EditorPrincipal.App(user), user.IsInRole(nameof(EditorRole.Admin)), fileName, data, alt, cancellationToken) switch
         {
-            throw new McpException(((MediaRejected)outcome).Reason);
-        }
-
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), "mcp-media-uploaded", Via(user, uploaded.Item.Name)), CancellationToken.None);
-        var link = MediaLinks.Describe(uploaded.Item, content.Current.Media, alt);
-        return new EditorMedia(link.Name, link.Path, link.IsImage, link.Width, link.Height, link.Markdown);
+            EditorUpload.Stored stored => stored.File,
+            EditorUpload.Refused refused => throw new McpException(refused.Reason),
+        };
     }
 
     /// <summary>Makes a one-time upload address (T-0137), so a file's bytes needn't pass through the model.</summary>
@@ -762,16 +718,11 @@ internal sealed class EditorTools(
         }
 
         var data = Decode(contentBase64, "Replace");
-        switch (await replacer.ReplaceAsync(name, fileName, data, alt, cancellationToken))
+        return await writes.ReplaceAsync(Email(user), EditorPrincipal.App(user), name, fileName, data, alt, cancellationToken) switch
         {
-            case ReplaceOutcome.Replaced replaced:
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), "mcp-media-replaced", Via(user, $"{name} → {replaced.Item.Name} ({replaced.Updated.Count} items)")), CancellationToken.None);
-                return MediaUploads.Describe(replaced, name, content.Current.Media);
-            case ReplaceOutcome.Refused refused:
-                throw new McpException(refused.Reason);
-            default:
-                throw new McpException("The file wasn't replaced.");
-        }
+            EditorReplacement.Replaced replaced => replaced.Result,
+            EditorReplacement.Refused refused => throw new McpException(refused.Reason),
+        };
     }
 
     // A file sent as base64 to upload_media or replace_media, refused before decoding when it's
@@ -821,10 +772,6 @@ internal sealed class EditorTools(
     // Where the next page starts, or null when this one reached the end.
     private static int? NextOffset(int skip, int count, int total) => skip + count < total ? skip + count : null;
 
-    // The target of an audit entry: what changed, and the app that changed it.
-    private static string Via(ClaimsPrincipal user, string target) =>
-        $"{target} (via {user.FindFirstValue(Agents.OAuth.EditorBearerHandler.ClientClaim) ?? "an app"})";
-
     private static string Email(ClaimsPrincipal user) => EditorClaims.Email(user);
 
     private DateTimeOffset ScheduleTime(string? publishAt) =>
@@ -840,6 +787,46 @@ internal sealed class EditorTools(
         return result.Item is { } item
             ? ContentDraft.From(item)
             : throw new McpException(result.Error is { } error ? ContentParser.Reason(error) : "The file couldn't be read.");
+    }
+
+    // An item to change, as the app's consent allows: an app allowed drafts only changes drafts only.
+    private async Task<OpenedItem> OpenEditableAsync(string path, CancellationToken cancellationToken)
+    {
+        var stored = await OpenAsync(path, cancellationToken);
+        return !Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) && stored.Draft.Status != ContentStatus.Draft
+            ? throw new McpException(DraftsOnly)
+            : stored;
+    }
+
+    // A file the app sent, with what it may not change taken from the stored item: its kind,
+    // author, status, publish time and old addresses (set_status changes the status).
+    private static ContentDraft KeepIdentity(ContentDraft sent, ContentDraft stored) => sent with
+    {
+        Kind = stored.Kind,
+        AuthorId = stored.AuthorId,
+        Status = stored.Status,
+        PublishAt = stored.PublishAt,
+        RedirectFrom = stored.RedirectFrom,
+    };
+
+    // A change made to the version just read, read again and made to the new one when someone
+    // saved in between (edit_item, set_tags): three tries, then a conflict. The attempt answers
+    // null when its save found a newer version.
+    private static async Task<T> RebasingAsync<T>(Func<Task<T?>> attempt)
+        where T : class
+    {
+        for (var tries = 1; ; tries++)
+        {
+            if (await attempt() is { } done)
+            {
+                return done;
+            }
+
+            if (tries == 3)
+            {
+                throw new McpException(Conflict);
+            }
+        }
     }
 
     private async Task<OpenedItem> OpenAsync(string path, CancellationToken cancellationToken)
@@ -873,7 +860,7 @@ internal sealed class EditorTools(
             case ContentSaved saved:
                 // Saved: the entry isn't stopped with the request, or the app would see an error for
                 // a save that happened, and try again (F-0115).
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), action, Via(user, saved.Path)), CancellationToken.None);
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), action, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
                 return Describe(saved);
             case ContentConflict:
                 return null;
@@ -906,11 +893,7 @@ internal sealed class EditorTools(
     // Only an app an editor allowed, with its bearer token: the tools are served at /mcp/editor
     // alone (Names), and this keeps it so even for a tool left off that list, which /mcp would
     // otherwise run under a signed-in editor's cookie (T-0122).
-    private ClaimsPrincipal User() =>
-        http.HttpContext?.User is { Identity.IsAuthenticated: true } user
-            && user.HasClaim(c => c.Type == Agents.OAuth.EditorBearerHandler.GrantClaim)
-            ? user
-            : throw new McpException("Not signed in.");
+    private ClaimsPrincipal User() => EditorPrincipal.From(http.HttpContext);
 
     // As on the admin lists: a scheduled item whose time has come is published.
     private string StatusOf(ContentItem item) => item.Status switch

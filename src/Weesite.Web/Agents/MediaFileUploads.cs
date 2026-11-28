@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Mvc;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
-using Weesite.Content;
 using Weesite.Content.Media;
 using Weesite.Web.Admin;
 using Weesite.Web.Agents.OAuth;
@@ -42,8 +41,7 @@ namespace Weesite.Web.Agents;
 /// </remarks>
 internal sealed class MediaFileUploads(
     IOAuthStore store,
-    MediaLibrary media,
-    ContentCatalogProvider content,
+    EditorMediaWrites writes,
     IAuditLog audit,
     IDataProtectionProvider protection,
     IHttpContextAccessor http,
@@ -269,7 +267,7 @@ internal sealed class MediaFileUploads(
         var targetId = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var targetExpiresAt = now + TargetLifetime;
         var stateExpiresAt = now + StateLifetime;
-        var client = user.FindFirstValue(EditorBearerHandler.ClientClaim) ?? "an app";
+        var client = EditorPrincipal.App(user);
         var email = EditorClaims.Email(user);
 
         // The ticket makes the requestState usable once, on any replica; nobody learns its token.
@@ -341,25 +339,22 @@ internal sealed class MediaFileUploads(
 
     private async Task<ResultOrAlternate<CallToolResult>> StoreAsync(ClaimsPrincipal user, string fileName, string? alt, byte[] data, CancellationToken cancellationToken)
     {
-        var outcome = await media.UploadAsync(fileName, data, cancellationToken, alt, replaceDescription: user.IsInRole(nameof(EditorRole.Admin)));
-        if (outcome is not MediaUploaded uploaded)
+        return await writes.UploadAsync(EditorClaims.Email(user), EditorPrincipal.App(user), user.IsInRole(nameof(EditorRole.Admin)), fileName, data, alt, cancellationToken) switch
         {
-            return Error(((MediaRejected)outcome).Reason);
-        }
+            EditorUpload.Stored stored => Answer(stored.File),
+            EditorUpload.Refused refused => Error(refused.Reason),
+        };
+    }
 
-        var client = user.FindFirstValue(EditorBearerHandler.ClientClaim) ?? "an app";
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), "mcp-media-uploaded", $"{uploaded.Item.Name} (via {client})"), CancellationToken.None);
-        var link = MediaLinks.Describe(uploaded.Item, content.Current.Media, alt);
-        var stored = new EditorMedia(link.Name, link.Path, link.IsImage, link.Width, link.Height, link.Markdown);
+    // The stored file as upload_media returns it, text and structured.
+    private static ResultOrAlternate<CallToolResult> Answer(EditorMedia stored)
+    {
         var json = JsonSerializer.SerializeToElement(stored, McpJsonUtilities.DefaultOptions);
         return new CallToolResult { Content = [new TextContentBlock { Text = json.GetRawText() }], StructuredContent = json };
     }
 
     // The editor the token belongs to, as the editor tools require.
-    private ClaimsPrincipal User() =>
-        http.HttpContext?.User is { Identity.IsAuthenticated: true } user && user.HasClaim(c => c.Type == EditorBearerHandler.GrantClaim)
-            ? user
-            : throw new McpException("Not signed in.");
+    private ClaimsPrincipal User() => EditorPrincipal.From(http.HttpContext);
 
     // A target's ID in its path: what the transfer is checked against, protected, so any replica can check it.
     private string WriteTarget(Target target) =>

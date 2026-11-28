@@ -170,7 +170,7 @@ internal sealed class CommentTools(CommentDesk desk, IHttpContextAccessor http)
 
     // The audit entry's note: the app that did it.
     private static string Via(ClaimsPrincipal user) =>
-        $"via {user.FindFirstValue(EditorBearerHandler.ClientClaim) ?? "an app"}";
+        $"via {EditorPrincipal.App(user)}";
 
     private ClaimsPrincipal Moderator()
     {
@@ -179,9 +179,5 @@ internal sealed class CommentTools(CommentDesk desk, IHttpContextAccessor http)
     }
 
     // The editor the token belongs to, as for the other editor tools.
-    private ClaimsPrincipal User() =>
-        http.HttpContext?.User is { Identity.IsAuthenticated: true } user
-            && user.HasClaim(c => c.Type == EditorBearerHandler.GrantClaim)
-            ? user
-            : throw new McpException("Not signed in.");
+    private ClaimsPrincipal User() => EditorPrincipal.From(http.HttpContext);
 }

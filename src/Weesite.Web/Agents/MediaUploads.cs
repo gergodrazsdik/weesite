@@ -34,7 +34,7 @@ internal sealed record EditorUploadAddress(string Url, string Method, string Aut
 internal sealed class MediaUploads(
     IOAuthStore store,
     MediaLibrary media,
-    MediaReplacer replacer,
+    EditorMediaWrites writes,
     ContentCatalogProvider content,
     IAuditLog audit,
     IEditorDirectory editors,
@@ -115,7 +115,7 @@ internal sealed class MediaUploads(
 
         var token = Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
         var expiresAt = now + Lifetime;
-        var client = user.FindFirstValue(EditorBearerHandler.ClientClaim) ?? "an app";
+        var client = EditorPrincipal.App(user);
         await store.SaveUploadAsync(new MediaUploadTicket(OAuthTokens.Hash(token), grantId, EditorClaims.Email(user), client, fileName, alt, expiresAt, replaces), cancellationToken);
         var target = replaces is null ? fileName : $"{fileName}, to replace {replaces}";
         await audit.WriteAsync(new AuditEntry(now, EditorClaims.Email(user), "mcp-upload-address", $"{target} (via {client})"), CancellationToken.None);
@@ -209,31 +209,11 @@ internal sealed class MediaUploads(
             return await ReplaceAsync(ticket, data, cancellationToken);
         }
 
-        var outcome = await media.UploadAsync(ticket.FileName, data, cancellationToken, ticket.Alt, replaceDescription: role == EditorRole.Admin);
-        if (outcome is not MediaUploaded uploaded)
+        return await writes.UploadAsync(ticket.Email, ticket.ClientName, role == EditorRole.Admin, ticket.FileName, data, ticket.Alt, cancellationToken) switch
         {
-            return Error(StatusCodes.Status422UnprocessableEntity, ((MediaRejected)outcome).Reason);
-        }
-
-        await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), ticket.Email, "mcp-media-uploaded", $"{uploaded.Item.Name} (via {ticket.ClientName})"), CancellationToken.None);
-        var link = MediaLinks.Describe(uploaded.Item, content.Current.Media, ticket.Alt);
-        return Results.Json(new EditorMedia(link.Name, link.Path, link.IsImage, link.Width, link.Height, link.Markdown), statusCode: StatusCodes.Status201Created);
-    }
-
-    /// <summary>Describes a replacement as <c>replace_media</c> returns it.</summary>
-    /// <param name="replaced">The replacement.</param>
-    /// <param name="oldName">The file it replaced.</param>
-    /// <param name="media">The site's media, for an image's size.</param>
-    /// <returns>The new file and the items changed.</returns>
-    internal static EditorReplaced Describe(ReplaceOutcome.Replaced replaced, string oldName, MediaIndex media)
-    {
-        ArgumentNullException.ThrowIfNull(replaced);
-        var link = MediaLinks.Describe(replaced.Item, media, null);
-        return new EditorReplaced(
-            new EditorMedia(link.Name, link.Path, link.IsImage, link.Width, link.Height, link.Markdown),
-            replaced.Updated,
-            replaced.Failed,
-            replaced.Failed.Count == 0 ? $"{oldName} is archived." : $"{oldName} stays: the items in failed were saved by someone else meanwhile; replace it again.");
+            EditorUpload.Stored stored => Results.Json(stored.File, statusCode: StatusCodes.Status201Created),
+            EditorUpload.Refused refused => Error(StatusCodes.Status422UnprocessableEntity, refused.Reason),
+        };
     }
 
     /// <summary>
@@ -273,20 +253,12 @@ internal sealed class MediaUploads(
         _ => key,
     };
 
-    private async Task<IResult> ReplaceAsync(MediaUploadTicket ticket, byte[] data, CancellationToken cancellationToken)
-    {
-        var oldName = ticket.Replaces!;
-        switch (await replacer.ReplaceAsync(oldName, ticket.FileName, data, ticket.Alt, cancellationToken))
+    private async Task<IResult> ReplaceAsync(MediaUploadTicket ticket, byte[] data, CancellationToken cancellationToken) =>
+        await writes.ReplaceAsync(ticket.Email, ticket.ClientName, ticket.Replaces!, ticket.FileName, data, ticket.Alt, cancellationToken) switch
         {
-            case ReplaceOutcome.Replaced replaced:
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), ticket.Email, "mcp-media-replaced", $"{oldName} → {replaced.Item.Name} ({replaced.Updated.Count} items) (via {ticket.ClientName})"), CancellationToken.None);
-                return Results.Json(Describe(replaced, oldName, content.Current.Media), statusCode: StatusCodes.Status201Created);
-            case ReplaceOutcome.Refused refused:
-                return Error(StatusCodes.Status422UnprocessableEntity, refused.Reason);
-            default:
-                return Error(StatusCodes.Status500InternalServerError, "The file wasn't replaced.");
-        }
-    }
+            EditorReplacement.Replaced replaced => Results.Json(replaced.Result, statusCode: StatusCodes.Status201Created),
+            EditorReplacement.Refused refused => Error(StatusCodes.Status422UnprocessableEntity, refused.Reason),
+        };
 
     private static IResult Error(int status, string message) => Results.Json(new { error = message }, statusCode: status);
 }

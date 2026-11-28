@@ -51,6 +51,7 @@ internal static class OAuthEndpoints
         services.AddSingleton<OAuthTokens>();
         services.AddSingleton<AuthorizationRequests>();
         services.AddSingleton<OAuthCleanUp>();
+        services.AddSingleton<EditorMediaWrites>();
         services.AddSingleton<MediaUploads>();
         services.AddSingleton<PreviewLinks>();
         services.AddSingleton<PublishConfirmations>();
