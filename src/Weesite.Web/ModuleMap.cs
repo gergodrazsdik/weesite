@@ -92,7 +92,7 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         var next = new Queue<string>(fingerprinted.Keys.Where(s => !s.StartsWith(Lib, StringComparison.Ordinal)));
         while (next.TryDequeue(out var script))
         {
-            foreach (var (specifier, file) in imports[script])
+            foreach (var (specifier, file, _) in imports[script])
             {
                 map[specifier] = fingerprinted[file];
                 if (reached.Add(file))
@@ -116,7 +116,7 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         return new State(json, hash, preloads);
     }
 
-    // The modules a script reaches through its imports, breadth first, each once.
+    // The modules a script reaches through its static imports, breadth first, each once.
     private static List<string> Reachable(string script, Dictionary<string, List<Import>> imports)
     {
         var seen = new HashSet<string>(StringComparer.Ordinal) { script };
@@ -124,7 +124,8 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         var next = new Queue<string>([script]);
         while (next.TryDequeue(out var current))
         {
-            foreach (var target in (imports.GetValueOrDefault(current) ?? []).Select(i => i.File))
+            // Not what it imports only when it needs it (import()): that's for some visitors only (T-0214).
+            foreach (var target in (imports.GetValueOrDefault(current) ?? []).Where(i => !i.Dynamic).Select(i => i.File))
             {
                 if (seen.Add(target))
                 {
@@ -137,9 +138,10 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         return order;
     }
 
-    // A script's static imports, as the specifier it writes and the file in the web root it means:
-    // a module beside or above it (./name.js, ../name.js), or a vendored package by its name
-    // (lit-html, @lit/reactive-element, lit-html/directives/repeat.js). Anything else is left out.
+    // A script's imports, as the specifier it writes and the file in the web root it means: a module
+    // beside or above it (./name.js, ../name.js), or a vendored package by its name (lit-html,
+    // @lit/reactive-element, lit-html/directives/repeat.js). Anything else is left out. A dynamic
+    // import(), with a string, is mapped too but not preloaded (T-0214); a static one wins.
     private static List<Import> ImportsOf(IFileProvider files, string script, IReadOnlyDictionary<string, Package> packages)
     {
         if (Read(files, script) is not { } text)
@@ -149,13 +151,16 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
 
         var folder = script.Contains('/', StringComparison.Ordinal) ? script[..(script.LastIndexOf('/', StringComparison.Ordinal) + 1)] : "";
         var found = new List<Import>();
-        foreach (var specifier in StaticImport().Matches(text).Select(m => m.Groups["specifier"].Value).Distinct(StringComparer.Ordinal))
+        var specifiers = StaticImport().Matches(text).Select(m => (Specifier: m.Groups["specifier"].Value, Dynamic: false))
+            .Concat(DynamicImport().Matches(text).Select(m => (Specifier: m.Groups["specifier"].Value, Dynamic: true)))
+            .DistinctBy(s => s.Specifier, StringComparer.Ordinal);
+        foreach (var (specifier, dynamic) in specifiers)
         {
             if (specifier.StartsWith("./", StringComparison.Ordinal) || specifier.StartsWith("../", StringComparison.Ordinal))
             {
                 if (specifier.EndsWith(".js", StringComparison.Ordinal) && Normalize(folder + specifier) is { } file)
                 {
-                    found.Add(new Import("/" + file, file));
+                    found.Add(new Import("/" + file, file, dynamic));
                 }
 
                 continue;
@@ -168,7 +173,7 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
             if (package is not null && package.Resolve(specifier == package.Name ? "." : "./" + specifier[(package.Name.Length + 1)..]) is { } target
                 && Normalize(package.Folder + target[2..]) is { } resolved)
             {
-                found.Add(new Import(specifier, resolved));
+                found.Add(new Import(specifier, resolved, dynamic));
             }
         }
 
@@ -262,7 +267,11 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
     [GeneratedRegex("""(?:\bfrom|\bimport)\s*["'](?<specifier>[@A-Za-z0-9_./-]+)["']""", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
     private static partial Regex StaticImport();
 
-    private sealed record Import(string Specifier, string File);
+    // import("x"), with a string literal: a module loaded only when it's needed (T-0214).
+    [GeneratedRegex("""\bimport\(\s*["'](?<specifier>[@A-Za-z0-9_./-]+)["']\s*\)""", RegexOptions.NonBacktracking | RegexOptions.CultureInvariant)]
+    private static partial Regex DynamicImport();
+
+    private sealed record Import(string Specifier, string File, bool Dynamic);
 
     // A vendored package: its name, its folder in the web root, and its exports.
     private sealed record Package(string Name, string Folder, JsonElement Exports)

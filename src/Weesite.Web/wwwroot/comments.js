@@ -5,12 +5,14 @@
 // localStorage ("weesite:comments": comment ID to the post's key and the token), and sent in a header
 // to read, edit or delete that comment. The name a visitor writes under is kept too
 // ("weesite:commenter"). A signed-in editor comments under their own name. Each comment gets Reply,
-// which quotes it into the form; the writer's own get Edit and Delete beside it; the post's moderators see the
-// comments waiting, with Approve and Reject, and admins can remove a published one. Dates read as
+// which quotes it into the form; the writer's own get Edit and Delete beside it; the post's
+// moderators see the comments waiting, with Approve and Reject, and admins can remove a published
+// one (comments-moderation.js, loaded for them alone). Dates read as
 // "2 days ago", the exact time on hover or a click, in the site's language (<html lang>), as the
 // rest of the page around a post in another language; Show more opens ten more at a time. Texts come
 // from the element's data attributes, written from the site's resources.
 
+import { button, element, iconButton, quoted } from "./comment-parts.js";
 import { AnswerSupply } from "./visitor-proof.js";
 
 const STORE = "weesite:comments";
@@ -51,130 +53,8 @@ const remember = (name) => {
   }
 };
 
-const element = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) {
-    node.className = className;
-  }
-  if (text !== undefined) {
-    node.textContent = text;
-  }
-  return node;
-};
-
-const button = (text, className = "btn small") => {
-  const node = element("button", className, text);
-  node.type = "button";
-  return node;
-};
-
 const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, value ?? ""), template ?? "");
 
-// Icons for the comments' buttons (T-0165): each button keeps its name for screen readers and a tooltip.
-const ICONS = {
-  reply: ["M9 14 4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11"],
-  edit: ["M12 20h9", "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"],
-  delete: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6"],
-  approve: ["M20 6 9 17l-5-5"],
-  reject: ["M18 6 6 18", "M6 6l12 12"],
-};
-
-const iconButton = (label, icon, className = "btn small icon") => {
-  const node = button("", className);
-  node.setAttribute("aria-label", label ?? "");
-  node.title = label ?? "";
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [name, value] of Object.entries({ width: "16", height: "16", viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false" })) {
-    svg.setAttribute(name, value);
-  }
-  for (const d of ICONS[icon] ?? []) {
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  node.append(svg);
-  return node;
-};
-
-// Quotes nest this deep; a deeper > or | stays in the text (as CommentSection.razor's QuoteDepth).
-const QUOTE_DEPTH = 4;
-
-// The addresses in a published comment's text as links, as the server finds them (VisitorText.Links):
-// http(s):// or www., without the punctuation after them, a closing bracket only with its opening
-// one; marked rel="ugc nofollow noopener", as CommentSection.razor marks them.
-const LINK = /(?:\bhttps?:\/\/|\bwww\.)[^\s<>"]+/gi;
-
-const linked = (paragraph, text) => {
-  let at = 0;
-  for (const match of text.matchAll(LINK)) {
-    let value = match[0].replace(/[.,;:!?'"*_]+$/, "");
-    const count = (c) => [...value].filter((x) => x === c).length;
-    while (value.length > 0 && (value.endsWith(")") || value.endsWith("]")) && count(value.endsWith(")") ? "(" : "[") < count(value.at(-1))) {
-      value = value.slice(0, -1).replace(/[.,;:!?]+$/, "");
-    }
-    if (value.length <= 4) {
-      continue;
-    }
-    let url;
-    try {
-      url = new URL(/^www\./i.test(value) ? `https://${value}` : value);
-    } catch {
-      continue;
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      continue;
-    }
-    paragraph.append(text.slice(at, match.index));
-    const link = element("a", null, value);
-    link.href = url.href;
-    link.rel = "ugc nofollow noopener";
-    paragraph.append(link);
-    at = match.index + value.length;
-  }
-  paragraph.append(text.slice(at));
-  return paragraph;
-};
-
-// Runs of quoted lines (without their mark) and paragraphs between empty lines, into box; a quote's
-// own lines are read the same way, so a quote of a quote nests. A published comment's addresses are
-// links; a waiting one's stay text, as the moderators' list shows them.
-const blocks = (box, text, depth, links) => {
-  let lines = null;
-  let quoting = false;
-  const flush = () => {
-    if (lines && lines.some((line) => line.length > 0)) {
-      if (quoting) {
-        const quote = element("blockquote");
-        blocks(quote, lines, depth + 1, links);
-        box.append(quote);
-      } else {
-        box.append(links ? linked(element("p"), lines.join("\n")) : element("p", null, lines.join("\n")));
-      }
-    }
-    lines = null;
-  };
-  for (const line of text) {
-    const quote = depth <= QUOTE_DEPTH && (line.startsWith(">") || line.startsWith("|"));
-    if (lines && (quote !== quoting || (!quote && line.length === 0))) {
-      flush();
-    }
-    if (!quote && line.length === 0) {
-      continue;
-    }
-    lines ??= [];
-    quoting = quote;
-    lines.push(quote ? line.slice(1).replace(/^ +/, "") : line);
-  }
-  flush();
-};
-
-// A comment's text as the page shows it: paragraphs, and lines starting with > or | as quotes, as
-// the server renders the published ones (CommentSection.razor).
-const quoted = (text, links = false) => {
-  const box = element("div", "comment-text");
-  blocks(box, (text ?? "").split("\n"), 1, links);
-  return box;
-};
 
 // The site's language: dates and numbers follow it, not the post's (docs/languages.md).
 const siteLang = () => document.documentElement.lang || undefined;
@@ -290,7 +170,11 @@ class WsComments extends HTMLElement {
     if (open) {
       this.replies();
     }
-    await this.moderation();
+    // The moderators' part loads only for them (T-0214).
+    if (this.viewer?.moderator) {
+      const { moderate } = await import("./comments-moderation.js");
+      await moderate(this);
+    }
   }
 
   url(id) {
@@ -298,7 +182,7 @@ class WsComments extends HTMLElement {
     return `${path}?post=${encodeURIComponent(this.post)}`;
   }
 
-  // The status line: a success in the site's notice look (.notice.ok), a failure as an error
+  // The status line: a success in the site's notice look (.notice.success), a failure as an error
   // (.notice.error), progress such as "Sending…" plain (U-03, U-11).
   say(text, tone) {
     if (this.status) {
@@ -732,7 +616,7 @@ class WsComments extends HTMLElement {
         this.replies();
       }
       const shown = published ? document.getElementById(`comment-${answer.id}`) : document.getElementById(`own-${answer.id}`);
-      this.say(published ? this.dataset.sentPublic : this.dataset.sent, "ok");
+      this.say(published ? this.dataset.sentPublic : this.dataset.sent, "success");
       this.goTo(shown);
     } catch {
       this.say("");
@@ -975,7 +859,7 @@ class WsComments extends HTMLElement {
           this.republish(published, answer.text);
         }
         await this.showOwn();
-        this.say(atOnce ? this.dataset.savedPublic : this.dataset.saved, "ok");
+        this.say(atOnce ? this.dataset.savedPublic : this.dataset.saved, "success");
         this.focusOwn(comment.id);
       } catch {
         showError(this.dataset.failed);
@@ -1001,7 +885,7 @@ class WsComments extends HTMLElement {
     writeStore((all) => delete all[comment.id]);
     this.leave(document.getElementById(`comment-${comment.id}`));
     this.counted();
-    this.say(this.dataset.deleted, "ok");
+    this.say(this.dataset.deleted, "success");
     await this.showOwn();
     this.form?.querySelector("textarea")?.focus();
   }
@@ -1069,124 +953,6 @@ class WsComments extends HTMLElement {
     const meta = element("p", "comment-meta");
     meta.append(element("span", "comment-deleted", fill(kind === "moderator" ? this.dataset.removedByModeratorMany : this.dataset.deletedByWriters, count.toLocaleString(siteLang()))));
     marker.replaceChildren(meta);
-  }
-
-  // The post's moderators: the comments waiting, with Approve and Reject, each sending the version
-  // read, so what's approved is what they saw (F-0209); admins can also remove a published one, a
-  // decision of its own (F-0210). Approving puts the comment, or its edit, in its place in the list.
-  // What this adds lives in its own box or is marked data-mod, so showOwn() leaves it (F-0211).
-  async moderation() {
-    if (!this.viewer?.moderator) {
-      return;
-    }
-    for (const article of this.section.querySelectorAll("[data-comment-list] article[data-comment-id]:not(.deleted)")) {
-      this.removable(article);
-    }
-
-    let waiting = [];
-    try {
-      const response = await fetch(`/visitor/comments/moderation?post=${encodeURIComponent(this.post)}`, {
-        headers: { Accept: "application/json" },
-        cache: "no-store",
-        credentials: "same-origin",
-      });
-      waiting = response.ok ? await response.json() : [];
-    } catch {
-      return;
-    }
-    for (const comment of waiting) {
-      if (this.mine?.has(comment.id)) {
-        continue;
-      }
-      const edit = comment.status === "approved" && comment.pendingText;
-      // An edit shows in the comment it changes, under the published text, as the admin's
-      // Comments page shows it beside it (F-0200); shown as well when it's behind Show more.
-      const published = edit ? this.section.querySelector(`[data-comment-list] article[data-comment-id="${CSS.escape(comment.id)}"]`) : null;
-      if (published) {
-        const box = element("div", "comment-edit");
-        box.dataset.mod = "";
-        box.append(element("p", "own-note", this.dataset.editOf), quoted(comment.pendingText));
-        const controls = element("div", "own-controls");
-        const approve = button(this.dataset.approveEdit, "btn small primary");
-        const reject = button(this.dataset.rejectEdit);
-        approve.addEventListener("click", () => this.decide(comment.id, "approve", box, undefined, comment.version, comment));
-        reject.addEventListener("click", () => this.decide(comment.id, "reject", box, this.dataset.editRejectedMod, comment.version));
-        controls.append(approve, reject);
-        box.append(controls);
-        published.append(box);
-        const item = published.closest("li");
-        if (item) {
-          item.hidden = false;
-        }
-        continue;
-      }
-      const { article, actions } = this.article(comment, "comment waiting", this.dataset.waitingMod);
-      if (edit) {
-        article.querySelector(".comment-text")?.before(element("p", "own-note", this.dataset.editOf));
-      }
-      const approve = iconButton(this.dataset.approve, "approve", "btn small icon primary");
-      const reject = iconButton(this.dataset.reject, "reject");
-      approve.addEventListener("click", () => this.decide(comment.id, "approve", article, undefined, comment.version, comment));
-      reject.addEventListener("click", () => this.decide(comment.id, "reject", article, undefined, comment.version));
-      actions.append(approve, reject);
-      article.dataset.mod = "";
-      this.waitingBox.append(article);
-    }
-  }
-
-  // An admin's Remove on a published comment that isn't their own, last among its buttons.
-  removable(article) {
-    const actions = article.querySelector("[data-actions]");
-    if (!this.viewer?.admin || !actions || actions.querySelector(".remove") || this.mine?.has(article.dataset.commentId)) {
-      return;
-    }
-    const remove = iconButton(this.dataset.remove, "reject", "btn small icon danger remove");
-    remove.addEventListener("click", () => this.decide(article.dataset.commentId, "remove", article, this.dataset.removedMod));
-    actions.append(remove);
-  }
-
-  async decide(id, decision, shown, done = this.dataset.rejectedMod, version = undefined, comment = undefined) {
-    try {
-      const response = await fetch("/visitor/comments/moderation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "same-origin",
-        body: JSON.stringify({ post: this.post, id, decision, version }),
-      });
-      if (!response.ok) {
-        const answer = await response.json().catch(() => ({}));
-        this.say(answer.message ?? this.dataset.failed, "error");
-        return;
-      }
-    } catch {
-      this.say(this.dataset.failed, "error");
-      return;
-    }
-    // Approved, the comment or its edit shows in the list from what the page read, which is what
-    // was approved (F-0209), not from a reload another replica may answer without it (U-11).
-    if (decision === "approve" && comment) {
-      const published = document.getElementById(`comment-${id}`);
-      shown?.remove();
-      let article = published;
-      if (published && comment.pendingText) {
-        this.republish(published, comment.pendingText);
-      } else if (!published) {
-        article = this.publish({ ...comment, text: comment.pendingText ?? comment.text });
-        this.replies();
-        this.removable(article);
-      }
-      this.say(this.dataset.approved, "ok");
-      this.goTo(article);
-      return;
-    }
-    if (shown?.matches("[data-comment-list] article")) {
-      this.leave(shown, "moderator");
-      this.counted();
-    } else {
-      shown?.remove();
-    }
-    this.say(done, "ok");
-    this.form?.querySelector("textarea")?.focus();
   }
 }
 

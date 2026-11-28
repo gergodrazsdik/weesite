@@ -23,6 +23,10 @@ else
     @Article
 }
 
+@* The text's scripts come with it (T-0214): heading links and full-size images, Copy on code. *@
+<ModuleScript Src="copy-code.js" />
+<ModuleScript Src="article.js" />
+
 @code {
     /// <summary>Gets or sets the page.</summary>
     [Parameter, EditorRequired]

@@ -47,7 +47,7 @@ response no-store, so the cache never keeps it. *@
             }
             else if (Sent == "1")
             {
-                <p class="notice ok" role="status">@T["ContactSent"]</p>
+                <p class="notice success" role="status">@T["ContactSent"]</p>
             }
 
             @* novalidate: the site's own messages, in the site's language, rather than the browser's
@@ -99,8 +99,6 @@ else if (Page is { } contentPage)
     <PageMeta Title="@contentPage.Title" Item="contentPage" />
 
     <PageArticle Item="contentPage" Url="@(HttpContext is { } context ? Urls.Origin(context.Request) + Weesite.Web.Seo.ContentUrls.PathOf(contentPage) : null)" />
-    <ModuleScript Src="copy-code.js" />
-    <ModuleScript Src="article.js" />
 }
 
 @code {

@@ -188,6 +188,15 @@ and the editors' preview of an unpublished post both render it. *@
     </aside>
 </div>
 
+@* The text's scripts come with it (T-0214): heading links and full-size images, Copy on code, and
+the contents' tracking when there are contents. *@
+<ModuleScript Src="copy-code.js" />
+<ModuleScript Src="article.js" />
+@if (Contents.Count >= PostContents.Minimum)
+{
+    <ModuleScript Src="post-contents.js" />
+}
+
 @code {
     /// <summary>Gets or sets the post.</summary>
     [Parameter, EditorRequired]

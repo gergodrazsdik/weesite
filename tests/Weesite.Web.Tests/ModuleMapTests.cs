@@ -78,13 +78,25 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         var imports = JsonElement.Parse(map.Json).GetProperty("imports");
 
         await Assert.That(map.PreloadsOf("comments.js")).IsEquivalentTo(
-            [imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
+            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/scroll-sync.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
         await Assert.That(map.PreloadsOf("article.js")).IsEmpty();
         await Assert.That(map.PreloadsOf("no-such-script.js")).IsEmpty();
+    }
+
+    // comments.js imports its moderation only for moderators (T-0214): mapped, so it loads from its
+    // fingerprinted address, but not preloaded for every visitor.
+    [Test]
+    public async Task A_dynamic_import_is_mapped_but_not_preloaded()
+    {
+        var map = shared.Factory.Services.GetRequiredService<ModuleMap>();
+        var moderation = JsonElement.Parse(map.Json).GetProperty("imports").GetProperty("/comments-moderation.js").GetString()!;
+
+        await Assert.That(moderation).StartsWith("/comments-moderation.");
+        await Assert.That(map.PreloadsOf("comments.js")).DoesNotContain(moderation);
     }
 
     [Test]

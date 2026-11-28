@@ -16,8 +16,6 @@ else if (Item is { } post)
     <PageMeta Title="@post.Title" Item="post" />
 
     <PostArticle Item="post" Contents="Contents" Related="Related" Older="Older" Newer="Newer" ShareUrl="@ShareUrl" ShowReactions="@Content.Current.Site.Reactions" ShowComments="true" />
-    <ModuleScript Src="copy-code.js" />
-    <ModuleScript Src="article.js" />
     <ModuleScript Src="share.js" />
     @if (Content.Current.Site.Reactions)
     {
@@ -26,10 +24,6 @@ else if (Item is { } post)
     @if (Content.Current.Site.Comments && !post.CommentsClosed)
     {
         <ModuleScript Src="comments.js" />
-    }
-    @if (Contents.Count >= PostContents.Minimum)
-    {
-        <ModuleScript Src="post-contents.js" />
     }
 }
 
