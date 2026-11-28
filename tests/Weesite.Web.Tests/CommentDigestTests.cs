@@ -108,6 +108,76 @@ internal sealed partial class CommentTests
     }
 
     [Test]
+    public async Task A_digest_stopped_halfway_sends_the_rest_the_next_minute_and_nobody_twice()
+    {
+        // F-0269: a shutdown during the sends (a deploy's revision swap) left the hour claimed and
+        // nobody owed, so the recipients after the first never got theirs.
+        var clock = new OAuthTests.TestClock();
+        await using var root = new SiteFactory();
+        await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
+        using var client = site.CreateClient();
+        await SendAsync(client, site, "Ada", "A comment to moderate.");
+        clock.Advance(DigestSender.Settle + TimeSpan.FromMinutes(1));
+
+        using var stopping = new CancellationTokenSource();
+        var mail = new ScriptedSender();
+        mail.AfterSent = stopping.Cancel;
+        using var stopped = Digests(site, mail, clock);
+        using var next = Digests(site, mail, clock, stopped.States);
+        try
+        {
+            await stopped.RunOnceAsync(stopping.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down stops the other digests' turn too.
+        }
+
+        mail.AfterSent = null;
+        clock.Advance(DigestSender.Tick);
+        var rest = await next.RunOnceAsync(CancellationToken.None);
+
+        await Assert.That(rest).IsEqualTo(2);
+        await Assert.That(mail.Sent.Select(m => m.To)).IsEquivalentTo(["first@example.com", "refused@example.com", "third@example.com"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That((await next.States.GetAsync("comments", CancellationToken.None))!.Owed).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_digest_lost_halfway_is_finished_by_another_replica_and_the_lost_one_stops()
+    {
+        // F-0269: a replica that stalls mid-send (or is lost: the memory limit, F-0268) leaves the
+        // rest owed; the next minute another replica sends them, and if the first comes back it
+        // finds the state moved on and sends nothing more.
+        var clock = new OAuthTests.TestClock();
+        await using var root = new SiteFactory();
+        await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
+        using var client = site.CreateClient();
+        await SendAsync(client, site, "Ada", "A comment to moderate.");
+        clock.Advance(DigestSender.Settle + TimeSpan.FromMinutes(1));
+
+        var stall = new TaskCompletionSource();
+        var lostMail = new ScriptedSender();
+        lostMail.Holds["refused@example.com"] = stall.Task;
+        var otherMail = new ScriptedSender();
+        using var lost = Digests(site, lostMail, clock);
+        using var other = Digests(site, otherMail, clock, lost.States);
+        var stalled = lost.RunOnceAsync(CancellationToken.None);
+        await lostMail.Holding.Task;
+
+        clock.Advance(DigestSender.Tick);
+        var rest = await other.RunOnceAsync(CancellationToken.None);
+        stall.SetException(new IOException("The connection was lost."));
+        var lostSent = await stalled;
+
+        await Assert.That(lostSent).IsEqualTo(1);
+        await Assert.That(lostMail.Sent.Select(m => m.To)).IsEquivalentTo(["first@example.com"]);
+        await Assert.That(rest).IsEqualTo(2);
+        await Assert.That(otherMail.Sent.Select(m => m.To)).IsEquivalentTo(["refused@example.com", "third@example.com"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(lostMail.Tried).DoesNotContain("third@example.com");
+        await Assert.That((await other.States.GetAsync("comments", CancellationToken.None))!.Owed).IsEmpty();
+    }
+
+    [Test]
     public async Task Only_a_refused_recipient_or_an_unreadable_address_is_a_failure_for_good()
     {
         var mailbox = MailboxAddress.Parse("someone@example.com");
@@ -177,16 +247,32 @@ internal sealed partial class CommentTests
             set => _failures[to] = value;
         }
 
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
+        /// <summary>Gets what a send waits for first, by recipient: a replica that stalls.</summary>
+        public Dictionary<string, Task> Holds { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Gets what completes once a send waits for its hold.</summary>
+        public TaskCompletionSource Holding { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Gets or sets what runs after each mail went.</summary>
+        public Action? AfterSent { get; set; }
+
+        public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Tried.Add(message.To);
+            if (Holds.GetValueOrDefault(message.To) is { } hold)
+            {
+                Holding.TrySetResult();
+                await hold;
+            }
+
             if (_failures.GetValueOrDefault(message.To)?.Invoke() is { } failure)
             {
                 throw failure;
             }
 
             Sent.Add(message);
-            return Task.CompletedTask;
+            AfterSent?.Invoke();
         }
     }
 

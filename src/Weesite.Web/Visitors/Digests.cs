@@ -275,30 +275,29 @@ internal sealed partial class DigestSender(
             return 0;
         }
 
-        // Claimed: another replica's write now fails, and it waits the hour.
-        if (await states.TrySetAsync(digest.Name, new DigestState(until, now, state?.Version), cancellationToken) is not { } claimed)
+        // Claimed, owing every recipient: another replica's write now fails, and it waits the hour.
+        // Should this replica stop or be lost halfway, the next minute sends the rest (F-0269).
+        var claim = new DigestState(until, now, state?.Version) { Owed = [.. mails.Select(m => m.To).Distinct(StringComparer.OrdinalIgnoreCase)], OwedAfter = after };
+        if (await states.TrySetAsync(digest.Name, claim, cancellationToken) is not { } claimed)
         {
             return 0;
         }
 
-        var (sent, refused, failed) = await SendAllAsync(digest.Name, mails, cancellationToken);
-        if (failed.Count == 0)
-        {
-            LogSent(logger, digest.Name, sent);
-            return sent;
-        }
-
-        if (sent + refused == 0)
+        var (sent, refused, version) = await SendAllAsync(digest.Name, claim with { Version = claimed }, mails, cancellationToken);
+        if (sent + refused == 0 && version is not null && !cancellationToken.IsCancellationRequested)
         {
             // Nothing went: back as it was, so the next minute tries them all again.
-            var back = state is null ? new DigestState(after, DateTimeOffset.MinValue, claimed) : state with { Version = claimed };
+            var back = state is null ? new DigestState(after, DateTimeOffset.MinValue, version) : state with { Version = version };
             await states.TrySetAsync(digest.Name, back, CancellationToken.None);
             return 0;
         }
 
-        // Some went: those stay sent, and the next minutes send the rest (F-0231).
-        await states.TrySetAsync(digest.Name, new DigestState(until, now, claimed) { Owed = failed, OwedAfter = after }, CancellationToken.None);
-        LogSent(logger, digest.Name, sent);
+        // Those that went stay sent; the next minutes send the rest (F-0231).
+        if (sent > 0)
+        {
+            LogSent(logger, digest.Name, sent);
+        }
+
         return sent;
     }
 
@@ -321,8 +320,7 @@ internal sealed partial class DigestSender(
 
         var owed = state.Owed.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var mails = (await digest.BuildAsync(state.OwedAfter, state.Until, cancellationToken)).Where(m => owed.Contains(m.To)).ToList();
-        var (sent, _, failed) = await SendAllAsync(digest.Name, mails, cancellationToken);
-        await states.TrySetAsync(digest.Name, state with { Version = claimed, Owed = failed }, CancellationToken.None);
+        var (sent, _, _) = await SendAllAsync(digest.Name, state with { Version = claimed }, mails, cancellationToken);
         if (sent > 0)
         {
             LogSent(logger, digest.Name, sent);
@@ -331,15 +329,31 @@ internal sealed partial class DigestSender(
         return sent;
     }
 
-    // Sends each mail on its own: how many went, how many the server refused for good, and the
-    // recipients whose send failed in a way that may pass.
-    private async Task<(int Sent, int Refused, List<string> Failed)> SendAllAsync(string name, IReadOnlyList<DigestMail> mails, CancellationToken cancellationToken)
+    // Sends each mail on its own, to the recipients the claimed state owes. Before each mail after
+    // the first (the claim stands for that one) it writes the state again, owing only those not
+    // done yet (sent, or refused for good), and once more at the end: so a replica stopped or lost
+    // halfway leaves only the rest owed (F-0269), and a write that fails means another replica took
+    // over the rest, so this one stops rather than send a mail twice. A recipient whose send failed
+    // in a way that may pass stays owed. Cancelled (shutting down), it stops, and what's left stays
+    // owed for the next minute, on any replica. Returns how many went, how many the server refused
+    // for good, and the state's version now, null once another replica took over.
+    private async Task<(int Sent, int Refused, string? Version)> SendAllAsync(string name, DigestState claimed, IReadOnlyList<DigestMail> mails, CancellationToken cancellationToken)
     {
         var sent = 0;
         var refused = 0;
-        var failed = new List<string>();
-        foreach (var mail in mails)
+        var owed = claimed.Owed.ToList();
+        var version = claimed.Version;
+        var written = owed.Count;
+        for (var i = 0; i < mails.Count && !cancellationToken.IsCancellationRequested; i++)
         {
+            // Not stopped with the app: once a mail went, the state must say so.
+            if (i > 0 && (version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed] }, CancellationToken.None)) is null)
+            {
+                return (sent, refused, null);
+            }
+
+            written = owed.Count;
+            var mail = mails[i];
             try
             {
                 await sender.SendAsync(new EmailMessage(mail.To, mail.Subject, mail.Text, mail.Html, content.Current.Site.Name), cancellationToken);
@@ -351,14 +365,26 @@ internal sealed partial class DigestSender(
                 LogRefused(logger, name, e);
                 refused++;
             }
-            catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Shutting down: this one and the rest stay owed.
+                break;
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
             {
                 LogSendFailed(logger, name, e);
-                failed.Add(mail.To);
+                continue;
             }
+
+            owed.RemoveAll(to => string.Equals(to, mail.To, StringComparison.OrdinalIgnoreCase));
         }
 
-        return (sent, refused, failed);
+        if (owed.Count != written)
+        {
+            version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed] }, CancellationToken.None);
+        }
+
+        return (sent, refused, version);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Digest {Name}: sent {Count} mails")]
