@@ -153,12 +153,14 @@ internal sealed partial class PublicUiTests
         await Assert.That(post).Contains("<span class=\"visually-hidden\" lang=\"hu\">Vissza a szöveghez</span>");
     }
 
+    // Not NonBacktracking: it has no backreferences. A bounded pattern on the app's own page,
+    // with no timeout to fire on a busy runner (F-0280).
     [GeneratedRegex("<a href=\"/blog#y([0-9]{4})\">\\1</a>")]
     private static partial Regex YearLink();
 
-    [GeneratedRegex("<span class=\"count\">(1 result|[0-9]+ results|The first [0-9]+ results)</span>")]
+    [GeneratedRegex("<span class=\"count\">(1 result|[0-9]+ results|The first [0-9]+ results)</span>", RegexOptions.NonBacktracking)]
     private static partial Regex ResultCount();
 
-    [GeneratedRegex("<p class=\"lede\">([^<]*)</p>")]
+    [GeneratedRegex("<p class=\"lede\">([^<]*)</p>", RegexOptions.NonBacktracking)]
     private static partial Regex Lede();
 }

@@ -190,9 +190,9 @@ internal sealed partial class TagsAdminTests
         return await client.PostAsync(new Uri(path, UriKind.Relative), form);
     }
 
-    [GeneratedRegex("<input [^>]*>")]
+    [GeneratedRegex("<input [^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex Input();
 
-    [GeneratedRegex("<select [^>]*name=\"([^\"]+)\"[^>]*>(.*?)</select>", RegexOptions.Singleline)]
+    [GeneratedRegex("<select [^>]*name=\"([^\"]+)\"[^>]*>(.*?)</select>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex Select();
 }

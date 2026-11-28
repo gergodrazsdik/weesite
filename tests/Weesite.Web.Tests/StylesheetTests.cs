@@ -43,6 +43,6 @@ internal sealed partial class StylesheetTests(SharedSite shared)
     private static List<string> Stylesheets(string html) =>
         [.. Stylesheet().Matches(html).Select(m => m.Groups[1].Value)];
 
-    [GeneratedRegex("<link rel=\"stylesheet\" href=\"([^\"]+)\"")]
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     private static partial Regex Stylesheet();
 }

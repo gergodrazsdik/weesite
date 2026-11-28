@@ -764,10 +764,10 @@ internal sealed partial class ContactFormTests
         return store.AddAsync(new ContactMessage(ContactMessage.NewId(now), name, email, text, now, Read: false, unverified), CancellationToken.None);
     }
 
-    [GeneratedRegex("name=\"form-token\" value=\"([^\"]+)\"")]
+    [GeneratedRegex("name=\"form-token\" value=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     private static partial Regex FormToken();
 
-    [GeneratedRegex("<input id=\"contact-website\"[^>]*>")]
+    [GeneratedRegex("<input id=\"contact-website\"[^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex HoneypotInput();
 
     // Records what it sends, or fails like a server that can't be reached.

@@ -72,7 +72,7 @@ internal sealed partial class AppSettingsExampleTests
         await Assert.That(keys.Where(k => !configuration.GetSection(k).Exists())).IsEmpty();
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex("(?:(?:configuration|Configuration)\\??\\[|GetValue(?:<[^>]+>)?\\()\"(?<key>[A-Za-z_.]+(?::[A-Za-z_.]+)*)\"")]
+    [System.Text.RegularExpressions.GeneratedRegex("(?:(?:configuration|Configuration)\\??\\[|GetValue(?:<[^>]+>)?\\()\"(?<key>[A-Za-z_.]+(?::[A-Za-z_.]+)*)\"", System.Text.RegularExpressions.RegexOptions.NonBacktracking)]
     private static partial System.Text.RegularExpressions.Regex SettingRead();
 
     [Test]

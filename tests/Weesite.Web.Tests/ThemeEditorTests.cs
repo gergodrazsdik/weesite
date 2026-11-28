@@ -186,12 +186,12 @@ internal sealed partial class ThemeEditorTests
         return await client.PostAsync(new Uri("/admin/theme", UriKind.Relative), form);
     }
 
-    [GeneratedRegex("name=\"(Form\\.(?:Light|Dark)\\[\\d+\\])\" value=\"([^\"]*)\"")]
+    [GeneratedRegex("name=\"(Form\\.(?:Light|Dark)\\[\\d+\\])\" value=\"([^\"]*)\"", RegexOptions.NonBacktracking)]
     private static partial Regex Field();
 
-    [GeneratedRegex("<link rel=\"stylesheet\" href=\"(/theme\\.[0-9a-f]+\\.css)\"")]
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"(/theme\\.[0-9a-f]+\\.css)\"", RegexOptions.NonBacktracking)]
     private static partial Regex ThemeLink();
 
-    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"")]
+    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"", RegexOptions.NonBacktracking)]
     private static partial Regex ETag();
 }

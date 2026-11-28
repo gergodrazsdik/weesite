@@ -177,6 +177,6 @@ internal sealed partial class ThemeTests(SharedSite shared)
     }
 
 
-    [GeneratedRegex("<link rel=\"stylesheet\" href=\"(/theme\\.[0-9a-f]{10}\\.css)\"")]
+    [GeneratedRegex("<link rel=\"stylesheet\" href=\"(/theme\\.[0-9a-f]{10}\\.css)\"", RegexOptions.NonBacktracking)]
     private static partial Regex ThemeLink();
 }

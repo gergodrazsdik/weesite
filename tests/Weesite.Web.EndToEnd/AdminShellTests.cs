@@ -79,6 +79,8 @@ internal sealed partial class AdminShellTests(SiteServer site) : PageTest
         await Assert.That(scrolls).IsFalse();
     }
 
+    // A name for Playwright, which runs it in the browser as a JavaScript regex: .NET's
+    // NonBacktracking has no JavaScript flag, and Playwright refuses it (F-0280).
     [GeneratedRegex("^Media")]
     private static partial Regex MediaLink();
 }

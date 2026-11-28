@@ -119,9 +119,9 @@ Next free IDs: T-0228, F-0281, Q-0013.
 - [x] F-0275 To check: a token refresh whose write landed but whose answer was lost gets 412 on the SDK's retry (`TableOAuthStore.ReplaceGrantAsync`), and the app is told to sign in again: the F-0215 and F-0232 pattern (codebase review); confirmed by a test through Azurite, then fixed with a write ID on the replace — 2026-11-28, branch `fix/refresh-lost-answer`
 - [x] F-0276 `EditorTools.ScheduleTime` re-implements `ContentParser`'s check for an offset in a publish time, and the copy rejects a lowercase `z` (codebase review; T-0207) — 2026-11-28, branch `fix/publish-time-check`
 - [ ] F-0277 No `/admin` endpoint is protected by default: each of 30 adds its own `RequireAuthorization`, and no test checks that every `/admin` route requires sign-in, as the pages' `[Authorize]` attributes are (codebase review; T-0203)
-- [ ] F-0278 Four admin success notices don't take focus (no `data-focus`) as the others do (U-31): `ConnectedApps.razor:10`, `Messages.razor:27` and `:35`, `Reset.razor:23` (codebase review; T-0213)
-- [ ] F-0279 Unused code: `PostList.razor` (no references, 0 % covered), `.button-link` in `admin.css`, the `ContactPrivacyLink` string in both languages (codebase review)
-- [ ] F-0280 Test regexes against `tests/AGENTS.md`: `Forms.cs:89` and `:94` (every form read) and `UnchangedSettingsSaveTests.cs:53` have 1 s wall-clock timeouts, F-0025's failure, and 4 of the 42 `GeneratedRegex` in the tests are `NonBacktracking` (codebase review)
+- [x] F-0278 Four admin success notices don't take focus (no `data-focus`) as the others do (U-31): `ConnectedApps.razor:10`, `Messages.razor:27` and `:35`, `Reset.razor:23` (codebase review; T-0213) — 2026-11-28, branch `fix/review-tidies`
+- [x] F-0279 Unused code: `PostList.razor` (no references, 0 % covered) and `DynamicHeading.razor`, which only it used, `.button-link` in `admin.css`, the `ContactPrivacyLink` string in both languages (codebase review) — 2026-11-28, branch `fix/review-tidies`
+- [x] F-0280 Test regexes against `tests/AGENTS.md`: `Forms.cs:89` and `:94` (every form read) and `UnchangedSettingsSaveTests.cs:53` have 1 s wall-clock timeouts, F-0025's failure, and 4 of the 42 `GeneratedRegex` in the tests are `NonBacktracking` (codebase review) — 2026-11-28, branch `fix/review-tidies`
 
 ## Open questions
 

@@ -8,7 +8,7 @@ internal static partial class Forms
 {
     /// <summary>Finds the antiforgery token a page's form carries: group 1 is its value.</summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"")]
+    [GeneratedRegex("name=\"__RequestVerificationToken\" value=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     public static partial Regex Token();
 
     /// <summary>
@@ -84,27 +84,29 @@ internal static partial class Forms
         return [.. fields.OrderBy(f => f.At).Select(f => new KeyValuePair<string, string>(f.Name, f.Value))];
     }
 
-    // Blazor writes an empty value as the bare attribute: value, not value="".
+    // Blazor writes an empty value as the bare attribute: value, not value="". Linear time and no
+    // wall-clock timeout, which a busy runner fired before (F-0025, F-0280); the character after
+    // the attribute is matched rather than looked ahead to, as NonBacktracking has no lookarounds.
     private static string? Attribute(string tag, string name) =>
-        Regex.Match(tag, $"\\s{name}(?:=\"([^\"]*)\")?(?=[\\s/>]|$)", RegexOptions.None, TimeSpan.FromSeconds(1)) is { Success: true } match
+        Regex.Match(tag, $"\\s{Regex.Escape(name)}(?:=\"([^\"]*)\")?(?:[\\s/>]|$)", RegexOptions.NonBacktracking) is { Success: true } match
             ? WebUtility.HtmlDecode(match.Groups[1].Value)
             : null;
 
     private static bool Flag(string tag, string name) =>
-        Regex.IsMatch(tag, $"\\s{name}(=\"[^\"]*\")?(?=[\\s/>]|$)", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Regex.IsMatch(tag, $"\\s{Regex.Escape(name)}(?:=\"[^\"]*\")?(?:[\\s/>]|$)", RegexOptions.NonBacktracking);
 
-    [GeneratedRegex("<input\\b[^>]*>")]
+    [GeneratedRegex("<input\\b[^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex Input();
 
-    [GeneratedRegex("<button\\b[^>]*>")]
+    [GeneratedRegex("<button\\b[^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex Button();
 
-    [GeneratedRegex("<textarea\\b([^>]*)>(.*?)</textarea>", RegexOptions.Singleline)]
+    [GeneratedRegex("<textarea\\b([^>]*)>(.*?)</textarea>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex TextArea();
 
-    [GeneratedRegex("<select\\b([^>]*)>(.*?)</select>", RegexOptions.Singleline)]
+    [GeneratedRegex("<select\\b([^>]*)>(.*?)</select>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex Select();
 
-    [GeneratedRegex("<option\\b([^>]*)>(.*?)</option>", RegexOptions.Singleline)]
+    [GeneratedRegex("<option\\b([^>]*)>(.*?)</option>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex Option();
 }

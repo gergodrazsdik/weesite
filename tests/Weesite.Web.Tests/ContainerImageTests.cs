@@ -23,9 +23,9 @@ internal sealed partial class ContainerImageTests
     public async Task Test_images_are_pinned_by_digest(string image) =>
         await Assert.That(PinnedByDigest().IsMatch(image)).IsTrue();
 
-    [GeneratedRegex("""RunAsEmulator\(.*?WithImageTag\("(?<tag>[^"]+)"\)\s*\.WithImageSHA256\("(?<digest>[0-9a-f]{64})"\)""", RegexOptions.Singleline)]
+    [GeneratedRegex("""RunAsEmulator\(.*?WithImageTag\("(?<tag>[^"]+)"\)\s*\.WithImageSHA256\("(?<digest>[0-9a-f]{64})"\)""", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex AppHostEmulator();
 
-    [GeneratedRegex("^[^@]+:[^@:/]+@sha256:[0-9a-f]{64}$")]
+    [GeneratedRegex("^[^@]+:[^@:/]+@sha256:[0-9a-f]{64}$", RegexOptions.NonBacktracking)]
     private static partial Regex PinnedByDigest();
 }

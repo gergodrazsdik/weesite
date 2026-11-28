@@ -72,6 +72,6 @@ internal sealed partial class HeadRequestTests(SharedSite shared)
         await Assert.That(head.Content.Headers.ContentType?.MediaType).IsEqualTo(get.Content.Headers.ContentType?.MediaType);
     }
 
-    [GeneratedRegex("property=\"og:image\" content=\"([^\"]+)\"")]
+    [GeneratedRegex("property=\"og:image\" content=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     private static partial Regex CardLink();
 }

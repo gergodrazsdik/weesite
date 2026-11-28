@@ -248,6 +248,6 @@ internal sealed partial class SeoTests(SharedSite shared)
 
     private static string JsonLdOf(string html) => JsonLdScript().Match(html).Groups[1].Value;
 
-    [GeneratedRegex("<script type=\"application/ld\\+json\">(.*?)</script>", RegexOptions.Singleline)]
+    [GeneratedRegex("<script type=\"application/ld\\+json\">(.*?)</script>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex JsonLdScript();
 }

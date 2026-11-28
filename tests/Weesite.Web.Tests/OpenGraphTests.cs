@@ -123,6 +123,6 @@ internal sealed partial class OpenGraphTests(SharedSite shared)
 
     private static string ImageUrl(string html) => OgImage().Match(html).Groups[1].Value;
 
-    [GeneratedRegex("<meta property=\"og:image\" content=\"([^\"]+)\"")]
+    [GeneratedRegex("<meta property=\"og:image\" content=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     private static partial Regex OgImage();
 }

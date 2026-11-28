@@ -72,6 +72,6 @@ internal sealed partial class AdminShellTests(SharedSite shared)
         return client;
     }
 
-    [GeneratedRegex("<a href=\"([^\"]+)\" aria-current=\"page\">")]
+    [GeneratedRegex("<a href=\"([^\"]+)\" aria-current=\"page\">", RegexOptions.NonBacktracking)]
     private static partial Regex Current();
 }

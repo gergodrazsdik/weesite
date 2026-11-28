@@ -50,7 +50,7 @@ internal sealed class UnchangedSettingsSaveTests
 
     // What the page said instead of saving.
     private static string Notice(string page) =>
-        System.Text.RegularExpressions.Regex.Match(page, "<p class=\"notice[^\"]*\"[^>]*>(.*?)</p>", System.Text.RegularExpressions.RegexOptions.Singleline, TimeSpan.FromSeconds(1)).Groups[1].Value;
+        System.Text.RegularExpressions.Regex.Match(page, "<p class=\"notice[^\"]*\"[^>]*>(.*?)</p>", System.Text.RegularExpressions.RegexOptions.Singleline | System.Text.RegularExpressions.RegexOptions.NonBacktracking).Groups[1].Value;
 
     private static Dictionary<string, DateTime> Stamps(string root) =>
         Directory.EnumerateFiles(Path.Combine(root, "settings")).ToDictionary(f => f, File.GetLastWriteTimeUtc);

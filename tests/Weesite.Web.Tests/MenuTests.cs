@@ -143,12 +143,12 @@ internal sealed partial class MenuTests
         return await client.PostAsync(new Uri("/admin/menu", UriKind.Relative), form);
     }
 
-    [GeneratedRegex("<nav class=\"site-menu\".*?</nav>", RegexOptions.Singleline)]
+    [GeneratedRegex("<nav class=\"site-menu\".*?</nav>", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex Nav();
 
-    [GeneratedRegex("<a href=\"([^\"]+)\"[^>]*>([^<]+)</a>")]
+    [GeneratedRegex("<a href=\"([^\"]+)\"[^>]*>([^<]+)</a>", RegexOptions.NonBacktracking)]
     private static partial Regex MenuLink();
 
-    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"")]
+    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"", RegexOptions.NonBacktracking)]
     private static partial Regex ETag();
 }

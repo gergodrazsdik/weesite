@@ -365,7 +365,7 @@ internal sealed partial class SettingsTests
         return await client.PostAsync(new Uri("/admin/settings", UriKind.Relative), form);
     }
 
-    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"")]
+    [GeneratedRegex("name=\"Form.ETag\" value=\"([^\"]*)\"", RegexOptions.NonBacktracking)]
     private static partial Regex ETag();
 
     private sealed class QuotedETags(IContentStore inner) : IContentStore

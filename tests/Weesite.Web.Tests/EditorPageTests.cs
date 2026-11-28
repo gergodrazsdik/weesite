@@ -885,16 +885,16 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         ("Status", "published"),
     ];
 
-    [GeneratedRegex("<input type=\"hidden\" name=\"(Form\\.[A-Za-z]+)\" value=\"([^\"]*)\"")]
+    [GeneratedRegex("<input type=\"hidden\" name=\"(Form\\.[A-Za-z]+)\" value=\"([^\"]*)\"", RegexOptions.NonBacktracking)]
     private static partial Regex Hidden();
 
     private static string Attribute(string tag, string name) =>
         Regex.Match(tag, $" {name}=\"([^\"]*)\"").Groups[1].Value;
 
-    [GeneratedRegex("<input [^>]*>")]
+    [GeneratedRegex("<input [^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex InputTag();
 
-    [GeneratedRegex("<textarea[^>]*name=\"Form\\.Body\"[^>]*>([^<]*)</textarea>")]
+    [GeneratedRegex("<textarea[^>]*name=\"Form\\.Body\"[^>]*>([^<]*)</textarea>", RegexOptions.NonBacktracking)]
     private static partial Regex Textarea();
 }
 

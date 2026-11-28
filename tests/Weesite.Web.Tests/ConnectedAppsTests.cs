@@ -157,6 +157,6 @@ internal sealed partial class ConnectedAppsTests
 
     private static string GrantId(string page) => GrantField().Match(page).Groups[1].Value;
 
-    [GeneratedRegex("name=\"grant\" value=\"([^\"]+)\"")]
+    [GeneratedRegex("name=\"grant\" value=\"([^\"]+)\"", RegexOptions.NonBacktracking)]
     private static partial Regex GrantField();
 }

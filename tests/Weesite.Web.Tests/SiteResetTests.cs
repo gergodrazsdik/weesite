@@ -389,9 +389,9 @@ internal sealed partial class SiteResetTests
         return client;
     }
 
-    [GeneratedRegex("""action="/admin/reset">\s*<input type="hidden" name="__RequestVerificationToken" value="([^"]+)" """)]
+    [GeneratedRegex("""action="/admin/reset">\s*<input type="hidden" name="__RequestVerificationToken" value="([^"]+)" """, RegexOptions.NonBacktracking)]
     private static partial Regex Token();
 
-    [GeneratedRegex("""name="part" value="([a-z-]+)" checked""")]
+    [GeneratedRegex("""name="part" value="([a-z-]+)" checked""", RegexOptions.NonBacktracking)]
     private static partial Regex TickedPart();
 }

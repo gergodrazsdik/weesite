@@ -99,14 +99,15 @@ internal sealed partial class ResourceTests
 
     private static string[] Placeholders(string text) => [.. Placeholder().Matches(text).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal)];
 
-    [GeneratedRegex(@"\{\d+\}")]
+    [GeneratedRegex(@"\{\d+\}", RegexOptions.NonBacktracking)]
     private static partial Regex Placeholder();
 
-    [GeneratedRegex(@"IStringLocalizer<(PublicResource|AdminResource)>")]
+    [GeneratedRegex(@"IStringLocalizer<(PublicResource|AdminResource)>", RegexOptions.NonBacktracking)]
     private static partial Regex Localizer();
 
     // Literal keys only (T["Key"] or T["Key", ...]), not prefixes (T["Token_" + name]); keys built
-    // at run time are checked by the pages' tests.
+    // at run time are checked by the pages' tests. Not NonBacktracking: it has no lookahead. It
+    // reads the repo's own Razor files, with no timeout to fire on a busy runner (F-0280).
     [GeneratedRegex(@"\bT\[""([A-Za-z][A-Za-z0-9_]*)""(?!\s*\+)")]
     private static partial Regex Key();
 }
