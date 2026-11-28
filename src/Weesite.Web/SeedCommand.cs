@@ -15,6 +15,22 @@ namespace Weesite.Web;
 /// </summary>
 internal static partial class SeedCommand
 {
+    /// <summary>
+    /// Adds the command's services: the content, without the web app's hosted services, and the
+    /// re-index queue (T-0212). The host starts for the telemetry alone, without which nothing
+    /// would reach Application Insights (F-0264).
+    /// </summary>
+    /// <param name="builder">The command's host builder.</param>
+    public static void Configure(HostApplicationBuilder builder)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.AddServiceDefaults();
+        builder.AddAzureBlobServiceClient("blobs");
+        builder.AddAzureQueueServiceClient("queues");
+        builder.Services.AddContentFromBlobs();
+        builder.Services.AddSingleton<QueueReindexRequests>();
+    }
+
     /// <summary>Runs the command.</summary>
     /// <param name="directory">The seed directory.</param>
     /// <param name="args">The rest of the command line.</param>
@@ -25,15 +41,7 @@ internal static partial class SeedCommand
         // log names the full path.
         directory = Path.GetFullPath(directory);
         var builder = Host.CreateApplicationBuilder(args);
-        builder.AddServiceDefaults();
-        builder.AddAzureBlobServiceClient("blobs");
-        builder.AddAzureQueueServiceClient("queues");
-        builder.Services.AddContentFromBlobs();
-        builder.Services.AddSingleton<QueueReindexRequests>();
-
-        // None of the web app's background services run here; the host starts for the telemetry
-        // alone, without which nothing would reach Application Insights (F-0264).
-        builder.Services.KeepOnlyTelemetryHostedServices();
+        Configure(builder);
         using var host = builder.Build();
         var services = host.Services;
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Weesite.SeedCommand");

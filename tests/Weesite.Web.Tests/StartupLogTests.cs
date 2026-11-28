@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Weesite.ServiceDefaults;
+using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -15,6 +15,7 @@ namespace Weesite.Web.Tests;
 internal sealed class StartupLogTests
 {
     private const string Starting = "-- the host starts";
+    private const string HealthChecks = "Microsoft.Extensions.Diagnostics.HealthChecks";
 
     [Test]
     public async Task Nothing_is_logged_before_the_host_starts()
@@ -39,29 +40,45 @@ internal sealed class StartupLogTests
         await Assert.That(lines.Skip(mark)).Contains(l => l.StartsWith("Weesite.Startup Warning: Site:BaseUrl isn't set", StringComparison.Ordinal));
     }
 
+    // The commands start their hosts for the telemetry alone: none of the web app's hosted
+    // services may come with the registrations they share with it (T-0212).
     [Test]
-    public async Task A_job_host_keeps_only_the_telemetrys_hosted_services()
+    public async Task The_reindex_jobs_host_runs_only_the_telemetrys_hosted_services() =>
+        await AssertOnlyTelemetry(ReindexJob.Configure);
+
+    [Test]
+    public async Task The_seed_commands_host_runs_only_the_telemetrys_hosted_services() =>
+        await AssertOnlyTelemetry(SeedCommand.Configure);
+
+    // Hosted services start in registration order: the content loads before anything else of the
+    // site's starts, the search warm-up among them (T-0212).
+    [Test]
+    public async Task The_sites_first_hosted_service_loads_the_content()
+    {
+        await using var site = new SiteFactory();
+        var ours = site.Services.GetServices<IHostedService>().Where(s => s.GetType().Assembly.GetName().Name!.StartsWith("Weesite.", StringComparison.Ordinal)).ToList();
+
+        await Assert.That(ours[0]).IsTypeOf<Weesite.Content.ContentLoader>();
+        await Assert.That(ours.Select(s => s.GetType().Name)).Contains("SearchWarmup");
+    }
+
+    private static async Task AssertOnlyTelemetry(Action<HostApplicationBuilder> configure)
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"] = "InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://127.0.0.1:9/";
-        builder.AddServiceDefaults();
-        builder.Services.AddHostedService<Idle>();
-        builder.Services.AddHostedService(_ => new Idle());
-
-        builder.Services.KeepOnlyTelemetryHostedServices();
+        builder.Configuration["ConnectionStrings:blobs"] = "UseDevelopmentStorage=true";
+        builder.Configuration["ConnectionStrings:queues"] = "UseDevelopmentStorage=true";
+        configure(builder);
         using var host = builder.Build();
-        var assemblies = host.Services.GetServices<IHostedService>().Select(s => s.GetType().Assembly.GetName().Name).ToList();
+        var assemblies = host.Services.GetServices<IHostedService>().Select(s => s.GetType().Assembly.GetName().Name ?? string.Empty).ToList();
 
         await Assert.That(assemblies).Contains("OpenTelemetry.Extensions.Hosting");
         await Assert.That(assemblies).Contains("Azure.Monitor.OpenTelemetry.Exporter");
-        await Assert.That(assemblies).DoesNotContain(typeof(Idle).Assembly.GetName().Name);
-    }
+        await Assert.That(assemblies.Where(a => !a.StartsWith("OpenTelemetry", StringComparison.Ordinal) && !a.StartsWith("Azure.Monitor", StringComparison.Ordinal) && a != HealthChecks)).IsEmpty();
 
-    private sealed class Idle : IHostedService
-    {
-        public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        // The health checks' publisher service comes with the service defaults; without a
+        // publisher it starts nothing.
+        await Assert.That(host.Services.GetServices<Microsoft.Extensions.Diagnostics.HealthChecks.IHealthCheckPublisher>()).IsEmpty();
     }
 
     // Marks where the host begins to start: StartingAsync runs before any hosted service's StartAsync.

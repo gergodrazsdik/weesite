@@ -18,6 +18,40 @@ namespace Weesite.Web.Admin;
 internal static class AdminEndpoints
 {
     /// <summary>
+    /// Adds what the admin needs beyond sign-in (T-0212): the editors and the audit log, the
+    /// invitations, media replacement, the backup import's staging, the import and the factory reset.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <param name="inMemory">Whether they're kept in memory (content from files) rather than in Table and Blob Storage.</param>
+    /// <returns>The same services.</returns>
+    public static IServiceCollection AddAdmin(this IServiceCollection services, bool inMemory)
+    {
+        if (inMemory)
+        {
+            services.AddSingleton<IEditorStore, MemoryEditorStore>();
+            services.AddSingleton<IAuditLog, MemoryAuditLog>();
+            services.AddSingleton<IImportStaging, MemoryImportStaging>();
+        }
+        else
+        {
+            services.AddSingleton<IEditorStore, TableEditorStore>();
+            services.AddSingleton<IAuditLog, TableAuditLog>();
+            services.AddSingleton<IImportStaging, BlobImportStaging>();
+        }
+
+        services.AddSingleton<EditorInvitations>();
+        services.AddSingleton<MediaReplacer>();
+        services.AddSingleton<MediaCount>();
+
+        // Importing a backup zip (T-0051), and the factory reset (T-0100).
+        services.AddSingleton<SiteImport>();
+        services.AddSingleton<ResetStores>();
+        services.AddSingleton<SiteReset>();
+        services.AddSingleton<RenderGate>();
+        return services;
+    }
+
+    /// <summary>
     /// Maps every <c>/admin</c> endpoint in one group that requires an editor's sign-in (T-0203,
     /// F-0277), so a new endpoint is protected unless it says otherwise: signing in and out do,
     /// and admin-only ones add <see cref="EditorClaims.AdminPolicy"/>. The pages are Razor

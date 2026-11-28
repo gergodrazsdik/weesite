@@ -45,6 +45,19 @@ public static class ContentServiceCollectionExtensions
         return services.AddContentCore();
     }
 
+    /// <summary>
+    /// Adds the web app's hosted services for the content (T-0212): the loader, which loads it once
+    /// at startup, and the reloader, which keeps it current. Hosted services start in registration
+    /// order, so the app adds these first; the commands load the content themselves.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    /// <returns>The same services.</returns>
+    public static IServiceCollection AddContentLoading(this IServiceCollection services)
+    {
+        services.AddHostedService(sp => sp.GetRequiredService<ContentLoader>());
+        return services.AddHostedService(sp => sp.GetRequiredService<ContentReloader>());
+    }
+
     private static IServiceCollection AddContentCore(this IServiceCollection services)
     {
         services.AddSingleton<ContentCatalogProvider>();
@@ -66,15 +79,14 @@ public static class ContentServiceCollectionExtensions
             return highlighter;
         });
         services.AddSingleton<MarkdownRenderer>();
-        // The loader runs once at startup (a hosted service), then the reloader keeps it current.
+        // The loader runs once at startup, then the reloader keeps it current: hosted services,
+        // added by AddContentLoading.
         services.AddSingleton<ContentLoader>();
-        services.AddHostedService(sp => sp.GetRequiredService<ContentLoader>());
         services.AddSingleton<ContentReloader>();
         services.AddSingleton<ContentEditor>();
         services.AddSingleton<Media.MediaLibrary>();
         services.AddSingleton<AuthorProfiles>();
         services.AddSingleton<SiteSettingsEditor>();
-        services.AddHostedService(sp => sp.GetRequiredService<ContentReloader>());
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton(sp => VersionRetention.From(sp.GetRequiredService<IConfiguration>()));
         return services;

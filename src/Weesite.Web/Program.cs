@@ -10,6 +10,7 @@ using Weesite.Web.Agents;
 using Weesite.Web.Agents.OAuth;
 using Weesite.Web.Analytics;
 using Weesite.Web.Components;
+using Weesite.Web.Email;
 using Weesite.Web.OpenGraph;
 using Weesite.Web.Seo;
 using Weesite.Web.Theming;
@@ -85,6 +86,11 @@ if (builder.Configuration["KeyVault:Uri"] is { Length: > 0 } vaultUri)
 
 builder.Services.AddSingleton<SecretsGate>();
 
+// The content loads at startup and reloads when it changes (ADR 0002): the first hosted services,
+// so the others start with it loaded. The commands share the content's registrations but not
+// these, and run no hosted services but the telemetry's (T-0212).
+builder.Services.AddContentLoading();
+
 // Content from a directory (tests: Content:Path) or from Blob Storage (Aspire and Azure: the
 // "blobs" connection, Entra ID through the managed identity). It loads at startup (ADR 0002).
 // The editors and the audit log live in Table Storage beside it ("tables"); with content from
@@ -93,8 +99,8 @@ var contentPath = builder.Configuration["Content:Path"];
 if (!string.IsNullOrWhiteSpace(contentPath))
 {
     builder.Services.AddContentFromFiles(contentPath);
-    builder.Services.AddSingleton<IEditorStore, MemoryEditorStore>();
-    builder.Services.AddSingleton<IAuditLog, MemoryAuditLog>();
+    builder.Services.AddAdmin(inMemory: true);
+    builder.AddWeesiteMcp(inMemory: true);
     builder.Services.AddOAuthServer(inMemory: true);
     builder.Services.AddPageViews(inMemory: true);
     builder.Services.AddVisitorInput(builder.Configuration, inMemory: true);
@@ -102,8 +108,6 @@ if (!string.IsNullOrWhiteSpace(contentPath))
     builder.Services.AddContactForm(inMemory: true);
     builder.Services.AddReactions(inMemory: true);
     builder.Services.AddComments(inMemory: true);
-    builder.Services.AddSingleton<IImportStaging, MemoryImportStaging>();
-    builder.Services.AddSingleton<IUploadStaging, MemoryUploadStaging>();
     builder.Services.AddSingleton<ISiteFiles>(new FileSiteFiles(contentPath));
     builder.Services.AddSingleton<InProcessReindexRequests>();
     builder.Services.AddSingleton<IReindexRequests>(services => services.GetRequiredService<InProcessReindexRequests>());
@@ -113,8 +117,8 @@ else
     builder.AddAzureBlobServiceClient("blobs", settings => settings.Credential = credential);
     builder.AddAzureTableServiceClient("tables", settings => settings.Credential = credential);
     builder.Services.AddContentFromBlobs();
-    builder.Services.AddSingleton<IEditorStore, TableEditorStore>();
-    builder.Services.AddSingleton<IAuditLog, TableAuditLog>();
+    builder.Services.AddAdmin(inMemory: false);
+    builder.AddWeesiteMcp(inMemory: false);
     builder.Services.AddOAuthServer(inMemory: false);
     builder.Services.AddPageViews(inMemory: false);
     builder.Services.AddVisitorInput(builder.Configuration, inMemory: false);
@@ -122,8 +126,6 @@ else
     builder.Services.AddContactForm(inMemory: false);
     builder.Services.AddReactions(inMemory: false);
     builder.Services.AddComments(inMemory: false);
-    builder.Services.AddSingleton<IImportStaging, BlobImportStaging>();
-    builder.Services.AddSingleton<IUploadStaging, BlobUploadStaging>();
     builder.Services.AddSingleton<IVectorStore, BlobVectorStore>();
     builder.Services.AddSingleton<ISiteFiles, BlobSiteFiles>();
 
@@ -147,15 +149,13 @@ else
     builder.Services.AddHostedService<UnwrappedKeyRevoker>();
 }
 
-// Importing a backup zip (T-0051), and the factory reset (T-0100).
-builder.Services.AddSingleton<SiteImport>();
-builder.Services.AddSingleton<ResetStores>();
-builder.Services.AddSingleton<SiteReset>();
-builder.Services.AddSingleton<RenderGate>();
-
 // Search: an in-memory index of the content, built at startup after the content loads; on
 // keywords alone while the model is still loading (ADR 0012).
 builder.Services.AddSearch(embedder);
+builder.Services.AddSearchWarmup();
+
+// Mail: editor invitations, the contact form's digests (ADR 0010).
+builder.Services.AddEmail();
 
 // /health reports ready only once the content and the search index are (T-0054).
 builder.Services.AddReadinessChecks();
@@ -178,38 +178,6 @@ builder.Services.Configure<Microsoft.Extensions.WebEncoders.WebEncoderOptions>(o
 // Open Graph images: generated cards render on first request and stay in memory.
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<OpenGraphImages>();
-
-// MCP for agents, stateless Streamable HTTP: read-only content tools for anyone at /mcp, and
-// the editor tools at /mcp/editor for apps an editor allowed (ADR 0007). Each request gets its
-// own options, so each endpoint keeps only its own tools, and the editor's skills (T-0199) and
-// file uploads (T-0200).
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddMcpServer()
-    .WithHttpTransport(options =>
-    {
-        options.Stateless = true;
-        options.ConfigureSessionOptions = (context, server, _) =>
-        {
-            var editor = context.Request.Path.StartsWithSegments(AuthorizationRequests.ResourcePath, StringComparison.OrdinalIgnoreCase);
-            AgentIdentity.Describe(server, context, editor);
-            EditorSkills.KeepFor(server, editor);
-            MediaFileUploadsRegistration.AdvertiseFor(server, editor);
-            foreach (var tool in server.ToolCollection?.ToArray() ?? [])
-            {
-                if ((EditorTools.Names.Contains(tool.ProtocolTool.Name) || tool.ProtocolTool.Name == MediaFileUploads.ToolName) != editor)
-                {
-                    server.ToolCollection!.Remove(tool);
-                }
-            }
-
-            return Task.CompletedTask;
-        };
-    })
-    .WithTools<ContentTools>()
-    .WithTools<EditorTools>()
-    .WithTools<CommentTools>()
-    .WithEditorSkills(builder.Environment.ContentRootPath)
-    .WithMediaFileUploads();
 
 // Absolute URLs: Site:BaseUrl (a deployment's canonical domain) or the request's origin.
 builder.Services.AddSingleton<SiteUrls>();
@@ -323,10 +291,7 @@ app.MapAgentText();
 app.MapVisitorChallenge();
 app.MapReactions();
 app.MapComments();
-app.MapMcp(AuthorizationRequests.ResourcePath).RequireAuthorization(EditorBearerHandler.Policy).RequireCors(OAuthEndpoints.McpCorsPolicy);
-app.MapMcp("/mcp");
-MediaUploads.Map(app);
-MediaFileUploads.Map(app);
+app.MapWeesiteMcp();
 app.MapOAuthServer();
 app.MapAdmin();
 app.MapRazorComponents<App>();

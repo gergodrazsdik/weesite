@@ -586,8 +586,7 @@ public sealed class EmbedderStart
 public static class SearchServiceCollectionExtensions
 {
     /// <summary>
-    /// Adds the search index. Call after the content source is added: the index is built at
-    /// startup, once the content has loaded (hosted services start in registration order).
+    /// Adds the search index; <see cref="AddSearchWarmup"/> builds it at startup.
     /// </summary>
     /// <param name="services">The services.</param>
     /// <param name="start">The model's load, when the app started it before building the host (ADR 0012); otherwise it starts when the embedder is first asked for.</param>
@@ -616,9 +615,18 @@ public static class SearchServiceCollectionExtensions
         services.AddSingleton<SearchIndexProvider>();
         services.AddSingleton<Reindexer>();
         services.AddSingleton<HybridSearch>();
-        services.AddHostedService<SearchWarmup>();
         return services;
     }
+
+    /// <summary>
+    /// Adds the warm-up that builds the index at startup: the web app's, not the re-index job's,
+    /// which builds what it needs itself (T-0212). Call after the content's loader is added: the
+    /// index is built once the content has loaded (hosted services start in registration order).
+    /// </summary>
+    /// <param name="services">The services, after <see cref="AddSearch"/>.</param>
+    /// <returns>The same services.</returns>
+    public static IServiceCollection AddSearchWarmup(this IServiceCollection services) =>
+        services.AddHostedService<SearchWarmup>();
 }
 
 /// <summary>Log messages of search.</summary>

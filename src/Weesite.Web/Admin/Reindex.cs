@@ -143,22 +143,30 @@ internal static partial class ReindexJob
     /// </summary>
     public static readonly TimeSpan RunTimeout = TimeSpan.FromMinutes(30);
 
-    /// <summary>Runs the job.</summary>
-    /// <param name="args">The command line after <c>reindex</c>.</param>
-    /// <returns>The exit code.</returns>
-    public static async Task<int> RunAsync(string[] args)
+    /// <summary>
+    /// Adds the job's services: the content and search, without the web app's hosted services
+    /// (T-0212). The host starts for the telemetry alone, without which nothing would reach
+    /// Application Insights (F-0264).
+    /// </summary>
+    /// <param name="builder">The job's host builder.</param>
+    public static void Configure(HostApplicationBuilder builder)
     {
-        var builder = Host.CreateApplicationBuilder(args);
+        ArgumentNullException.ThrowIfNull(builder);
         builder.AddServiceDefaults();
         builder.AddAzureBlobServiceClient("blobs");
         builder.AddAzureQueueServiceClient("queues");
         builder.Services.AddContentFromBlobs();
         builder.Services.AddSingleton<IVectorStore, BlobVectorStore>();
         builder.Services.AddSearch();
+    }
 
-        // None of the web app's background services run here; the host starts for the telemetry
-        // alone, without which nothing would reach Application Insights (F-0264).
-        builder.Services.KeepOnlyTelemetryHostedServices();
+    /// <summary>Runs the job.</summary>
+    /// <param name="args">The command line after <c>reindex</c>.</param>
+    /// <returns>The exit code.</returns>
+    public static async Task<int> RunAsync(string[] args)
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+        Configure(builder);
         using var host = builder.Build();
         var services = host.Services;
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger("Weesite.ReindexJob");
