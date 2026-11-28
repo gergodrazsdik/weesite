@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0227, F-0281, Q-0013.
+Next free IDs: T-0228, F-0281, Q-0013.
 
 ## Now
 
@@ -90,6 +90,7 @@ Next free IDs: T-0227, F-0281, Q-0013.
 - [ ] T-0224 Shared frontend modules and components (Q-0010): a dialog helper (9 modules open a `<dialog>`), `ws-tag-input.js` out of `editor-form.js`, one copy module (4 use the clipboard), the status line and stored JSON helpers; the dialogs' markup as Razor `<template>`s with T-0222 (the dialog helper after T-0226, as Lit would change how dialogs are built)
 - [ ] T-0225 An import map (F-0273): ASP.NET's `<ImportMap>` maps every module to its fingerprinted address, so imported modules are cached as long as the page scripts; its SHA-256 in the CSP's `script-src`, computed at startup from the same map, with a test that they match (a wrong hash blocks every script); `<link rel="modulepreload">` with fingerprinted addresses for the modules a page's script imports, so a first visit fetches a chain such as `comments.js` → `visitor-proof.js` → `visitor-proof-kdf.js` at once instead of one after another; `AGENTS.md` true again (maintainer, 2026-11-28)
 - [ ] T-0226 A Lit trial for the admin (Q-0010): `ws-media-picker` in Lit 3 without shadow DOM, compared with today's for lines, readability, the browser tests and accessibility; Lit (about 7.4 KB gzipped, four packages) in a `package.json` and `package-lock.json` that Dependabot watches with the 7-day cooldown, its runtime files committed under `wwwroot/lib/` by `just vendor`, and a lint check that they match the lockfile, so `dotnet build` needs no Node; the import map from T-0225. Then the maintainer decides whether the larger admin components move to Lit (maintainer, 2026-11-28)
+- [ ] T-0227 Look into CodeQL's time on pull requests: GitHub's default setup (`scripts/github-settings.sh`: actions and C#, plus Rust, which GitHub detects) takes about 3 minutes for C# and 3 for Rust on every PR, docs-only ones too, and `just merge` waits for every check, not only the required ones (`scripts/ff-merge.sh`). Compare: an advanced-setup workflow that skips PRs touching only docs and Markdown and scans Rust only when `native/` changes, with a full scan on `main` and a weekly schedule so no alert is missed; C#'s build mode; what each costs in alerts, upkeep and the settings script and its check (maintainer, 2026-11-28)
 
 ## Findings
 
