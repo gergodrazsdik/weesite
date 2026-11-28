@@ -100,6 +100,17 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         await Assert.That(page).DoesNotContain("rel=\"modulepreload\" href=\"/visitor-proof");
     }
 
+    [Test]
+    public async Task The_web_root_has_no_package_manifest_for_the_dependency_graph_to_read()
+    {
+        // F-0282: a vendored package.json put Lit's devDependencies (esbuild) in GitHub's dependency
+        // graph, as though the site used them: a false alert, and a failing security update.
+        var web = Path.Combine(Weesite.Tests.RepoPaths.Root, "src", "Weesite.Web", "wwwroot");
+
+        await Assert.That(Directory.EnumerateFiles(web, "package*.json", SearchOption.AllDirectories)).IsEmpty();
+        await Assert.That(Directory.EnumerateFiles(Path.Combine(web, "lib"), "exports.json", SearchOption.AllDirectories).Count()).IsEqualTo(4);
+    }
+
     [GeneratedRegex("""<script type="importmap">(.*?)</script>""", RegexOptions.Singleline | RegexOptions.NonBacktracking)]
     private static partial Regex ImportMap();
 }

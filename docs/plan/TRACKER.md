@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0282, Q-0013.
+Next free IDs: T-0229, F-0283, Q-0013.
 
 ## Now
 
@@ -128,6 +128,7 @@ Next free IDs: T-0229, F-0282, Q-0013.
 - [x] F-0279 Unused code: `PostList.razor` (no references, 0 % covered) and `DynamicHeading.razor`, which only it used, `.button-link` in `admin.css`, the `ContactPrivacyLink` string in both languages (codebase review) — 2026-11-28, branch `fix/review-tidies`
 - [x] F-0280 Test regexes against `tests/AGENTS.md`: `Forms.cs:89` and `:94` (every form read) and `UnchangedSettingsSaveTests.cs:53` have 1 s wall-clock timeouts, F-0025's failure, and 4 of the 42 `GeneratedRegex` in the tests are `NonBacktracking` (codebase review) — 2026-11-28, branch `fix/review-tidies`
 - [x] F-0281 The admin's scripts were never cached: the admin's headers put `no-store` on every `/admin` response, its static scripts under `/admin/` too, and `no-store` outweighs their year-long caching, so each admin page downloaded them again (found working on T-0225) — 2026-11-28, branch `feat/import-map`
+- [x] F-0282 A Dependabot security update failed, and a medium alert opened, on esbuild in `src/Weesite.Web/wwwroot/lib/@lit/reactive-element/package.json`: GitHub's dependency graph read the vendored manifests' devDependencies as the site's (T-0226). `just vendor` writes an `exports.json` (name, version, exports) instead, which the import map reads, and a test keeps package manifests out of the web root (maintainer, 2026-11-28) — 2026-11-28, branch `fix/vendored-manifests`
 
 ## Open questions
 

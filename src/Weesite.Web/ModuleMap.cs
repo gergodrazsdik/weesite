@@ -175,13 +175,14 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         return found;
     }
 
-    // The vendored packages in lib/, by name, with what their package.json exports.
+    // The vendored packages in lib/, by name, with what they export: exports.json, which
+    // scripts/vendor.sh writes from each package.json (F-0282).
     private static Dictionary<string, Package> Packages(IFileProvider files)
     {
         var packages = new Dictionary<string, Package>(StringComparer.Ordinal);
         foreach (var folder in Folders(files, Lib.TrimEnd('/')))
         {
-            if (Read(files, folder + "/package.json") is not { } json)
+            if (Read(files, folder + "/exports.json") is not { } json)
             {
                 continue;
             }
@@ -263,7 +264,7 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
 
     private sealed record Import(string Specifier, string File);
 
-    // A vendored package: its name, its folder in the web root, and its package.json's exports.
+    // A vendored package: its name, its folder in the web root, and its exports.
     private sealed record Package(string Name, string Folder, JsonElement Exports)
     {
         // The file a subpath (".", "./directives/repeat.js") means, for a browser: the export's

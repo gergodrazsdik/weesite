@@ -1,9 +1,11 @@
 #!/bin/bash
 # Copy the browser packages package.json pins into the web root, as they come: no bundler, the
 # import map finds them (T-0226). Each package's production modules go to
-# src/Weesite.Web/wwwroot/lib/<package>/ with its package.json and licence; its Node and
-# development builds, types and source maps stay out. Installed from package-lock.json into a
-# temporary folder with `npm ci --ignore-scripts`, so nothing a package ships runs here.
+# src/Weesite.Web/wwwroot/lib/<package>/ with its licence and an exports.json: the name, version and
+# exports of its package.json, which the import map reads. Not the package.json itself: GitHub's
+# dependency graph would read its devDependencies as the site's (F-0282). Its Node and development
+# builds, types and source maps stay out. Installed from package-lock.json into a temporary folder
+# with `npm ci --ignore-scripts`, so nothing a package ships runs here.
 #
 # Usage:
 #   scripts/vendor.sh          write wwwroot/lib/ from the lockfile (`just vendor`)
@@ -46,12 +48,14 @@ for package in "${packages[@]}"; do
   fi
   (
     cd "$from"
-    find . -type f \( -name '*.js' -o -name package.json -o -name 'LICENSE*' \) \
+    find . -type f \( -name '*.js' -o -name 'LICENSE*' \) \
       -not -path '*/development/*' -not -path './node/*' -not -path './node_modules/*' -not -name '*.d.ts' -print0
   ) | while IFS= read -r -d '' file; do
     mkdir -p "$out/$package/$(dirname "$file")"
     cp "$from/$file" "$out/$package/$file"
   done
+  node -e 'const m = require(process.argv[1]); process.stdout.write(JSON.stringify({ name: m.name, version: m.version, exports: m.exports }, null, 2) + "\n");' \
+    "$from/package.json" >"$out/$package/exports.json"
 done
 
 if [ "$check" = 1 ]; then
