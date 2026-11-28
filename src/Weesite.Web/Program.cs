@@ -223,6 +223,7 @@ builder.Services.AddHostedService(s => s.GetRequiredService<ScheduledPublishing>
 builder.Services.AddHsts(options => options.MaxAge = TimeSpan.FromDays(365));
 builder.Services.AddRateLimits(builder.Configuration);
 builder.Services.AddPerformance();
+builder.Services.AddSingleton<ModuleMap>();
 builder.Services.AddClientAddress(builder.Configuration);
 
 var app = builder.Build();

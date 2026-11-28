@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Weesite.Web.Tests;
 
@@ -20,12 +21,16 @@ internal sealed class SecurityHeaderTests(SharedSite shared)
 
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
 
-        await Assert.That(Header(response, "Content-Security-Policy")).IsEqualTo(SecurityHeaders.ContentSecurityPolicy);
+        await Assert.That(Header(response, "Content-Security-Policy")).IsEqualTo(Policy(SecurityHeaders.ContentSecurityPolicy));
         await Assert.That(Header(response, "X-Content-Type-Options")).IsEqualTo("nosniff");
         await Assert.That(Header(response, "Referrer-Policy")).IsEqualTo("strict-origin-when-cross-origin");
         await Assert.That(Header(response, "Permissions-Policy")).Contains("camera=()");
         await Assert.That(Header(response, "Cross-Origin-Opener-Policy")).IsEqualTo("same-origin");
     }
+
+    // A policy as sent: with the import map's hash, the one inline script it allows (T-0225).
+    private string Policy(string policy) =>
+        shared.Factory.Services.GetRequiredService<ModuleMap>().Allow(policy);
 
     [Test]
     public async Task The_policy_forbids_inline_code_framing_and_plugins()
@@ -52,9 +57,9 @@ internal sealed class SecurityHeaderTests(SharedSite shared)
         using var other = await client.GetAsync(new Uri("/admin/sign-in-other", UriKind.Relative));
 
         await Assert.That(slash.StatusCode).IsEqualTo(System.Net.HttpStatusCode.OK);
-        await Assert.That(Header(slash, "Content-Security-Policy")).IsEqualTo(SecurityHeaders.SignInContentSecurityPolicy);
-        await Assert.That(Header(other, "Content-Security-Policy")).IsEqualTo(SecurityHeaders.ContentSecurityPolicy);
-        await Assert.That(Header(signIn, "Content-Security-Policy")).IsEqualTo(SecurityHeaders.SignInContentSecurityPolicy);
+        await Assert.That(Header(slash, "Content-Security-Policy")).IsEqualTo(Policy(SecurityHeaders.SignInContentSecurityPolicy));
+        await Assert.That(Header(other, "Content-Security-Policy")).IsEqualTo(Policy(SecurityHeaders.ContentSecurityPolicy));
+        await Assert.That(Header(signIn, "Content-Security-Policy")).IsEqualTo(Policy(SecurityHeaders.SignInContentSecurityPolicy));
         await Assert.That(SecurityHeaders.SignInContentSecurityPolicy).Contains("form-action 'self' https://login.microsoftonline.com https://accounts.google.com;");
     }
 

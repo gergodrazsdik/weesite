@@ -16,7 +16,7 @@ token on every page would make every public page uncacheable (F-0032). *@
     <button type="submit" name="mode" value="dark" aria-pressed="@Pressed("dark")" title="@Text("ThemeDark")"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"></path></svg><span class="visually-hidden">@Text("ThemeDark")</span></button>
 </form>
 </ws-theme-switch>
-<script type="module" src="/@Assets["theme-switch.js"]"></script>
+<ModuleScript Src="theme-switch.js" />
 
 @code {
     /// <summary>Gets or sets whether the switch is the admin's, labelled in the admin's language.</summary>

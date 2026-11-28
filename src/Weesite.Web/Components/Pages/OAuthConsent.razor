@@ -127,8 +127,8 @@
         }
 
         // The decision's redirect to the app is checked against form-action too.
-        context.Response.Headers.ContentSecurityPolicy =
-            SecurityHeaders.WithFormAction(AuthorizationRequests.FormActionSource(RedirectUri!));
+        context.Response.Headers.ContentSecurityPolicy = context.RequestServices.GetRequiredService<ModuleMap>()
+            .Allow(SecurityHeaders.WithFormAction(AuthorizationRequests.FormActionSource(RedirectUri!)));
     }
 
     // What the app may do (F-0070): the value posted, its title and what it allows.

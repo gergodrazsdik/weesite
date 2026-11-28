@@ -133,6 +133,8 @@ Measured on the earlier 24-post sample, so expect somewhat more with a larger si
 
 ## Blazor static SSR and the admin
 
+- The scripts' import map (`ModuleMap`, T-0225) has keys from the site's root (`/visitor-proof.js`), as a module's `./visitor-proof.js` resolves there. ASP.NET's `ImportMap` writes `./name.js` keys, which resolve against each page's path without a `<base>`, and a `<base>` would change every relative link and `#anchor`. The map is the one inline script: the CSP allows its SHA-256, and the page and the header take the text from the same singleton, so they can't disagree. It maps only the site's own scripts, not `_framework/` (Development's hot reload script). A worker isn't mapped: import maps don't reach workers.
+- A test host serves static files from the build's asset manifest, which says `no-cache`; only the published app's says `max-age=31536000, immutable`, so tests can check only that nothing adds `no-store`. The admin's headers had put `no-store` on its static scripts under `/admin/`, and `no-store` wins over the year's caching (F-0281).
 - There's no `<base href>`: with it, `#section` resolved to `/#section`, and the skip link, "On this page" and footnotes went to the home page. Asset URLs are absolute instead (F-0040).
 - Save in the `EditForm`'s `OnSubmit` ([AGENTS.md](../AGENTS.md#code-principles)). A plain-text 400 after a save that went through looks like an antiforgery rejection, but came from navigating before the form had rendered (F-0044, F-0046).
 - The forms validate on the server (`FieldError`) plus the browser's own checks (`required`, `pattern`, `maxlength`). Blazor's client-side validation would need `DataAnnotationsValidator` and its script, which the site doesn't load (T-0122).

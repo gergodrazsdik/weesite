@@ -16,20 +16,20 @@ else if (Item is { } post)
     <PageMeta Title="@post.Title" Item="post" />
 
     <PostArticle Item="post" Contents="Contents" Related="Related" Older="Older" Newer="Newer" ShareUrl="@ShareUrl" ShowReactions="@Content.Current.Site.Reactions" ShowComments="true" />
-    <script type="module" src="/@Assets["copy-code.js"]"></script>
-    <script type="module" src="/@Assets["article.js"]"></script>
-    <script type="module" src="/@Assets["share.js"]"></script>
+    <ModuleScript Src="copy-code.js" />
+    <ModuleScript Src="article.js" />
+    <ModuleScript Src="share.js" />
     @if (Content.Current.Site.Reactions)
     {
-        <script type="module" src="/@Assets["reactions.js"]"></script>
+        <ModuleScript Src="reactions.js" />
     }
     @if (Content.Current.Site.Comments && !post.CommentsClosed)
     {
-        <script type="module" src="/@Assets["comments.js"]"></script>
+        <ModuleScript Src="comments.js" />
     }
     @if (Contents.Count >= PostContents.Minimum)
     {
-        <script type="module" src="/@Assets["post-contents.js"]"></script>
+        <ModuleScript Src="post-contents.js" />
     }
 }
 

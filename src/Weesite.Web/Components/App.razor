@@ -1,5 +1,6 @@
 @using Weesite.Web.Theming
 @inject ContentCatalogProvider Content
+@inject ModuleMap Modules
 
 @* The document shell. Static server rendering only: no blazor.web.js, so every page is plain HTML
 and works without JavaScript (scripts may only enhance). No inline scripts or styles (strict CSP).
@@ -9,6 +10,12 @@ The visitor's theme choice is rendered from the first byte (data-theme), so ther
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    @* Before any module script: the imported modules at their fingerprinted addresses (T-0225).
+    The one inline script, allowed by its hash; its text is exactly ModuleMap.Json. *@
+    @if (Modules.Json.Length > 0)
+    {
+        <script type="importmap">@((MarkupString)Modules.Json)</script>
+    }
     @* The site's favicon, else its logo, when Site settings has one (T-0116, T-0118), otherwise Weesite's. *@
     @if (SiteLogo.FaviconName(Content.Current.Site) is { } logo)
     {
@@ -44,7 +51,7 @@ The visitor's theme choice is rendered from the first byte (data-theme), so ther
 <body>
     <Routes />
     @* A form that posts goes once, until the next page arrives (F-0201). *@
-    <script type="module" src="/@Assets["submit-once.js"]"></script>
+    <ModuleScript Src="submit-once.js" />
 </body>
 </html>
 

@@ -60,7 +60,14 @@ internal static class AdminEndpoints
             if (context.Request.Path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase))
             {
                 context.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
-                context.Response.Headers[HeaderNames.CacheControl] = "no-store";
+
+                // The admin's scripts (wwwroot/admin/) are static files at fingerprinted addresses,
+                // public like the rest: their own year-long caching stands. With no-store beside it,
+                // every admin page downloaded them again (F-0281).
+                if (context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.StaticAssets.StaticAssetDescriptor>() is null)
+                {
+                    context.Response.Headers[HeaderNames.CacheControl] = "no-store";
+                }
                 if (!IsAllowedDestination(context.Request.Headers["Sec-Fetch-Dest"]))
                 {
                     context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodePagesFeature>()?.Enabled = false;

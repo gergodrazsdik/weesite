@@ -198,7 +198,7 @@ else if (NameOf(Uploaded) is { } name && All.FirstOrDefault(f => f.Name == name)
 </section>
 @* Says what a Copy button did, for screen readers (F-0117). *@
 <p id="copy-status" class="visually-hidden" role="status"></p>
-<script type="module" src="/@Assets["admin/media-page.js"]"></script>
+<ModuleScript Src="admin/media-page.js" />
 
 @code {
     /// <summary>Gets or sets the name of the file just uploaded.</summary>

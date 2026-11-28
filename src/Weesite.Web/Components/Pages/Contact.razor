@@ -87,7 +87,7 @@ response no-store, so the cache never keeps it. *@
             </EditForm>
         </section>
     </div>
-    <script type="module" src="/@Assets["contact-form.js"]"></script>
+    <ModuleScript Src="contact-form.js" />
 }
 else if (Gone)
 {
@@ -99,8 +99,8 @@ else if (Page is { } contentPage)
     <PageMeta Title="@contentPage.Title" Item="contentPage" />
 
     <PageArticle Item="contentPage" Url="@(HttpContext is { } context ? Urls.Origin(context.Request) + Weesite.Web.Seo.ContentUrls.PathOf(contentPage) : null)" />
-    <script type="module" src="/@Assets["copy-code.js"]"></script>
-    <script type="module" src="/@Assets["article.js"]"></script>
+    <ModuleScript Src="copy-code.js" />
+    <ModuleScript Src="article.js" />
 }
 
 @code {

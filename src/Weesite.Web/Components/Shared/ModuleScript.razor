@@ -1,0 +1,16 @@
+@inject ModuleMap Modules
+
+@* A page's module script at its fingerprinted address, with what it imports preloaded at theirs
+(T-0225): a first visit fetches the chain at once, not one module after another. The import map in
+App.razor sends the script's own imports to the same addresses. *@
+@foreach (var preload in Modules.PreloadsOf(Src))
+{
+    <link rel="modulepreload" href="@preload" />
+}
+<script type="module" src="/@Assets[Src]"></script>
+
+@code {
+    /// <summary>Gets or sets the script's file in the web root, such as <c>comments.js</c>.</summary>
+    [Parameter, EditorRequired]
+    public string Src { get; set; } = "";
+}

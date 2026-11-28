@@ -5,15 +5,15 @@ and the apps' preview links (T-0187). The page puts its notice above it. *@
     <PostArticle Item="Item" Contents="Contents" />
     @if (Contents.Count >= PostContents.Minimum)
     {
-        <script type="module" src="/@Assets["post-contents.js"]"></script>
+        <ModuleScript Src="post-contents.js" />
     }
 }
 else
 {
     <PageArticle Item="Item" />
 }
-<script type="module" src="/@Assets["copy-code.js"]"></script>
-<script type="module" src="/@Assets["article.js"]"></script>
+<ModuleScript Src="copy-code.js" />
+<ModuleScript Src="article.js" />
 
 @code {
     /// <summary>Gets or sets the item.</summary>

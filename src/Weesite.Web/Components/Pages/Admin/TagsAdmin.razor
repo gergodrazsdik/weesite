@@ -67,7 +67,7 @@
     </EditForm>
     @* Save before going to another page: a page's changes go with its own Save. *@
     <AdminPager Total="TagCount" PageSize="PageSize" Current="CurrentPage" Href="@(page => Paging.With("/admin/tags", page))" />
-    <script type="module" src="/@Assets["admin/tag-colours.js"]"></script>
+    <ModuleScript Src="admin/tag-colours.js" />
 }
 
 @code {

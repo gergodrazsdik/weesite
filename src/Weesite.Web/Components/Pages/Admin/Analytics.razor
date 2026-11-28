@@ -45,7 +45,7 @@ and the lists as tabs (T-0145). Without JavaScript, the report's own address sho
     <div class="skeleton skeleton-list" aria-hidden="true"></div>
     <noscript><p><a href="/admin/analytics/report?days=@Days">@T["AnalyticsWithoutScript"]</a></p></noscript>
 </section>
-<script type="module" src="/@Assets["admin/analytics.js"]"></script>
+<ModuleScript Src="admin/analytics.js" />
 
 @code {
     private static IReadOnlyList<int> Ranges => Weesite.Web.Analytics.AnalyticsData.Ranges;

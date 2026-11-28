@@ -13,8 +13,8 @@ else if (Item is { } item)
     <PageMeta Title="@item.Title" Item="item" />
 
     <PageArticle Item="item" Url="@(HttpContext is { } context ? Urls.Origin(context.Request) + Weesite.Web.Seo.ContentUrls.PathOf(item) : null)" />
-    <script type="module" src="/@Assets["copy-code.js"]"></script>
-    <script type="module" src="/@Assets["article.js"]"></script>
+    <ModuleScript Src="copy-code.js" />
+    <ModuleScript Src="article.js" />
 }
 
 @code {

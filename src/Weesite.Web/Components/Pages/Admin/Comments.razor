@@ -166,7 +166,7 @@ else
     <AdminPager Total="Total" PageSize="PageSize" Current="CurrentPage" Href="@(page => Paging.With($"/admin/comments?tab={Tab}", page))" />
     @if (Bulk)
     {
-        <script type="module" src="/@Assets["admin/comments-bulk.js"]"></script>
+        <ModuleScript Src="admin/comments-bulk.js" />
     }
 }
 

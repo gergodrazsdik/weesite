@@ -49,9 +49,11 @@ internal static class SecurityHeaders
         app.Use(async (context, next) =>
         {
             var headers = context.Response.Headers;
-            headers[HeaderNames.ContentSecurityPolicy] = IsSignIn(context.Request.Path)
+
+            // With the import map's hash: the map is the one inline script (T-0225).
+            headers[HeaderNames.ContentSecurityPolicy] = context.RequestServices.GetRequiredService<ModuleMap>().Allow(IsSignIn(context.Request.Path)
                 ? SignInContentSecurityPolicy
-                : ContentSecurityPolicy;
+                : ContentSecurityPolicy);
             headers[HeaderNames.XContentTypeOptions] = "nosniff";
             headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             headers["Permissions-Policy"] = PermissionsPolicy;
