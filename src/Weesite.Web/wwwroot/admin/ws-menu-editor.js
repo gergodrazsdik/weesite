@@ -6,6 +6,8 @@
 // Markup: <ws-menu-editor> around an <ol> whose <li> rows each hold a fieldset with a legend and
 // a .menu-position field containing the position input.
 
+import { hasItem, nextItem, previewLabels } from "./menu-rows.js";
+
 class WsMenuEditor extends HTMLElement {
   connectedCallback() {
     this.list = this.querySelector("ol");
@@ -137,9 +139,7 @@ class WsMenuEditor extends HTMLElement {
       return;
     }
     list.replaceChildren(
-      ...this.rows
-        .map((row) => row.querySelector('input[name$=".Label"]')?.value.trim() ?? "")
-        .filter(Boolean)
+      ...previewLabels(this.rows.map((row) => row.querySelector('input[name$=".Label"]')?.value))
         .map((label) => {
           const li = document.createElement("li");
           li.textContent = label;
@@ -154,10 +154,8 @@ class WsMenuEditor extends HTMLElement {
 
   // Whether a row has an item: a label, a target or an address typed. Empty rows are for new items.
   filled(row) {
-    const label = row.querySelector('input[name$=".Label"]')?.value.trim() ?? "";
-    const target = row.querySelector("select")?.value ?? "";
     const address = row.querySelector('input[name$=".Href"]');
-    return label !== "" || target !== "" || (!address?.disabled && (address?.value.trim() ?? "") !== "");
+    return hasItem({ label: row.querySelector('input[name$=".Label"]')?.value, target: row.querySelector("select")?.value, address: address?.value, addressDisabled: address?.disabled });
   }
 
   // Remove empties the row (U-57), which saving drops; the focus stays in it, on its label, and
@@ -205,12 +203,8 @@ class WsMenuEditor extends HTMLElement {
   // The next item up or down, past empty rows.
   neighbour(row, step) {
     const rows = this.rows;
-    for (let i = rows.indexOf(row) + step; i >= 0 && i < rows.length; i += step) {
-      if (this.filled(rows[i])) {
-        return rows[i];
-      }
-    }
-    return null;
+    const at = nextItem(rows.map((each) => this.filled(each)), rows.indexOf(row), step);
+    return at < 0 ? null : rows[at];
   }
 
   move(row, step, button) {

@@ -48,7 +48,7 @@ doctor:
     check typos                "cargo install typos-cli, or https://github.com/crate-ci/typos#install"
     check editorconfig-checker "https://github.com/editorconfig-checker/editorconfig-checker#installation"
     check shellcheck           "https://github.com/koalaman/shellcheck#installing"
-    check node                 "https://nodejs.org/en/download (checks the scripts' syntax; also runs markdownlint-cli2)"
+    check node                 "https://nodejs.org/en/download (checks the scripts' syntax and runs their unit tests; also runs markdownlint-cli2)"
     check esbuild              "npm install -g esbuild, or scripts/install-esbuild.sh ~/.local/bin (Linux x64, the image's version)"
     check gitleaks             "https://github.com/gitleaks/gitleaks#installing"
     check conftest             "https://www.conftest.dev/install/"
@@ -108,7 +108,7 @@ highlighter:
 
 # Linters for the whole repository (the lint workflow)
 [group('lint')]
-lint-core: lint-md lint-yaml lint-actions zizmor pinact-check lint-sh lint-js minify typos editorconfig gitleaks lint-containerfile vendor-check
+lint-core: lint-md lint-yaml lint-actions zizmor pinact-check lint-sh lint-js test-js minify typos editorconfig gitleaks lint-containerfile vendor-check
 
 # Static infrastructure checks: formatting, validation, TFLint, Checkov and the policy (the infra-static workflow)
 [group('infra')]
@@ -148,6 +148,11 @@ lint-sh:
 [group('lint')]
 lint-js:
     git ls-files -z '*.js' '*.mjs' | xargs -0 scripts/check-js.sh
+
+# Unit-test the browser scripts' pure modules: tests/scripts/*.test.js, Node's own test runner, no packages (T-0223)
+[group('lint')]
+test-js:
+    scripts/with-tool.sh node --test 'tests/scripts/**/*.test.js'
 
 # Copy the browser packages package.json pins into wwwroot/lib/, after changing the lockfile or a Dependabot update (T-0226)
 [group('dotnet')]

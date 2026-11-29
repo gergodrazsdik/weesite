@@ -1,6 +1,8 @@
 // The pieces <ws-comments> builds comments from (T-0214): elements and buttons, and a comment's
 // text as the page shows it. Shared by comments.js and comments-moderation.js, which loads only for
-// a post's moderators.
+// a post's moderators. What a text says, without the DOM, is comment-text.js's.
+
+import { findLinks, textBlocks } from "./comment-text.js";
 
 export const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -45,82 +47,40 @@ export const iconButton = (label, icon, className = "btn small icon") => {
   return node;
 };
 
-// Quotes nest this deep; a deeper > or | stays in the text (as CommentSection.razor's QuoteDepth).
-const QUOTE_DEPTH = 4;
-
-// The addresses in a published comment's text as links, as the server finds them (VisitorText.Links):
-// http(s):// or www., without the punctuation after them, a closing bracket only with its opening
-// one; marked rel="ugc nofollow noopener", as CommentSection.razor marks them.
-const LINK = /(?:\bhttps?:\/\/|\bwww\.)[^\s<>"]+/gi;
-
+// A published comment's addresses as links (findLinks), marked rel="ugc nofollow noopener", as
+// CommentSection.razor marks them.
 const linked = (paragraph, text) => {
   let at = 0;
-  for (const match of text.matchAll(LINK)) {
-    let value = match[0].replace(/[.,;:!?'"*_]+$/, "");
-    const count = (c) => [...value].filter((x) => x === c).length;
-    while (value.length > 0 && (value.endsWith(")") || value.endsWith("]")) && count(value.endsWith(")") ? "(" : "[") < count(value.at(-1))) {
-      value = value.slice(0, -1).replace(/[.,;:!?]+$/, "");
-    }
-    if (value.length <= 4) {
-      continue;
-    }
-    let url;
-    try {
-      url = new URL(/^www\./i.test(value) ? `https://${value}` : value);
-    } catch {
-      continue;
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      continue;
-    }
-    paragraph.append(text.slice(at, match.index));
+  for (const { index, value, href } of findLinks(text)) {
+    paragraph.append(text.slice(at, index));
     const link = element("a", null, value);
-    link.href = url.href;
+    link.href = href;
     link.rel = "ugc nofollow noopener";
     paragraph.append(link);
-    at = match.index + value.length;
+    at = index + value.length;
   }
   paragraph.append(text.slice(at));
   return paragraph;
 };
 
-// Runs of quoted lines (without their mark) and paragraphs between empty lines, into box; a quote's
-// own lines are read the same way, so a quote of a quote nests. A published comment's addresses are
-// links; a waiting one's stay text, as the moderators' list shows them.
-const blocks = (box, text, depth, links) => {
-  let lines = null;
-  let quoting = false;
-  const flush = () => {
-    if (lines && lines.some((line) => line.length > 0)) {
-      if (quoting) {
-        const quote = element("blockquote");
-        blocks(quote, lines, depth + 1, links);
-        box.append(quote);
-      } else {
-        box.append(links ? linked(element("p"), lines.join("\n")) : element("p", null, lines.join("\n")));
-      }
+// The text's blocks (textBlocks) into box. A published comment's addresses are links; a waiting
+// one's stay text, as the moderators' list shows them.
+const render = (box, blocks, links) => {
+  for (const block of blocks) {
+    if ("quote" in block) {
+      const quote = element("blockquote");
+      render(quote, block.quote, links);
+      box.append(quote);
+    } else {
+      box.append(links ? linked(element("p"), block.paragraph) : element("p", null, block.paragraph));
     }
-    lines = null;
-  };
-  for (const line of text) {
-    const quote = depth <= QUOTE_DEPTH && (line.startsWith(">") || line.startsWith("|"));
-    if (lines && (quote !== quoting || (!quote && line.length === 0))) {
-      flush();
-    }
-    if (!quote && line.length === 0) {
-      continue;
-    }
-    lines ??= [];
-    quoting = quote;
-    lines.push(quote ? line.slice(1).replace(/^ +/, "") : line);
   }
-  flush();
 };
 
 // A comment's text as the page shows it: paragraphs, and lines starting with > or | as quotes, as
 // the server renders the published ones (CommentSection.razor).
 export const quoted = (text, links = false) => {
   const box = element("div", "comment-text");
-  blocks(box, (text ?? "").split("\n"), 1, links);
+  render(box, textBlocks((text ?? "").split("\n")), links);
   return box;
 };

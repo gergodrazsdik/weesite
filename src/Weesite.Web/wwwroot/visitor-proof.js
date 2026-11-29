@@ -4,7 +4,7 @@
 // Answers last 10 minutes and work once, so a form asks for a fresh one when its answer is older
 // than 9.
 
-import { derive, equal, fromHex } from "./visitor-proof-kdf.js";
+import { find } from "./visitor-proof-kdf.js";
 
 const FRESH_FOR = 9 * 60 * 1000;
 
@@ -163,7 +163,7 @@ export function guard(form, purpose) {
 function work(challenge) {
   const { algorithm, salt, challenge: hash, cost, maxNumber } = challenge;
   if (typeof Worker === "undefined") {
-    return solveHere(algorithm, salt, hash, cost, maxNumber);
+    return find(algorithm, salt, hash, cost, maxNumber);
   }
 
   return new Promise((resolve) => {
@@ -171,7 +171,7 @@ function work(challenge) {
     try {
       worker = new Worker(new URL("./visitor-proof-worker.js", import.meta.url), { type: "module" });
     } catch {
-      resolve(solveHere(algorithm, salt, hash, cost, maxNumber));
+      resolve(find(algorithm, salt, hash, cost, maxNumber));
       return;
     }
 
@@ -181,23 +181,8 @@ function work(challenge) {
     });
     worker.addEventListener("error", () => {
       worker.terminate();
-      resolve(solveHere(algorithm, salt, hash, cost, maxNumber));
+      resolve(find(algorithm, salt, hash, cost, maxNumber));
     });
     worker.postMessage({ algorithm, salt, challenge: hash, cost, maxNumber });
   });
-}
-
-async function solveHere(algorithm, salt, hash, cost, maxNumber) {
-  if (algorithm !== "PBKDF2/SHA-256") {
-    return null;
-  }
-
-  const target = fromHex(hash);
-  for (let number = 0; number <= maxNumber; number++) {
-    if (equal(await derive(salt, number, cost), target)) {
-      return number;
-    }
-  }
-
-  return null;
 }

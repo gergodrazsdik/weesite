@@ -13,6 +13,7 @@
 // from the element's data attributes, written from the site's resources.
 
 import { button, element, iconButton, quoted } from "./comment-parts.js";
+import { excerpt, fill, quoteMax, relative } from "./comment-text.js";
 import { AnswerSupply } from "./visitor-proof.js";
 
 const STORE = "weesite:comments";
@@ -53,49 +54,8 @@ const remember = (name) => {
   }
 };
 
-const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, value ?? ""), template ?? "");
-
-
 // The site's language: dates and numbers follow it, not the post's (docs/languages.md).
 const siteLang = () => document.documentElement.lang || undefined;
-
-// The most a quote may take of the comment box: a third of its limit, so a reply fits (F-0250).
-const quoteMax = (box) => Math.floor((box.maxLength > 0 ? box.maxLength : 1000) / 3);
-
-// A comment's text cut to at most max characters, between words, with "…" where it was cut: an
-// address that would be cut in two goes whole.
-const excerpt = (text, max) => {
-  if (text.length <= max) {
-    return text;
-  }
-  const cut = text.slice(0, max);
-  const space = cut.search(/\s\S*$/);
-  return `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()} …`;
-};
-
-// "5 minutes ago", "2 days ago"; null from a year on, when the date itself reads better.
-const relative = (date, lang) => {
-  const seconds = (date.getTime() - Date.now()) / 1000;
-  const away = Math.abs(seconds);
-  const steps = [
-    [60, 1, "second"],
-    [3600, 60, "minute"],
-    [86400, 3600, "hour"],
-    [604800, 86400, "day"],
-    [2629800, 604800, "week"],
-    [31557600, 2629800, "month"],
-  ];
-  const step = steps.find(([below]) => away < below);
-  if (!step) {
-    return null;
-  }
-  try {
-    const format = new Intl.RelativeTimeFormat(lang || undefined, { numeric: "auto" });
-    return format.format(Math.round(seconds / step[1]), step[2]);
-  } catch {
-    return null;
-  }
-};
 
 class WsComments extends HTMLElement {
   connectedCallback() {

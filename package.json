@@ -3,6 +3,7 @@
   "private": true,
   "description": "Browser packages the web app serves as they come, without a bundler: `just vendor` copies their files into src/Weesite.Web/wwwroot/lib/ (T-0226). Pinned exactly; Dependabot keeps them current.",
   "license": "Apache-2.0",
+  "type": "module",
   "dependencies": {
     "lit": "3.3.3"
   }

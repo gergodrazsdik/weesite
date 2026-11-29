@@ -10,6 +10,7 @@
 // value="save".
 // A <ws-media-picker> in the same form moves into the bar.
 
+import { countWords, markdownEdit } from "./md-edits.js";
 import { syncScroll } from "./scroll-sync.js";
 
 const ACTIONS = [
@@ -38,21 +39,6 @@ const debounce = (fn, ms) => {
     timer = setTimeout(() => fn(...args), ms);
   };
 };
-
-// The words of a Markdown text when no preview brings the site's count (F-0224): offline,
-// previewing too often or too much, or without a preview. The site counts the words of the plain
-// text (MarkdownRenderer.WordsIn); this comes close: link and image addresses, image placements,
-// HTML tags, table pipes and the marks of headings, quotes, lists, emphasis and code are left out.
-const countWords = (markdown) =>
-  markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)(\{[^}]*\})?/gu, "$1")
-    .replace(/<\/?[a-z][^>]*>/giu, " ")
-    .replace(/^\s{0,3}(?:#{1,6}\s|>\s?|[-*+]\s|\d+[.)]\s|(?:`{3,}|~{3,}).*$)/gmu, "")
-    .replace(/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)*\|?\s*$/gmu, "")
-    .replace(/[|*`~]+/gu, " ")
-    .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, " ")
-    .split(/\s+/u)
-    .filter(Boolean).length;
 
 // A time as the admin shows the others (saved at, versions; F-0050): in the site's time zone and
 // clock from the form's data-time-zone and data-clock (T-0157), such as 2026-11-10 17:33, or
@@ -273,89 +259,18 @@ class WsMdEditor extends HTMLElement {
     this.scrollSync?.refresh();
   }
 
-  // Wraps the selection (or a placeholder) in the action's markers, or prefixes its lines.
+  // Wraps the selection (or a placeholder) in the action's markers, or prefixes its lines, or takes
+  // the markers off (md-edits.js).
   apply(action) {
     const { textarea } = this;
     if (textarea.hidden) {
       this.setLayout("split");
     }
-    const { selectionStart: start, selectionEnd: end, value } = textarea;
-    const selected = value.slice(start, end) || action.placeholder;
-    let text;
-    let from;
-    let to;
-    if (action.block) {
-      // A block on lines of its own, with a blank line before and after where there's text.
-      const before = value.slice(0, start);
-      const after = value.slice(end);
-      const lead = before === "" || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-      const trail = after === "" || after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n";
-      // A function block wraps the selection, such as code into a fence.
-      const block = typeof action.block === "function" ? action.block(value.slice(start, end)) : action.block;
-      text = lead + block + trail;
-      textarea.setRangeText(text, start, end, "end");
-      const at = action.select ? text.indexOf(action.select) : text.length - trail.length;
-      from = start + at;
-      to = start + (action.select ? at + action.select.length : at);
-    } else if (action.numbered) {
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const block = value.slice(lineStart, end) || action.placeholder;
-      text = block.split("\n").map((line, i) => `${i + 1}. ${line}`).join("\n");
-      textarea.setRangeText(text, lineStart, Math.max(end, lineStart), "end");
-      from = lineStart + 3;
-      to = lineStart + text.length;
-    } else if (action.line) {
-      const lineStart = value.lastIndexOf("\n", start - 1) + 1;
-      const block = value.slice(lineStart, end) || action.placeholder;
-      text = block.split("\n").map((line) => action.line + line).join("\n");
-      textarea.setRangeText(text, lineStart, Math.max(end, lineStart), "end");
-      from = lineStart + action.line.length;
-      to = lineStart + text.length;
-    } else if (action.before !== "[" && this.unwrap(action, start, end)) {
-      // Bold, italic and code toggle: pressed again on marked text, they take the marks off (F-0091 L3).
-      return;
-    } else {
-      text = action.before + selected + action.after;
-      textarea.setRangeText(text, start, end, "end");
-      from = start + action.before.length;
-      to = from + selected.length;
-      if (action.selectAfter && start !== end) {
-        // A link around chosen text: the address is what's left to type.
-        from = start + action.before.length + selected.length + action.after.indexOf(action.selectAfter);
-        to = from + action.selectAfter.length;
-      }
-    }
+    const { text, start, end, from, to } = markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd);
+    textarea.setRangeText(text, start, end, "end");
     textarea.focus();
     textarea.setSelectionRange(from, to);
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-
-  // Takes the action's marks off the selection when they're around it (outside or inside), as a
-  // second press of Bold does; returns whether it did.
-  unwrap(action, start, end) {
-    const { textarea } = this;
-    const { value } = textarea;
-    const { before, after } = action;
-    const selected = value.slice(start, end);
-    let from;
-    let to;
-    let inner;
-    if (value.slice(start - before.length, start) === before && value.slice(end, end + after.length) === after) {
-      [from, to, inner] = [start - before.length, end + after.length, selected];
-    } else if (selected.length >= before.length + after.length && selected.startsWith(before) && selected.endsWith(after)) {
-      [from, to, inner] = [start, end, selected.slice(before.length, selected.length - after.length)];
-    } else {
-      return false;
-    }
-    // "**" around "*x*" isn't italic's "_", but "*" inside "**" would be: only exact marks count.
-    if (before === "_" && (value[from - 1] === "_" || value[to] === "_")) {
-      return false;
-    }
-    textarea.setRangeText(inner, from, to, "end");
-    textarea.focus();
-    textarea.setSelectionRange(from, from + inner.length);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    return true;
   }
 
   // The Table dialog (F-0100): how many columns and rows, then a table of that size with the

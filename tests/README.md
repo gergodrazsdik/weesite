@@ -1,11 +1,12 @@
 # tests
 
-All tests use [TUnit](https://tunit.dev/) on Microsoft.Testing.Platform (`just test`).
+The .NET tests use [TUnit](https://tunit.dev/) on Microsoft.Testing.Platform (`just test`); the browser scripts' pure modules have unit tests of their own, on Node's built-in test runner (`just test-js`, part of `just lint-core`).
 
 - `Weesite.Content.Tests`: front matter, slugs and the catalog; the sample site through the file source and, against Azurite (Testcontainers, `[Category("containers")]`: needs Docker or Podman), through the Blob source.
 - `Weesite.Search.Tests`: embeddings, hybrid search, the vector store and search quality on the sample site; they need the embedding models (`just model`).
 - `Weesite.Web.Tests`: the app's behaviour end to end in process on `WebApplicationFactory` (pages, admin, editor, MCP, OAuth, feeds and more), reading the sample site from `seed/` (`SiteFactory`). Its folders follow `src/Weesite.Web` (`Admin/`, `Agents/`, `Analytics/`, `Components/`, `Visitors/` and so on; app-wide tests at the root); a large class is split by area into files beside it, such as the `Comment*Tests` files (T-0217). Read-only tests share one app per test session (`SharedSite`), or per class for the editor MCP endpoint (`SharedOAuthSite`); tests that write start their own `SiteFactory`. The tests marked `[Category("containers")]` start Azurite or Mailpit (Testcontainers: needs Docker or Podman).
 - `Weesite.Web.EndToEnd`: TUnit.Playwright in Chromium against the real app on a free Kestrel port (`SiteServer`): accessibility-tree snapshots of the page structure, axe checks, keyboard use, pages with JavaScript off, and `Screens`, which writes screenshots to `artifacts/screens/` (`just screens`). Screenshots are for looking at, not compared pixel by pixel: fonts differ between machines and CI. Install Chromium once with `just browsers`.
+- `scripts/`: the browser scripts' pure modules with `node --test` and `node:assert`, no packages and no DOM (T-0223): the proof of work's key derivation (`visitor-proof-kdf.js`, against `proof-vectors.json`, which `Weesite.Web.Tests`' `ProofVectorTests` checks the server's keys with too), a comment's text (`comment-text.js`), the Markdown editor's edits and word count (`admin/md-edits.js`) and the menu editor's rows (`admin/menu-rows.js`). Each `<module>.test.js` imports the module from `src/Weesite.Web/wwwroot/` as the browser loads it; the root `package.json` says `"type": "module"`, so Node reads the scripts as the ES modules they are.
 
 Helpers live in one place each (T-0216):
 
@@ -15,7 +16,7 @@ Helpers live in one place each (T-0216):
 
 | Layer | Tooling |
 |---|---|
-| Unit | TUnit |
+| Unit | TUnit; the browser scripts' pure modules with `node --test` (`tests/scripts/`) |
 | Integration | TUnit + `WebApplicationFactory` + Azurite |
 | End-to-end | TUnit.Playwright against the real app on a free Kestrel port, Chromium |
 | Accessibility | `Deque.AxeCore.Playwright`, on every page |

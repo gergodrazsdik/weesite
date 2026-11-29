@@ -27,6 +27,14 @@ pre-commit:
     - name: script syntax
       glob: "*.{js,mjs}"
       run: scripts/check-js.sh {staged_files}
+    - name: script tests
+      # The whole suite, under a second: `**/` needs one more directory, hence two globs (F-0244).
+      glob:
+        - "src/Weesite.Web/wwwroot/*.js"
+        - "src/Weesite.Web/wwwroot/**/*.js"
+        - "tests/scripts/*"
+      exclude: "src/Weesite.Web/wwwroot/lib/**"
+      run: scripts/with-tool.sh node --test 'tests/scripts/**/*.test.js'
     - name: minify
       glob: "src/Weesite.Web/wwwroot/*.{js,css}"
       exclude: "src/Weesite.Web/wwwroot/lib/**"

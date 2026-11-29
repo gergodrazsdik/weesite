@@ -72,7 +72,8 @@ jobs:
         run: |
           scripts/install-esbuild.sh "$RUNNER_TEMP/bin"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # The infrastructure checks run in the infra-static workflow.
+      # The infrastructure checks run in the infra-static workflow. lint-core includes the browser
+      # scripts' unit tests (test-js: node --test on the Node above, no packages; T-0223).
       - name: just lint-core
         env:
           GITHUB_TOKEN: ${{ github.token }} # pinact resolves the pinned SHAs (read-only)

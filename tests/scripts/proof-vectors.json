@@ -1,0 +1,21 @@
+{
+  "description": "Keys the visitor proof derives: PBKDF2-SHA-256 of the number, as decimal text, with the salt, at the server's iterations (ProofOfWork.Iterations), as 32 bytes in lowercase hex. Both sides check these, so they can't drift: visitor-proof-kdf.test.js (Web Crypto, in Node) and ProofVectorTests.cs (ProofOfWork.HashOf). Computed with Node's crypto.pbkdf2Sync and Python's hashlib.pbkdf2_hmac (T-0188, T-0223).",
+  "iterations": 5000,
+  "vectors": [
+    {
+      "salt": "contact.1764000000.abc",
+      "number": 123,
+      "derived": "435b3a7ff67fcfc31eff6b9e55e97fe1460f79a1dc2968e65ce23d45c8a6c158"
+    },
+    {
+      "salt": "comment.1764003600.00112233445566778899aabb",
+      "number": 0,
+      "derived": "de1c428f539dbd25638a633d793e8bb99e0475decbbac3da00fb5f6da5aab3d8"
+    },
+    {
+      "salt": "reaction.1764007200.ffeeddccbbaa998877665544",
+      "number": 99999,
+      "derived": "c053d5344c69ea1f0d416e1d2fca63d5bc34c78f5aa6e36a29d83c4456f2aab6"
+    }
+  ]
+}

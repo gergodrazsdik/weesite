@@ -78,9 +78,10 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         var imports = JsonElement.Parse(map.Json).GetProperty("imports");
 
         await Assert.That(map.PreloadsOf("comments.js")).IsEquivalentTo(
-            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
+            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/scroll-sync.js").GetString()]);
+        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/md-edits.js").GetString(), imports.GetProperty("/admin/scroll-sync.js").GetString()]);
+        await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/menu-rows.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
         await Assert.That(map.PreloadsOf("article.js")).IsEmpty();
