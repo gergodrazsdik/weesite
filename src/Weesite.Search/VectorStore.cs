@@ -244,6 +244,13 @@ public sealed class MemoryVectorStore : IVectorStore
     public Task SaveAsync(string model, string item, IReadOnlyDictionary<string, float[]> vectors, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(vectors);
+
+        // As the Blob store, whose keys name files.
+        if (!VectorKeys.IsItem(item))
+        {
+            throw new ArgumentException($"Not an item key: {item}", nameof(item));
+        }
+
         _items[(model, item)] = vectors.ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal);
         return Task.CompletedTask;
     }
