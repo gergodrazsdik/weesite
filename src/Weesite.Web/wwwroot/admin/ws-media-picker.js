@@ -14,6 +14,9 @@
 // Written with Lit (T-0226, a trial): the button and the dialog render from the picker's state,
 // in the light DOM, so the admin's styles apply. The dialog renders into document.body with
 // lit-html's render(), outside the editor's form.
+//
+// Its texts are the element's data attributes, written by the page from its resources (T-0222),
+// read through text().
 import { LitElement, html, nothing, render } from "lit";
 import { live } from "lit/directives/live.js";
 import { acceptDrops, preview } from "./files.js";
@@ -44,7 +47,7 @@ const shownNames = (items) => {
   );
 };
 
-const files = (n) => `${n} file${n === 1 ? "" : "s"}`;
+const format = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
 class WsMediaPicker extends LitElement {
   static properties = {
@@ -89,7 +92,7 @@ class WsMediaPicker extends LitElement {
     }
     this.ready = true;
     this.ids = this.fieldMode ? `${this.textarea.id}-picker` : "media-picker";
-    this.heading = this.fieldMode ? "Choose the image" : "Insert image or file";
+    this.heading = this.text(this.fieldMode ? "headingImage" : "heading");
     // Whether the text has had a cursor: until it has, its selection is at the start, which isn't
     // a place anyone chose (U-43).
     this.textarea.addEventListener("focus", () => {
@@ -97,6 +100,16 @@ class WsMediaPicker extends LitElement {
     });
     // The link to the media page is for pages without JavaScript.
     this.querySelector(".help")?.setAttribute("hidden", "");
+  }
+
+  // A text from the element's data attributes, its {0}, {1} filled with the values.
+  text(name, ...values) {
+    return format(this.dataset[name], ...values);
+  }
+
+  // "1 file", "48 files".
+  files(count) {
+    return this.text(count === 1 ? "filesOne" : "files", String(count));
   }
 
   // The editor may move this element into its toolbar: only a real removal drops the dialog.
@@ -118,7 +131,7 @@ class WsMediaPicker extends LitElement {
       class=${this.fieldMode ? "btn small" : ""}
       aria-haspopup="dialog"
       @click=${() => this.open()}
-    >${this.fieldMode ? "Choose an image…" : "Insert image or file"}</button>`;
+    >${this.text(this.fieldMode ? "openImage" : "heading")}</button>`;
   }
 
   updated() {
@@ -145,33 +158,33 @@ class WsMediaPicker extends LitElement {
   dialogContent() {
     const id = this.ids;
     const { rows, shown, more } = this.rows();
-    const count = shown === this.items.length ? files(this.items.length) : `${shown} of ${files(this.items.length)}`;
+    const count = shown === this.items.length ? this.files(this.items.length) : this.text("countOf", String(shown), this.files(this.items.length));
     return html`
       <form method="dialog" @submit=${this.submitted}>
         <div class="picker-head">
           <h2 id="${id}-heading">${this.heading}</h2>
-          <button type="button" class="close" aria-label="Close" @click=${() => this.dialog.close()}>×</button>
+          <button type="button" class="close" aria-label=${this.text("close")} @click=${() => this.dialog.close()}>×</button>
         </div>
         <div class="picker-body">
           <p class="notice" role="alert" ?hidden=${!this.message}>${this.message}</p>
-          <h3 class="side-label">Upload</h3>
+          <h3 class="side-label">${this.text("upload")}</h3>
           <div class="picker-upload">
             <label class="drop" for="${id}-file">
-              <span><strong>File:</strong> drop it here or choose one</span>
+              <span><strong>${this.text("dropLabel")}</strong> ${this.text("dropHint")}</span>
               <span class="chosen">${this.chosen}</span>
               <input id="${id}-file" type="file" name="file" class="visually-hidden" accept=${this.getAttribute("accept") ?? nothing} @change=${this.fileChanged}>
             </label>
             <div class="field">
-              <label for="${id}-alt">Description of the image (alt text)</label>
+              <label for="${id}-alt">${this.text("altLabel")}</label>
               <input id="${id}-alt" type="text" name="alt" maxlength="300" aria-describedby="${id}-alt-help" .value=${live(this.alt)} @input=${(event) => (this.alt = event.target.value)}>
-              <p id="${id}-alt-help" class="help">Required for images: what it shows, for people who can't see it. Choosing a stored image below fills in the description it was uploaded with, when it has one.</p>
+              <p id="${id}-alt-help" class="help">${this.text("altHelp")}</p>
               <p class="help alt-note" role="status">${this.altNote}</p>
             </div>
           </div>
           <div class="list-head">
-            <h3 class="side-label" id="${id}-stored">Stored files</h3>
+            <h3 class="side-label" id="${id}-stored">${this.text("stored")}</h3>
             <span class="count" role="status">${count}</span>
-            <input type="search" class="pick-filter" placeholder="Filter by name" aria-label="Filter the stored files by name" aria-controls="${id}-grid" autocomplete="off" .value=${live(this.query)} @input=${this.filtered} @keydown=${this.filterKey}>
+            <input type="search" class="pick-filter" placeholder=${this.text("filterPlaceholder")} aria-label=${this.text("filter")} aria-controls="${id}-grid" autocomplete="off" .value=${live(this.query)} @input=${this.filtered} @keydown=${this.filterKey}>
           </div>
           <ul class="pick-grid" id="${id}-grid" role="list" aria-labelledby="${id}-stored">
             ${rows.map(({ item, hidden }) => html`
@@ -182,11 +195,11 @@ class WsMediaPicker extends LitElement {
                 </button>
               </li>`)}
           </ul>
-          <button type="button" class="btn small more" ?hidden=${!more} @click=${this.showMore}>Show more</button>
+          <button type="button" class="btn small more" ?hidden=${!more} @click=${this.showMore}>${this.text("more")}</button>
         </div>
         <div class="picker-foot">
-          <button type="button" class="btn cancel" @click=${() => this.dialog.close()}>Cancel</button>
-          <button type="submit" class="btn primary">${this.fieldMode ? "Use" : "Insert"}</button>
+          <button type="button" class="btn cancel" @click=${() => this.dialog.close()}>${this.text("cancel")}</button>
+          <button type="submit" class="btn primary">${this.text(this.fieldMode ? "use" : "insert")}</button>
         </div>
       </form>`;
   }
@@ -258,7 +271,7 @@ class WsMediaPicker extends LitElement {
       this.items = this.fieldMode ? all.filter((item) => item.isImage && !item.name.endsWith(".svg")) : all;
       this.names = shownNames(this.items);
     } catch {
-      this.say("The stored files couldn't be loaded. The media page lists them too.");
+      this.say(this.text("loadFailed"));
     }
   }
 
@@ -314,13 +327,9 @@ class WsMediaPicker extends LitElement {
     if (item?.isImage && (this.alt.trim() === "" || this.alt === this.prefilled)) {
       this.alt = own;
       this.prefilled = own;
-      this.altNote = own
-        ? `Filled in with the description ${this.label(item)} was uploaded with. Change it if this place needs another.`
-        : `${this.label(item)} has no stored description: describe it above.`;
+      this.altNote = own ? this.text("altFilled", this.label(item)) : this.text("altMissing", this.label(item));
     } else if (item?.isImage) {
-      this.altNote = own
-        ? `Your description stays. ${this.label(item)} was uploaded with: “${own}”.`
-        : `Your description stays; ${this.label(item)} has none of its own.`;
+      this.altNote = own ? this.text("altKept", this.label(item), own) : this.text("altKeptNone", this.label(item));
     } else {
       this.altNote = "";
     }
@@ -334,7 +343,7 @@ class WsMediaPicker extends LitElement {
     } else if (this.selected) {
       this.choose(this.selected);
     } else {
-      this.say("Choose a file to upload, or a stored file.");
+      this.say(this.text("chooseFirst"));
     }
   }
 
@@ -345,7 +354,7 @@ class WsMediaPicker extends LitElement {
     }
     const alt = clean(this.alt);
     if (!alt) {
-      this.say("Describe the image first (alt text).");
+      this.say(this.text("describeFirst"));
       this.altInput.focus();
       return;
     }
@@ -378,7 +387,7 @@ class WsMediaPicker extends LitElement {
     body.set("file", this.fileInput.files[0]);
     body.set("alt", this.alt);
     body.set("__RequestVerificationToken", this.token);
-    this.say("Uploading…");
+    this.say(this.text("uploading"));
     // One upload at a time: a second click would upload and insert it twice (F-0119).
     this.uploading = true;
     try {
@@ -390,12 +399,12 @@ class WsMediaPicker extends LitElement {
       });
       if (response.redirected) {
         // Sent to the sign-in page: the session ended, nothing was uploaded (F-0114).
-        this.say("You're signed out: sign in again in another tab, then upload again.");
+        this.say(this.text("signedOut"));
         return;
       }
       const result = await response.json().catch(() => null);
       if (!response.ok || !result) {
-        this.say(result?.error ?? "The upload failed.");
+        this.say(result?.error ?? this.text("uploadFailed"));
         return;
       }
       this.say("");
@@ -408,7 +417,7 @@ class WsMediaPicker extends LitElement {
         this.insert(result.markdown);
       }
     } catch {
-      this.say("The upload failed. Check the connection and try again.");
+      this.say(this.text("uploadOffline"));
     } finally {
       this.uploading = false;
     }

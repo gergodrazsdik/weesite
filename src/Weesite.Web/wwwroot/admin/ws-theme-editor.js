@@ -6,9 +6,17 @@
 //
 // Markup: <ws-theme-editor data-pairs="[{fg,bg,min}]"> around fieldsets[data-mode] holding
 // inputs[data-token][data-default], and a table whose rows carry data-mode, data-fg, data-bg
-// and data-min.
+// and data-min. Its texts are the element's other data attributes, written by the page from its
+// resources (T-0222).
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
+
+// A text with {0}, {1} standing for nodes, as the parts to append: "Body text with {0} and {1}."
+// around a link and a code.
+const parts = (template, ...nodes) =>
+  (template ?? "").split(/(\{\d+\})/u).filter(Boolean).map((part) => (/^\{\d+\}$/u.test(part) ? (nodes[Number(part.slice(1, -1))] ?? "") : part));
 
 const normalize = (value) => {
   const v = value.trim().toLowerCase();
@@ -57,7 +65,7 @@ class WsThemeEditor extends HTMLElement {
     picker.className = "theme-picker";
     const label = field.labels?.[0]?.textContent?.trim() ?? field.dataset.token;
     const mode = field.closest("fieldset")?.querySelector("legend")?.textContent?.trim() ?? "";
-    picker.setAttribute("aria-label", `${label} (${mode}): colour picker`);
+    picker.setAttribute("aria-label", fill(this.dataset.picker, label, mode));
     picker.value = normalize(field.value) ?? normalize(field.dataset.default) ?? "#000000";
     picker.addEventListener("input", () => {
       field.value = picker.value;
@@ -77,29 +85,28 @@ class WsThemeEditor extends HTMLElement {
   addPreview() {
     this.preview = document.createElement("section");
     this.preview.className = "theme-preview";
-    this.preview.setAttribute("aria-label", "Preview");
+    this.preview.setAttribute("aria-label", this.dataset.preview ?? "");
     for (const mode of ["light", "dark"]) {
       const sample = document.createElement("div");
       sample.className = "theme-sample";
       sample.dataset.mode = mode;
       const heading = document.createElement("p");
       heading.className = "sample-heading";
-      heading.textContent = mode === "light" ? "Light" : "Dark";
+      heading.textContent = (mode === "light" ? this.dataset.light : this.dataset.dark) ?? "";
       const text = document.createElement("p");
-      text.textContent = "Body text with ";
       const link = document.createElement("a");
       link.href = "#";
-      link.textContent = "a link";
+      link.textContent = this.dataset.sampleLink ?? "";
       link.addEventListener("click", (event) => event.preventDefault());
       const code = document.createElement("code");
-      code.textContent = "code";
-      text.append(link, " and ", code, ".");
+      code.textContent = this.dataset.sampleCode ?? "";
+      text.append(...parts(this.dataset.sampleText, link, code));
       const muted = document.createElement("p");
       muted.className = "sample-muted";
-      muted.textContent = "2026-11-09 · 3 min read";
+      muted.textContent = this.dataset.sampleMuted ?? "";
       const card = document.createElement("p");
       card.className = "sample-card";
-      card.textContent = "A surface with a border and an accent.";
+      card.textContent = this.dataset.sampleCard ?? "";
       sample.append(heading, text, muted, card);
       // Each mode's sample goes into its own card when there is one.
       const modeCard = this.querySelector(`fieldset[data-mode="${mode}"]`);
@@ -127,9 +134,9 @@ class WsThemeEditor extends HTMLElement {
       const value = ratio(this.colour(mode, fg), this.colour(mode, bg));
       const cells = row.querySelectorAll("td");
       const minimum = Number(min);
-      cells[2].textContent = `${value.toFixed(1)} : 1 (at least ${minimum % 1 === 0 ? minimum : minimum.toFixed(1)})`;
+      cells[2].textContent = `${value.toFixed(1)} : 1 (${fill(this.dataset.minimum, String(minimum % 1 === 0 ? minimum : minimum.toFixed(1)))})`;
       const result = cells[3].querySelector(".pill") ?? cells[3];
-      result.textContent = value >= minimum ? "Passes" : "Too low";
+      result.textContent = (value >= minimum ? this.dataset.pass : this.dataset.fail) ?? "";
       result.classList.toggle("published", value >= minimum);
       result.classList.toggle("fails", value < minimum);
       row.classList.toggle("fails", value < minimum);
@@ -139,7 +146,7 @@ class WsThemeEditor extends HTMLElement {
     const failing = rows.filter((row) => row.classList.contains("fails")).length;
     const summary = this.querySelector("[data-summary]");
     if (summary) {
-      summary.textContent = failing === 0 ? `all ${rows.length} checks pass` : `${failing} of ${rows.length} checks fail`;
+      summary.textContent = failing === 0 ? fill(this.dataset.summaryPass, String(rows.length)) : fill(this.dataset.summaryFail, String(failing), String(rows.length));
       summary.classList.toggle("fails", failing > 0);
     }
   }

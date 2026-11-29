@@ -4,7 +4,10 @@
 // form posts the same thing either way.
 //
 // Markup: <ws-menu-editor> around an <ol> whose <li> rows each hold a fieldset with a legend and
-// a .menu-position field containing the position input.
+// a .menu-position field containing the position input. Its texts are the element's data
+// attributes, written by the page from its resources (T-0222).
+
+const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
 import { hasItem, nextItem, previewLabels } from "./menu-rows.js";
 
@@ -24,7 +27,7 @@ class WsMenuEditor extends HTMLElement {
       row.querySelector(".menu-position")?.setAttribute("hidden", "");
       const buttons = document.createElement("div");
       buttons.className = "menu-move";
-      buttons.append(this.button("Move up", row, -1), this.button("Move down", row, 1), this.removeButton(row));
+      buttons.append(this.button(this.dataset.moveUp ?? "", row, -1), this.button(this.dataset.moveDown ?? "", row, 1), this.removeButton(row));
       row.querySelector("fieldset")?.append(buttons);
 
       // An address is typed only when the item goes to neither the blog, the contact form nor a
@@ -80,7 +83,7 @@ class WsMenuEditor extends HTMLElement {
       return;
     }
     grip.classList.add("drag-handle");
-    grip.title = "Drag to reorder";
+    grip.title = this.dataset.drag ?? "";
     grip.addEventListener("pointerdown", () => {
       row.draggable = true;
     });
@@ -128,8 +131,8 @@ class WsMenuEditor extends HTMLElement {
   }
 
   announce(row) {
-    const label = row.querySelector("input")?.value || row.querySelector("legend")?.textContent || "Item";
-    this.status.textContent = `${label}: position ${this.rows.indexOf(row) + 1} of ${this.rows.length}`;
+    const label = row.querySelector("input")?.value || row.querySelector("legend")?.textContent || "";
+    this.status.textContent = fill(this.dataset.position, label, String(this.rows.indexOf(row) + 1), String(this.rows.length));
   }
 
   // The preview shows the labels in their current order, as the header will.
@@ -165,10 +168,11 @@ class WsMenuEditor extends HTMLElement {
     button.type = "button";
     button.className = "menu-remove";
     button.dataset.remove = "";
-    button.innerHTML = '<span aria-hidden="true">×</span><span class="visually-hidden">Remove</span>';
+    button.innerHTML = '<span aria-hidden="true">×</span><span class="visually-hidden"></span>';
+    button.lastElementChild.textContent = this.dataset.remove ?? "";
     button.addEventListener("click", () => {
       const label = row.querySelector('input[name$=".Label"]');
-      const name = label?.value.trim() || row.querySelector("legend")?.textContent || "Item";
+      const name = label?.value.trim() || row.querySelector("legend")?.textContent || "";
       if (label) {
         label.value = "";
       }
@@ -185,7 +189,7 @@ class WsMenuEditor extends HTMLElement {
       label?.focus();
       this.renumber();
       this.preview();
-      this.status.textContent = `${name} removed. Save to apply.`;
+      this.status.textContent = fill(this.dataset.removed, name);
     });
     return button;
   }
@@ -194,7 +198,8 @@ class WsMenuEditor extends HTMLElement {
     const button = document.createElement("button");
     button.type = "button";
     // An arrow for the eye, the name for assistive technology.
-    button.innerHTML = `<span aria-hidden="true">${step < 0 ? "↑" : "↓"}</span><span class="visually-hidden">${text}</span>`;
+    button.innerHTML = `<span aria-hidden="true">${step < 0 ? "↑" : "↓"}</span><span class="visually-hidden"></span>`;
+    button.lastElementChild.textContent = text;
     button.dataset.step = String(step);
     button.addEventListener("click", () => this.move(row, step, button));
     return button;
@@ -245,7 +250,7 @@ class WsMenuEditor extends HTMLElement {
       const removeName = row.querySelector(".menu-remove .visually-hidden");
       if (removeName) {
         const label = row.querySelector('input[name$=".Label"]')?.value.trim();
-        removeName.textContent = label ? `Remove ${label}` : `Remove item ${index + 1}`;
+        removeName.textContent = label ? fill(this.dataset.removeNamed, label) : fill(this.dataset.removeItem, String(index + 1));
       }
       const buttons = row.querySelector(".menu-move");
       // Hiding the focused button would drop the focus to the page: it stays until it's gone.

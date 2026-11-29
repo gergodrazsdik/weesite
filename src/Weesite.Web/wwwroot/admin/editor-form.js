@@ -1,7 +1,10 @@
 // The edit page's smaller enhancements (ADR 0006): the summary's and the SEO title's character
 // counts, the social card preview following the image field, <ws-tag-input>, which shows the
 // comma-separated tags as removable labels with suggestions from the tags already in use, and a question before leaving
-// with unsaved changes. Without JavaScript the plain fields work as before.
+// with unsaved changes. Without JavaScript the plain fields work as before. The texts are the data
+// attributes of the elements they're for, written by the page from its resources (T-0222).
+
+const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
 // "45 / 160": search engines show about 160 characters of a summary. The SEO title's count is the
 // whole <title>: the field, or its fallback (the title) while it's empty, plus the site's name
@@ -63,14 +66,14 @@ class WsTagInput extends HTMLElement {
     this.entry = document.createElement("input");
     this.entry.type = "text";
     this.entry.id = `${this.field.id}-entry`;
-    this.entry.placeholder = "add tag…";
+    this.entry.placeholder = this.dataset.placeholder ?? "";
     this.entry.autocomplete = "off";
     this.entry.setAttribute("list", this.field.getAttribute("list") ?? "");
     this.entry.setAttribute("aria-describedby", this.field.getAttribute("aria-describedby") ?? "");
     const label = this.querySelector("label");
     if (label) {
       label.htmlFor = this.entry.id;
-      label.textContent = "Add a tag";
+      label.textContent = this.dataset.label ?? "";
     }
     // A tag error marks the field the server rendered; the visible entry carries it now, and the
     // notice's "Go to field" link leads to it (F-0119).
@@ -99,7 +102,7 @@ class WsTagInput extends HTMLElement {
         const removed = tags.pop();
         this.tags = tags;
         if (removed) {
-          this.announcer.textContent = `Removed #${removed}.`;
+          this.announcer.textContent = fill(this.dataset.removed, `#${removed}`);
         }
       }
     });
@@ -128,7 +131,7 @@ class WsTagInput extends HTMLElement {
     this.entry.value = "";
     if (added.length > 0) {
       this.tags = [...this.tags, ...added];
-      this.announcer.textContent = `Added ${added.map((tag) => `#${tag}`).join(", ")}.`;
+      this.announcer.textContent = fill(this.dataset.added, added.map((tag) => `#${tag}`).join(", "));
     }
   }
 
@@ -146,10 +149,10 @@ class WsTagInput extends HTMLElement {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "×";
-        remove.setAttribute("aria-label", `Remove ${tag}`);
+        remove.setAttribute("aria-label", fill(this.dataset.remove, tag));
         remove.addEventListener("click", () => {
           this.tags = this.tags.filter((t) => t !== tag);
-          this.announcer.textContent = `Removed #${tag}.`;
+          this.announcer.textContent = fill(this.dataset.removed, `#${tag}`);
           this.entry.focus();
         });
         chip.append(remove);
@@ -345,7 +348,7 @@ if (editor) {
       link.target = "_blank";
       const hint = document.createElement("span");
       hint.className = "visually-hidden";
-      hint.textContent = " (opens in a new tab)";
+      hint.textContent = ` ${region?.dataset.newTab ?? ""}`;
       link.append(text, hint);
       return link;
     };
@@ -365,20 +368,21 @@ if (editor) {
         region.append(notice);
       }
       notice.dataset.key = key;
+      const words = region.dataset;
       if (state === "deleted") {
-        notice.replaceChildren("This item was deleted since you opened it, so it can't be saved. Copy your text if you want to keep it.");
+        notice.replaceChildren(words.deleted ?? "");
       } else if (unsaved) {
         notice.replaceChildren(
-          "Someone saved this since you opened it, in another tab, in the editor or through an app, and you have unsaved changes: saving will show the conflict and keep your text to merge. ",
-          newTab(`/admin/edit${query}`, "Open the saved version"),
+          `${words.unsaved ?? ""} `,
+          newTab(`/admin/edit${query}`, words.openSaved ?? ""),
           " · ",
-          newTab(`/admin/versions${query}`, "Its versions"),
+          newTab(`/admin/versions${query}`, words.versions ?? ""),
         );
       } else {
         const load = document.createElement("a");
         load.href = `/admin/edit${query}`;
-        load.textContent = "Load the saved version";
-        notice.replaceChildren("Someone saved this since you opened it, in another tab, in the editor or through an app. ", load);
+        load.textContent = words.loadSaved ?? "";
+        notice.replaceChildren(`${words.changed ?? ""} `, load);
       }
     };
 

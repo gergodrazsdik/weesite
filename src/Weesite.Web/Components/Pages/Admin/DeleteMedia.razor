@@ -53,7 +53,7 @@
                 </div>
                 <span id="delete-confirm-text" hidden>@(Name!)</span>
                 <p id="delete-confirm-help" class="help">@T["ResetConfirmHelp"]</p>
-                <p class="copy-status" role="status"></p>
+                <p class="copy-status" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]"></p>
             </div>
             <div class="form-actions">
                 <a class="btn" href="@MediaAdminEndpoints.MediaList(Back)" data-cancel>@T["Cancel"]</a>

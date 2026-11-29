@@ -76,7 +76,7 @@ function tableInDialog(report) {
   cross.className = "close";
   cross.type = "submit";
   cross.textContent = "×";
-  cross.setAttribute("aria-label", details.dataset.close ?? "Close");
+  cross.setAttribute("aria-label", details.dataset.close ?? "");
   top.append(cross);
   head.append(title, top);
   const actions = document.createElement("form");
@@ -85,7 +85,7 @@ function tableInDialog(report) {
   const close = document.createElement("button");
   close.className = "btn primary";
   close.type = "submit";
-  close.textContent = details.dataset.close ?? "Close";
+  close.textContent = details.dataset.close ?? "";
   actions.append(close);
   dialog.append(head, table, actions);
 

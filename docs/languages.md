@@ -31,9 +31,13 @@ The UI strings are in two resource files under [`src/Weesite.Web/Resources/`](..
 | File | What | Languages |
 | --- | --- | --- |
 | `PublicResource.resx` | The public site: menus, lists, search, share, 404 and error pages, the copy button on code | English, Hungarian (`PublicResource.hu.resx`) |
-| `AdminResource.resx` | Everything under `/admin`, sign-in and the MCP consent page | English |
+| `AdminResource.resx` | Everything under `/admin`, sign-in and the MCP consent page, the admin scripts' texts included (the editor's toolbar and dialogs, the media picker, the menu and theme editors, copy and confirm messages) | English |
 
 A site in a language without its own public file shows the public site in English. The admin is in English for every site.
+
+### The scripts' texts
+
+The browser scripts have no texts of their own. The page writes them from the resources as `data-*` attributes on the element a script enhances, and the script reads them from there: `CommentSection.razor` writes `data-sending="@T["CommentSending"]"` on `<ws-comments>`, which `comments.js` reads as `this.dataset.sending`, and `Menu.razor` writes `data-move-up="@T["MenuMoveUp"]"` on `<ws-menu-editor>`. A text with a value in it keeps its placeholder (`Remove {0}`), and the script fills it in. A new text a script shows goes in the resource file and on its element the same way; `AdminScriptTextsTests` checks that the admin pages write the texts their scripts read.
 
 ### Adding a language
 
@@ -41,7 +45,7 @@ A site in a language without its own public file shows the public site in Englis
 2. Translate each `<value>`. Keep the keys, and keep every placeholder (`{0}`, `{1}`) once, wherever the sentence needs it.
 3. Add the code to `A_translation_has_every_public_key_with_the_same_placeholders` in [`tests/Weesite.Web.Tests/ResourceTests.cs`](../tests/Weesite.Web.Tests/ResourceTests.cs) and run `just test`: it checks that the file has every key and the same placeholders.
 
-The admin can be translated the same way, as `AdminResource.<code>.resx`.
+The admin can be translated the same way, as `AdminResource.<code>.resx`, its scripts' texts with it.
 
 ## Search
 

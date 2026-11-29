@@ -2404,4 +2404,326 @@
   <data name="BackupLeavesOutDeployment" xml:space="preserve">
     <value>Who may sign in and their connected apps, the audit log and the page views: they belong to this deployment, not to the content</value>
   </data>
+  <!-- The admin scripts' texts (T-0222): each page writes them as data attributes on the element its script enhances. -->
+  <data name="CopyDone" xml:space="preserve">
+    <value>Copied.</value>
+  </data>
+  <data name="CopyFailed" xml:space="preserve">
+    <value>Couldn't copy: select the text and copy it instead.</value>
+  </data>
+  <data name="ExportCopiedRich" xml:space="preserve">
+    <value>Copied as rich text: paste it into the other editor.</value>
+  </data>
+  <data name="ExportCopyRichFailed" xml:space="preserve">
+    <value>Couldn't copy: download the file or copy the HTML source instead.</value>
+  </data>
+  <data name="ExportFooterOn" xml:space="preserve">
+    <value>The export now ends with the footer.</value>
+  </data>
+  <data name="ExportFooterOff" xml:space="preserve">
+    <value>The export now ends without the footer.</value>
+  </data>
+  <data name="ThemePickerLabel" xml:space="preserve">
+    <value>{0} ({1}): colour picker</value>
+  </data>
+  <data name="ThemeSampleText" xml:space="preserve">
+    <value>Body text with {0} and {1}.</value>
+  </data>
+  <data name="ThemeSampleLink" xml:space="preserve">
+    <value>a link</value>
+  </data>
+  <data name="ThemeSampleCode" xml:space="preserve">
+    <value>code</value>
+  </data>
+  <data name="ThemeSampleMuted" xml:space="preserve">
+    <value>2026-11-09 · 3 min read</value>
+  </data>
+  <data name="ThemeSampleCard" xml:space="preserve">
+    <value>A surface with a border and an accent.</value>
+  </data>
+  <data name="TagInputLabel" xml:space="preserve">
+    <value>Add a tag</value>
+  </data>
+  <data name="TagInputPlaceholder" xml:space="preserve">
+    <value>add tag…</value>
+  </data>
+  <data name="TagInputAdded" xml:space="preserve">
+    <value>Added {0}.</value>
+  </data>
+  <data name="TagInputRemoved" xml:space="preserve">
+    <value>Removed {0}.</value>
+  </data>
+  <data name="TagInputRemove" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="ChangedElsewhere" xml:space="preserve">
+    <value>Someone saved this since you opened it, in another tab, in the editor or through an app.</value>
+  </data>
+  <data name="ChangedElsewhereUnsaved" xml:space="preserve">
+    <value>Someone saved this since you opened it, in another tab, in the editor or through an app, and you have unsaved changes: saving will show the conflict and keep your text to merge.</value>
+  </data>
+  <data name="ChangedElsewhereDeleted" xml:space="preserve">
+    <value>This item was deleted since you opened it, so it can't be saved. Copy your text if you want to keep it.</value>
+  </data>
+  <data name="ChangedElsewhereLoad" xml:space="preserve">
+    <value>Load the saved version</value>
+  </data>
+  <data name="ChangedElsewhereVersions" xml:space="preserve">
+    <value>Its versions</value>
+  </data>
+  <data name="MdFormatting" xml:space="preserve">
+    <value>Formatting</value>
+  </data>
+  <data name="MdShortcut" xml:space="preserve">
+    <value>{0} (Ctrl+{1})</value>
+  </data>
+  <data name="MdToolBold" xml:space="preserve">
+    <value>Bold</value>
+  </data>
+  <data name="MdToolItalic" xml:space="preserve">
+    <value>Italic</value>
+  </data>
+  <data name="MdToolHeading" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="MdToolLink" xml:space="preserve">
+    <value>Link</value>
+  </data>
+  <data name="MdToolCode" xml:space="preserve">
+    <value>Code</value>
+  </data>
+  <data name="MdToolCodeBlock" xml:space="preserve">
+    <value>Code block</value>
+  </data>
+  <data name="MdToolList" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="MdToolNumbered" xml:space="preserve">
+    <value>Numbered list</value>
+  </data>
+  <data name="MdToolTasks" xml:space="preserve">
+    <value>Task list</value>
+  </data>
+  <data name="MdToolRule" xml:space="preserve">
+    <value>Horizontal rule</value>
+  </data>
+  <data name="MdToolTable" xml:space="preserve">
+    <value>Table</value>
+  </data>
+  <data name="MdPlaceholderBold" xml:space="preserve">
+    <value>bold text</value>
+  </data>
+  <data name="MdPlaceholderItalic" xml:space="preserve">
+    <value>italic text</value>
+  </data>
+  <data name="MdPlaceholderHeading" xml:space="preserve">
+    <value>Heading</value>
+  </data>
+  <data name="MdPlaceholderLink" xml:space="preserve">
+    <value>link text</value>
+  </data>
+  <data name="MdPlaceholderCode" xml:space="preserve">
+    <value>code</value>
+  </data>
+  <data name="MdPlaceholderItem" xml:space="preserve">
+    <value>item</value>
+  </data>
+  <data name="MdPlaceholderTask" xml:space="preserve">
+    <value>to do</value>
+  </data>
+  <data name="MdLayout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="MdLayoutWrite" xml:space="preserve">
+    <value>Write</value>
+  </data>
+  <data name="MdLayoutSplit" xml:space="preserve">
+    <value>Split</value>
+  </data>
+  <data name="MdLayoutPreview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="MdKind" xml:space="preserve">
+    <value>markdown</value>
+  </data>
+  <data name="MdDropHint" xml:space="preserve">
+    <value>drop or paste files here to upload</value>
+  </data>
+  <data name="MdLivePreview" xml:space="preserve">
+    <value>Live preview</value>
+  </data>
+  <data name="MdSignedOut" xml:space="preserve">
+    <value>Signed out: the preview stops until you sign in again in another tab. Your text is still here.</value>
+  </data>
+  <data name="MdTooOften" xml:space="preserve">
+    <value>Previewing too often: the preview catches up in a minute. Your text is still here.</value>
+  </data>
+  <data name="MdInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="MdTableTitle" xml:space="preserve">
+    <value>Insert a table</value>
+  </data>
+  <data name="MdTableColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="MdTableRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="MdTableRowsHelp" xml:space="preserve">
+    <value>Rows under the heading row.</value>
+  </data>
+  <data name="MdTableColumn" xml:space="preserve">
+    <value>Column {0}</value>
+  </data>
+  <data name="MdCodeTitle" xml:space="preserve">
+    <value>Insert a code block</value>
+  </data>
+  <data name="MdCodeLanguage" xml:space="preserve">
+    <value>Language</value>
+  </data>
+  <data name="MdCodeLanguages" xml:space="preserve">
+    <value>Languages</value>
+  </data>
+  <data name="MdCodeHelp" xml:space="preserve">
+    <value>Type a language or a fence name, such as python or cs. Enter inserts the highlighted one around the selected text.</value>
+  </data>
+  <data name="MdCodePlainText" xml:space="preserve">
+    <value>Plain text</value>
+  </data>
+  <data name="MdCodeNone" xml:space="preserve">
+    <value>No language matches. Try its file extension, such as py or cs, or choose Plain text.</value>
+  </data>
+  <data name="MdCodeNoneStatus" xml:space="preserve">
+    <value>No language matches.</value>
+  </data>
+  <data name="MdCodeCount" xml:space="preserve">
+    <value>{0} languages.</value>
+  </data>
+  <data name="MdKept" xml:space="preserve">
+    <value>Unsaved changes from {0}.</value>
+  </data>
+  <data name="MdKeptEarlier" xml:space="preserve">
+    <value>Unsaved changes from {0}, made to an earlier version: it has been saved since. Restore them only to compare and merge.</value>
+  </data>
+  <data name="MdKeptEarlierTime" xml:space="preserve">
+    <value>earlier</value>
+  </data>
+  <data name="MdKeptRestore" xml:space="preserve">
+    <value>Restore</value>
+  </data>
+  <data name="MdKeptDiscard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="MdKeptDiscardQuestion" xml:space="preserve">
+    <value>Discard the kept changes for good?</value>
+  </data>
+  <data name="MdKeptDiscardThem" xml:space="preserve">
+    <value>Discard them</value>
+  </data>
+  <data name="MdKeptKeepThem" xml:space="preserve">
+    <value>Keep them</value>
+  </data>
+  <data name="MdKeptDiscarded" xml:space="preserve">
+    <value>The kept changes were discarded.</value>
+  </data>
+  <data name="MediaPickerHeading" xml:space="preserve">
+    <value>Insert image or file</value>
+  </data>
+  <data name="MediaPickerHeadingImage" xml:space="preserve">
+    <value>Choose the image</value>
+  </data>
+  <data name="MediaPickerOpenImage" xml:space="preserve">
+    <value>Choose an image…</value>
+  </data>
+  <data name="MediaPickerUpload" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="MediaPickerDropLabel" xml:space="preserve">
+    <value>File:</value>
+  </data>
+  <data name="MediaPickerDropHint" xml:space="preserve">
+    <value>drop it here or choose one</value>
+  </data>
+  <data name="MediaPickerAltHelp" xml:space="preserve">
+    <value>Required for images: what it shows, for people who can't see it. Choosing a stored image below fills in the description it was uploaded with, when it has one.</value>
+  </data>
+  <data name="MediaPickerStored" xml:space="preserve">
+    <value>Stored files</value>
+  </data>
+  <data name="MediaPickerFilesOne" xml:space="preserve">
+    <value>{0} file</value>
+  </data>
+  <data name="MediaPickerFiles" xml:space="preserve">
+    <value>{0} files</value>
+  </data>
+  <data name="MediaPickerCountOf" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="MediaPickerFilter" xml:space="preserve">
+    <value>Filter the stored files by name</value>
+  </data>
+  <data name="MediaPickerMore" xml:space="preserve">
+    <value>Show more</value>
+  </data>
+  <data name="MediaPickerInsert" xml:space="preserve">
+    <value>Insert</value>
+  </data>
+  <data name="MediaPickerUse" xml:space="preserve">
+    <value>Use</value>
+  </data>
+  <data name="MediaPickerLoadFailed" xml:space="preserve">
+    <value>The stored files couldn't be loaded. The media page lists them too.</value>
+  </data>
+  <data name="MediaPickerAltFilled" xml:space="preserve">
+    <value>Filled in with the description {0} was uploaded with. Change it if this place needs another.</value>
+  </data>
+  <data name="MediaPickerAltMissing" xml:space="preserve">
+    <value>{0} has no stored description: describe it above.</value>
+  </data>
+  <data name="MediaPickerAltKept" xml:space="preserve">
+    <value>Your description stays. {0} was uploaded with: “{1}”.</value>
+  </data>
+  <data name="MediaPickerAltKeptNone" xml:space="preserve">
+    <value>Your description stays; {0} has none of its own.</value>
+  </data>
+  <data name="MediaPickerChooseFirst" xml:space="preserve">
+    <value>Choose a file to upload, or a stored file.</value>
+  </data>
+  <data name="MediaPickerDescribeFirst" xml:space="preserve">
+    <value>Describe the image first (alt text).</value>
+  </data>
+  <data name="MediaPickerUploading" xml:space="preserve">
+    <value>Uploading…</value>
+  </data>
+  <data name="MediaPickerSignedOut" xml:space="preserve">
+    <value>You're signed out: sign in again in another tab, then upload again.</value>
+  </data>
+  <data name="MediaPickerUploadFailed" xml:space="preserve">
+    <value>The upload failed.</value>
+  </data>
+  <data name="MediaPickerUploadOffline" xml:space="preserve">
+    <value>The upload failed. Check the connection and try again.</value>
+  </data>
+  <data name="MenuMoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="MenuMoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="MenuDrag" xml:space="preserve">
+    <value>Drag to reorder</value>
+  </data>
+  <data name="MenuPositionOf" xml:space="preserve">
+    <value>{0}: position {1} of {2}</value>
+  </data>
+  <data name="MenuRemoveNamed" xml:space="preserve">
+    <value>Remove {0}</value>
+  </data>
+  <data name="MenuRemoveItem" xml:space="preserve">
+    <value>Remove item {0}</value>
+  </data>
+  <data name="MenuRemoved" xml:space="preserve">
+    <value>{0} removed. Save to apply.</value>
+  </data>
 </root>

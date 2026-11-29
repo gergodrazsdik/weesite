@@ -9,22 +9,30 @@
 // wrapping the label and textarea of a form that has an antiforgery token and a submit button
 // value="save".
 // A <ws-media-picker> in the same form moves into the bar.
+// Its texts are the element's data attributes, written by the page from its resources (T-0222).
 
 import { countWords, markdownEdit } from "./md-edits.js";
 import { syncScroll } from "./scroll-sync.js";
 
+const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
+
+// For texts put into markup.
+const escapeHtml = (text) => (text ?? "").replace(/[&<>"]/gu, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// name and placeholder are the element's data attributes with the texts (data-tool-bold,
+// data-placeholder-bold): the element reads them into its own list (this.actions).
 const ACTIONS = [
-  { name: "Bold", glyph: "B", className: "bold", key: "b", before: "**", after: "**", placeholder: "bold text" },
-  { name: "Italic", glyph: "I", className: "italic", key: "i", before: "_", after: "_", placeholder: "italic text" },
-  { name: "Heading", glyph: "H2", className: "mono", line: "## ", placeholder: "Heading" },
-  { name: "Link", icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path>', key: "k", before: "[", after: "](https://)", placeholder: "link text", selectAfter: "https://" },
-  { name: "Code", glyph: "{ }", className: "mono", before: "`", after: "`", placeholder: "code" },
-  { name: "Code block", icon: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"></path><path d="M13.5 6l-3 12"></path>', dialog: "code" },
-  { name: "List", icon: '<path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle>', line: "- ", placeholder: "item" },
-  { name: "Numbered list", icon: '<path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4 4h1.5v4M4 8h3"></path><path d="M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3"></path>', numbered: true, placeholder: "item" },
-  { name: "Task list", icon: '<rect x="3" y="4" width="5" height="5" rx="1"></rect><path d="M4.2 6.6l1.1 1.1 1.8-2"></path><rect x="3" y="14" width="5" height="5" rx="1"></rect><path d="M11 6.5h10M11 16.5h10"></path>', line: "- [ ] ", placeholder: "to do" },
-  { name: "Horizontal rule", icon: '<path d="M3 12h18"></path><path d="M8 7h8M8 17h8" opacity=".45"></path>', block: "---" },
-  { name: "Table", icon: '<rect x="3" y="5" width="18" height="14" rx="1.5"></rect><path d="M3 10h18M3 14.5h18M10 5v14"></path>', dialog: "table" },
+  { name: "toolBold", glyph: "B", className: "bold", key: "b", before: "**", after: "**", placeholder: "placeholderBold" },
+  { name: "toolItalic", glyph: "I", className: "italic", key: "i", before: "_", after: "_", placeholder: "placeholderItalic" },
+  { name: "toolHeading", glyph: "H2", className: "mono", line: "## ", placeholder: "placeholderHeading" },
+  { name: "toolLink", icon: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path>', key: "k", before: "[", after: "](https://)", placeholder: "placeholderLink", selectAfter: "https://" },
+  { name: "toolCode", glyph: "{ }", className: "mono", before: "`", after: "`", placeholder: "placeholderCode" },
+  { name: "toolCodeBlock", icon: '<path d="M8 8l-4 4 4 4M16 8l4 4-4 4"></path><path d="M13.5 6l-3 12"></path>', dialog: "code" },
+  { name: "toolList", icon: '<path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle>', line: "- ", placeholder: "placeholderItem" },
+  { name: "toolNumbered", icon: '<path d="M10 6h10M10 12h10M10 18h10"></path><path d="M4 4h1.5v4M4 8h3"></path><path d="M4 14.5a1.5 1.5 0 0 1 3 0c0 1.5-3 2-3 3.5h3"></path>', numbered: true, placeholder: "placeholderItem" },
+  { name: "toolTasks", icon: '<rect x="3" y="4" width="5" height="5" rx="1"></rect><path d="M4.2 6.6l1.1 1.1 1.8-2"></path><rect x="3" y="14" width="5" height="5" rx="1"></rect><path d="M11 6.5h10M11 16.5h10"></path>', line: "- [ ] ", placeholder: "placeholderTask" },
+  { name: "toolRule", icon: '<path d="M3 12h18"></path><path d="M8 7h8M8 17h8" opacity=".45"></path>', block: "---" },
+  { name: "toolTable", icon: '<rect x="3" y="5" width="18" height="14" rx="1.5"></rect><path d="M3 10h18M3 14.5h18M10 5v14"></path>', dialog: "table" },
 ];
 
 const LAYOUTS = ["write", "split", "preview"];
@@ -42,11 +50,11 @@ const debounce = (fn, ms) => {
 
 // A time as the admin shows the others (saved at, versions; F-0050): in the site's time zone and
 // clock from the form's data-time-zone and data-clock (T-0157), such as 2026-11-10 17:33, or
-// 2026-11-10 16:33 UTC without a zone.
+// 2026-11-10 16:33 UTC without a zone. Null for a time it can't read.
 const stamp = (iso) => {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) {
-    return "earlier";
+    return null;
   }
 
   const utc = `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -115,6 +123,11 @@ class WsMdEditor extends HTMLElement {
     }
 
     this.key = this.getAttribute("storage-key");
+    this.actions = ACTIONS.map((action) => ({
+      ...action,
+      name: this.dataset[action.name] ?? "",
+      placeholder: action.placeholder && (this.dataset[action.placeholder] ?? ""),
+    }));
     this.addBar();
     this.addPanes();
     this.addFoot();
@@ -134,9 +147,9 @@ class WsMdEditor extends HTMLElement {
     this.toolbar = document.createElement("div");
     this.toolbar.className = "tools";
     this.toolbar.setAttribute("role", "toolbar");
-    this.toolbar.setAttribute("aria-label", "Formatting");
+    this.toolbar.setAttribute("aria-label", this.dataset.formatting ?? "");
     this.toolbar.setAttribute("aria-controls", this.textarea.id);
-    for (const [index, action] of ACTIONS.entries()) {
+    for (const [index, action] of this.actions.entries()) {
       const button = document.createElement("button");
       button.type = "button";
       button.className = `tool ${action.className ?? ""}`.trim();
@@ -146,10 +159,10 @@ class WsMdEditor extends HTMLElement {
       const glyph = action.icon
         ? `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">${action.icon}</svg>`
         : action.glyph;
-      button.innerHTML = `<span aria-hidden="true">${glyph}</span><span class="visually-hidden">${action.name}</span>`;
+      button.innerHTML = `<span aria-hidden="true">${glyph}</span><span class="visually-hidden">${escapeHtml(action.name)}</span>`;
       // The tooltip names the shortcut, and screen readers read it as the description, so no
       // aria-keyshortcuts: NVDA said the shortcut twice, "Bold (Ctrl+B), Control+B" (T-0123).
-      button.title = action.key ? `${action.name} (Ctrl+${action.key.toUpperCase()})` : action.name;
+      button.title = action.key ? fill(this.dataset.shortcut, action.name, action.key.toUpperCase()) : action.name;
       button.addEventListener("click", () => {
         if (action.dialog === "code") {
           this.openCodeDialog(button);
@@ -166,12 +179,13 @@ class WsMdEditor extends HTMLElement {
     this.layoutControl = document.createElement("div");
     this.layoutControl.className = "seg-ctl layouts";
     this.layoutControl.setAttribute("role", "group");
-    this.layoutControl.setAttribute("aria-label", "Layout");
+    this.layoutControl.setAttribute("aria-label", this.dataset.layoutLabel ?? "");
     for (const layout of LAYOUTS) {
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.layout = layout;
-      button.textContent = layout[0].toUpperCase() + layout.slice(1);
+      // data-layout-write, data-layout-split, data-layout-preview.
+      button.textContent = this.dataset[`layout${layout[0].toUpperCase()}${layout.slice(1)}`] ?? "";
       button.addEventListener("click", () => this.setLayout(layout));
       this.layoutControl.append(button);
     }
@@ -198,9 +212,9 @@ class WsMdEditor extends HTMLElement {
     this.foot = document.createElement("div");
     this.foot.className = "md-foot";
     const kind = document.createElement("span");
-    kind.textContent = "markdown";
+    kind.textContent = this.dataset.kind ?? "";
     const hint = document.createElement("span");
-    hint.textContent = "drop or paste files here to upload";
+    hint.textContent = this.dataset.dropHint ?? "";
     this.foot.append(kind, hint);
     this.append(this.foot);
     // The words and reading time are in the page's top bar, beside the saved time (F-0128):
@@ -292,16 +306,17 @@ class WsMdEditor extends HTMLElement {
     dialog.setAttribute("aria-labelledby", `${id}-title`);
     const form = document.createElement("form");
     form.method = "dialog";
+    const words = this.dataset;
     form.innerHTML = `
-      <h2 id="${id}-title">Insert a table</h2>
+      <h2 id="${id}-title">${escapeHtml(words.tableTitle)}</h2>
       <div class="table-size">
-        <div><label for="${id}-columns">Columns</label><input id="${id}-columns" type="number" min="1" max="10" value="3" required></div>
-        <div><label for="${id}-rows">Rows</label><input id="${id}-rows" type="number" min="1" max="50" value="3" required aria-describedby="${id}-help"></div>
+        <div><label for="${id}-columns">${escapeHtml(words.tableColumns)}</label><input id="${id}-columns" type="number" min="1" max="10" value="3" required></div>
+        <div><label for="${id}-rows">${escapeHtml(words.tableRows)}</label><input id="${id}-rows" type="number" min="1" max="50" value="3" required aria-describedby="${id}-help"></div>
       </div>
-      <p id="${id}-help" class="help">Rows under the heading row.</p>
+      <p id="${id}-help" class="help">${escapeHtml(words.tableRowsHelp)}</p>
       <div class="dialog-actions">
-        <button type="button" class="btn cancel">Cancel</button>
-        <button type="submit" class="btn primary">Insert</button>
+        <button type="button" class="btn cancel">${escapeHtml(words.cancel)}</button>
+        <button type="submit" class="btn primary">${escapeHtml(words.insert)}</button>
       </div>`;
     dialog.append(form);
     this.append(dialog);
@@ -328,13 +343,13 @@ class WsMdEditor extends HTMLElement {
 
   insertTable(columns, rows) {
     const line = (cells) => `| ${cells.join(" | ")} |`;
-    const headings = Array.from({ length: columns }, (_, i) => `Column ${i + 1}`);
+    const headings = Array.from({ length: columns }, (_, i) => fill(this.dataset.tableColumn, String(i + 1)));
     const table = [
       line(headings),
       line(headings.map(() => "---")),
       ...Array.from({ length: rows }, () => line(headings.map(() => " "))),
     ].join("\n");
-    this.apply({ block: table, select: "Column 1" });
+    this.apply({ block: table, select: headings[0] });
   }
 
   // The Code block dialog (T-0068): search the languages that highlight, then insert a fence for
@@ -359,7 +374,7 @@ class WsMdEditor extends HTMLElement {
     } catch {
       languages = [];
     }
-    this.languages = [{ name: "Plain text", fences: ["text"] }, ...languages];
+    this.languages = [{ name: this.dataset.codePlainText ?? "", fences: ["text"] }, ...languages];
 
     const id = `${this.textarea.id}-code`;
     const dialog = document.createElement("dialog");
@@ -367,10 +382,10 @@ class WsMdEditor extends HTMLElement {
     dialog.setAttribute("aria-labelledby", `${id}-title`);
     const title = document.createElement("h2");
     title.id = `${id}-title`;
-    title.textContent = "Insert a code block";
+    title.textContent = this.dataset.codeTitle ?? "";
     const label = document.createElement("label");
     label.htmlFor = `${id}-search`;
-    label.textContent = "Language";
+    label.textContent = this.dataset.codeLanguage ?? "";
     const search = document.createElement("input");
     search.id = `${id}-search`;
     search.type = "search";
@@ -385,11 +400,11 @@ class WsMdEditor extends HTMLElement {
     list.id = `${id}-list`;
     list.className = "code-languages";
     list.setAttribute("role", "listbox");
-    list.setAttribute("aria-label", "Languages");
+    list.setAttribute("aria-label", this.dataset.codeLanguages ?? "");
     const help = document.createElement("p");
     help.id = `${id}-help`;
     help.className = "help";
-    help.textContent = "Type a language or a fence name, such as python or cs. Enter inserts the highlighted one around the selected text.";
+    help.textContent = this.dataset.codeHelp ?? "";
     const status = document.createElement("p");
     status.className = "visually-hidden";
     status.setAttribute("role", "status");
@@ -398,7 +413,7 @@ class WsMdEditor extends HTMLElement {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "btn";
-    cancel.textContent = "Cancel";
+    cancel.textContent = this.dataset.cancel ?? "";
     cancel.addEventListener("click", () => dialog.close());
     actions.append(cancel);
     dialog.append(title, label, search, list, help, status, actions);
@@ -467,10 +482,10 @@ class WsMdEditor extends HTMLElement {
       // Said in the list too, not only to screen readers (F-0091 L4).
       const none = document.createElement("li");
       none.className = "none";
-      none.textContent = "No language matches. Try its file extension, such as py or cs, or choose Plain text.";
+      none.textContent = this.dataset.codeNone ?? "";
       list.append(none);
     }
-    status.textContent = this.matches.length === 0 ? "No language matches." : `${this.matches.length} languages.`;
+    status.textContent = this.matches.length === 0 ? (this.dataset.codeNoneStatus ?? "") : fill(this.dataset.codeCount, String(this.matches.length));
     this.showActive();
   }
 
@@ -501,12 +516,13 @@ class WsMdEditor extends HTMLElement {
     this.inserted = true;
     this.codeDialog.dialog.close();
     const empty = this.textarea.selectionStart === this.textarea.selectionEnd;
-    this.apply({ block: (selected) => `\`\`\`${fence}\n${selected || "code"}\n\`\`\`` });
+    const placeholder = this.dataset.placeholderCode ?? "";
+    this.apply({ block: (selected) => `\`\`\`${fence}\n${selected || placeholder}\n\`\`\`` });
     if (empty) {
       // The caret is at the block's end: select the placeholder, ready to type over. (Searching for
       // "code" could hit the fence name, as in typst-code.)
       const end = this.textarea.selectionEnd - "\n```".length;
-      this.textarea.setSelectionRange(end - "code".length, end);
+      this.textarea.setSelectionRange(end - placeholder.length, end);
     }
   }
 
@@ -520,7 +536,7 @@ class WsMdEditor extends HTMLElement {
       this.form.querySelector('button[type="submit"][value="save"]')?.click();
       return;
     }
-    const action = ACTIONS.find((a) => a.key === key);
+    const action = this.actions.find((a) => a.key === key);
     if (action) {
       event.preventDefault();
       this.apply(action);
@@ -537,7 +553,7 @@ class WsMdEditor extends HTMLElement {
     }
     this.preview = document.createElement("section");
     this.preview.className = "live-preview md-prev content";
-    this.preview.setAttribute("aria-label", "Live preview");
+    this.preview.setAttribute("aria-label", this.dataset.livePreview ?? "");
     // It scrolls on its own beside the text, so the keyboard can reach it (WCAG 2.1.1).
     this.preview.tabIndex = 0;
     this.panes.append(this.preview);
@@ -563,7 +579,7 @@ class WsMdEditor extends HTMLElement {
         }
         if (response.redirected) {
           // Sent to the sign-in page: the session ended (F-0114).
-          this.preview.textContent = "Signed out: the preview stops until you sign in again in another tab. Your text is still here.";
+          this.preview.textContent = this.dataset.signedOut ?? "";
         } else if (response.ok) {
           // Server-rendered and sanitized by the same renderer as the public site.
           this.preview.innerHTML = await response.text();
@@ -581,7 +597,7 @@ class WsMdEditor extends HTMLElement {
           // Over the length limit: the server says so, as plain text.
           this.preview.textContent = await response.text();
         } else if (response.status === 429) {
-          this.preview.textContent = "Previewing too often: the preview catches up in a minute. Your text is still here.";
+          this.preview.textContent = this.dataset.tooOften ?? "";
         }
       } catch {
         // Offline: the preview just stops updating; the count goes on.
@@ -709,12 +725,12 @@ class WsMdEditor extends HTMLElement {
     // born with its text isn't announced (F-0248, as F-0224).
     const message = document.createElement("span");
     message.setAttribute("role", "status");
-    const text = earlier
-      ? `Unsaved changes from ${stamp(stored.at)}, made to an earlier version: it has been saved since. Restore them only to compare and merge. `
-      : `Unsaved changes from ${stamp(stored.at)}. `;
+    const words = this.dataset;
+    const when = stamp(stored.at) ?? words.keptEarlierTime;
+    const text = `${fill(earlier ? words.keptEarlier : words.keptNote, when)} `;
     const restore = document.createElement("button");
     restore.type = "button";
-    restore.textContent = "Restore";
+    restore.textContent = words.keptRestore ?? "";
     restore.addEventListener("click", () => {
       // Text made to an earlier version is saved against that version, so the save meets the
       // newer one as a conflict and offers the merge, rather than replacing it (F-0248).
@@ -745,17 +761,17 @@ class WsMdEditor extends HTMLElement {
       element.addEventListener("click", onClick);
       return element;
     };
-    const discard = button("Discard", () => {
+    const discard = button(words.keptDiscard ?? "", () => {
       // At least as tall as it is now, whatever comes in it.
       bar.style.setProperty("min-block-size", `${bar.getBoundingClientRect().height}px`);
-      message.textContent = "Discard the kept changes for good? ";
+      message.textContent = `${words.keptDiscardQuestion ?? ""} `;
       // The safe answer first, as everywhere in the admin (U-01), and focused.
       bar.replaceChildren(message, keep, " ", discardThem);
       keep.focus();
     });
-    const discardThem = button("Discard them", () => {
+    const discardThem = button(words.keptDiscardThem ?? "", () => {
       storage.remove(this.key);
-      message.textContent = "The kept changes were discarded.";
+      message.textContent = words.keptDiscarded ?? "";
       bar.replaceChildren(message);
       // The bar held the focus: give it to the text rather than the page (F-0119), with the cursor
       // at its end. Left at the start, where focusing puts it, an image inserted next would go
@@ -765,7 +781,7 @@ class WsMdEditor extends HTMLElement {
       this.textarea.setSelectionRange(end, end);
       this.textarea.focus({ preventScroll: true });
     });
-    const keep = button("Keep them", () => {
+    const keep = button(words.keptKeepThem ?? "", () => {
       message.textContent = text;
       bar.replaceChildren(message, restore, " ", discard);
       discard.focus();

@@ -83,7 +83,9 @@
                 already knows (F-0224). Empty, it takes no space. *@
                 @if (!string.IsNullOrEmpty(Form.Path))
                 {
-                    <div class="changed-elsewhere" role="status" data-changed-elsewhere></div>
+                    <div class="changed-elsewhere" role="status" data-changed-elsewhere data-changed="@T["ChangedElsewhere"]" data-unsaved="@T["ChangedElsewhereUnsaved"]"
+                        data-deleted="@T["ChangedElsewhereDeleted"]" data-load-saved="@T["ChangedElsewhereLoad"]" data-open-saved="@T["OpenSavedVersion"]"
+                        data-versions="@T["ChangedElsewhereVersions"]" data-new-tab="@T["OpensInNewTab"]"></div>
                 }
                 @* After a save, editor-form.js moves the focus to "Saved." (U-31), as notice-focus.js
                 does to an error: keyboard and screen reader users start where the page says what
@@ -130,10 +132,10 @@
                     <InputText id="seo-title" @bind-Value="Form.SeoTitle" aria-describedby="seo-title-help" />
                     <p id="seo-title-help" class="help">@T["SeoTitleHelp", ContentDraft.TitleTagLength]</p>
                 </div>
-                <ws-media-picker for="body" list-url="/admin/media.json" upload-url="/admin/media" accept="@string.Join(",", Weesite.Content.Media.MediaLibrary.AllowedExtensions.Order(StringComparer.Ordinal))">
+                <ws-media-picker for="body" list-url="/admin/media.json" upload-url="/admin/media" accept="@string.Join(",", Weesite.Content.Media.MediaLibrary.AllowedExtensions.Order(StringComparer.Ordinal))" @attributes="PickerTexts">
                     <p class="help"><a href="/admin/media" target="_blank">@T["MediaTitle"]</a> @T["MediaPickerHelp"]</p>
                 </ws-media-picker>
-                <ws-md-editor class="md" preview-url="/admin/preview" storage-key="@StorageKey" saved="@JustSaved" created-key="@(JustCreated ? NewStorageKey : null)" code-languages="@CodeLanguagesJson">
+                <ws-md-editor class="md" preview-url="/admin/preview" storage-key="@StorageKey" saved="@JustSaved" created-key="@(JustCreated ? NewStorageKey : null)" code-languages="@CodeLanguagesJson" @attributes="EditorTexts">
                     <label for="body">@T["Body"]</label>
                     <InputTextArea id="body" @bind-Value="Form.Body" rows="24" spellcheck="true" />
                 </ws-md-editor>
@@ -236,7 +238,8 @@
                 {
                     <section aria-labelledby="tags-heading">
                         <h2 id="tags-heading" class="side-label">@T["Tags"]</h2>
-                        <ws-tag-input>
+                        <ws-tag-input data-label="@T["TagInputLabel"]" data-placeholder="@T["TagInputPlaceholder"]" data-added="@T["TagInputAdded"]"
+                            data-removed="@T["TagInputRemoved"]" data-remove="@T["TagInputRemove"]">
                             <label for="tags" class="visually-hidden">@T["Tags"]</label>
                             <InputText id="tags" @bind-Value="Form.Tags" list="known-tags" autocomplete="off" aria-describedby="tags-help" />
                             <datalist id="known-tags">
@@ -272,7 +275,7 @@
                         <InputText id="image" class="mono-input" @bind-Value="Form.Image" aria-describedby="image-help" />
                     </div>
                     @* A dialog to choose or upload the image and describe it (F-0098); without scripts, the fields. *@
-                    <ws-media-picker for="image" alt-for="image-alt" mode="field" list-url="/admin/media.json" upload-url="/admin/media" accept=".jpg,.jpeg,.png,.webp"></ws-media-picker>
+                    <ws-media-picker for="image" alt-for="image-alt" mode="field" list-url="/admin/media.json" upload-url="/admin/media" accept=".jpg,.jpeg,.png,.webp" @attributes="PickerTexts"></ws-media-picker>
                     <div class="field">
                         <label for="image-alt">@T["ImageAltLabel"]</label>
                         <InputText id="image-alt" @bind-Value="Form.ImageAlt" />
@@ -681,4 +684,41 @@
 
     private string Stamp(DateTimeOffset at) =>
         Content.Current.Site.FormatTime(seconds: true, at: at);
+
+    // The texts admin/ws-md-editor.js shows (T-0222), as the element's data attributes.
+    private Dictionary<string, object> EditorTexts => Texts(
+        ("formatting", T["MdFormatting"]), ("shortcut", T["MdShortcut"]),
+        ("tool-bold", T["MdToolBold"]), ("tool-italic", T["MdToolItalic"]), ("tool-heading", T["MdToolHeading"]), ("tool-link", T["MdToolLink"]),
+        ("tool-code", T["MdToolCode"]), ("tool-code-block", T["MdToolCodeBlock"]), ("tool-list", T["MdToolList"]), ("tool-numbered", T["MdToolNumbered"]),
+        ("tool-tasks", T["MdToolTasks"]), ("tool-rule", T["MdToolRule"]), ("tool-table", T["MdToolTable"]),
+        ("placeholder-bold", T["MdPlaceholderBold"]), ("placeholder-italic", T["MdPlaceholderItalic"]), ("placeholder-heading", T["MdPlaceholderHeading"]),
+        ("placeholder-link", T["MdPlaceholderLink"]), ("placeholder-code", T["MdPlaceholderCode"]), ("placeholder-item", T["MdPlaceholderItem"]),
+        ("placeholder-task", T["MdPlaceholderTask"]),
+        ("layout-label", T["MdLayout"]), ("layout-write", T["MdLayoutWrite"]), ("layout-split", T["MdLayoutSplit"]), ("layout-preview", T["MdLayoutPreview"]),
+        ("kind", T["MdKind"]), ("drop-hint", T["MdDropHint"]), ("live-preview", T["MdLivePreview"]), ("signed-out", T["MdSignedOut"]), ("too-often", T["MdTooOften"]),
+        ("cancel", T["Cancel"]), ("insert", T["MdInsert"]),
+        ("table-title", T["MdTableTitle"]), ("table-columns", T["MdTableColumns"]), ("table-rows", T["MdTableRows"]), ("table-rows-help", T["MdTableRowsHelp"]),
+        ("table-column", T["MdTableColumn"]),
+        ("code-title", T["MdCodeTitle"]), ("code-language", T["MdCodeLanguage"]), ("code-languages", T["MdCodeLanguages"]), ("code-help", T["MdCodeHelp"]),
+        ("code-plain-text", T["MdCodePlainText"]), ("code-none", T["MdCodeNone"]), ("code-none-status", T["MdCodeNoneStatus"]), ("code-count", T["MdCodeCount"]),
+        ("kept-note", T["MdKept"]), ("kept-earlier", T["MdKeptEarlier"]), ("kept-earlier-time", T["MdKeptEarlierTime"]), ("kept-restore", T["MdKeptRestore"]),
+        ("kept-discard", T["MdKeptDiscard"]), ("kept-discard-question", T["MdKeptDiscardQuestion"]), ("kept-discard-them", T["MdKeptDiscardThem"]),
+        ("kept-keep-them", T["MdKeptKeepThem"]), ("kept-discarded", T["MdKeptDiscarded"]));
+
+    // The texts admin/ws-media-picker.js shows, on both pickers (T-0222).
+    private Dictionary<string, object> PickerTexts => Texts(
+        ("heading", T["MediaPickerHeading"]), ("heading-image", T["MediaPickerHeadingImage"]), ("open-image", T["MediaPickerOpenImage"]),
+        ("close", T["Close"]), ("upload", T["MediaPickerUpload"]), ("drop-label", T["MediaPickerDropLabel"]), ("drop-hint", T["MediaPickerDropHint"]),
+        ("alt-label", T["AltLabel"]), ("alt-help", T["MediaPickerAltHelp"]), ("stored", T["MediaPickerStored"]),
+        ("files-one", T["MediaPickerFilesOne"]), ("files", T["MediaPickerFiles"]), ("count-of", T["MediaPickerCountOf"]),
+        ("filter-placeholder", T["FilterByName"]), ("filter", T["MediaPickerFilter"]), ("more", T["MediaPickerMore"]),
+        ("cancel", T["Cancel"]), ("insert", T["MediaPickerInsert"]), ("use", T["MediaPickerUse"]), ("load-failed", T["MediaPickerLoadFailed"]),
+        ("alt-filled", T["MediaPickerAltFilled"]), ("alt-missing", T["MediaPickerAltMissing"]), ("alt-kept", T["MediaPickerAltKept"]),
+        ("alt-kept-none", T["MediaPickerAltKeptNone"]), ("choose-first", T["MediaPickerChooseFirst"]), ("describe-first", T["MediaPickerDescribeFirst"]),
+        ("uploading", T["MediaPickerUploading"]), ("signed-out", T["MediaPickerSignedOut"]), ("upload-failed", T["MediaPickerUploadFailed"]),
+        ("upload-offline", T["MediaPickerUploadOffline"]));
+
+    // data-<name> attributes holding the resources' texts.
+    private static Dictionary<string, object> Texts(params (string Name, LocalizedString Text)[] texts) =>
+        texts.ToDictionary(text => "data-" + text.Name, text => (object)text.Text.Value, StringComparer.Ordinal);
 }

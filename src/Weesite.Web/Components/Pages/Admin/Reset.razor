@@ -77,7 +77,7 @@ else if (Error == "failed")
             </div>
             <span id="reset-confirm-text" hidden>@(Content.Current.Site.Name)</span>
             <p id="reset-confirm-help" class="help">@T["ResetConfirmHelp"]</p>
-            <p class="copy-status" role="status"></p>
+            <p class="copy-status" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]"></p>
         </div>
         <div class="form-actions">
             <a class="btn" href="/admin/settings#danger-zone">@T["Cancel"]</a>

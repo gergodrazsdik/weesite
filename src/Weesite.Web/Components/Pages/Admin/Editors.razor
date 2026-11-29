@@ -128,7 +128,7 @@ their role, and the connected apps. Each change is its own small form post. *@
                     <p class="help">@T["InvitationSubject", invitation.Subject]</p>
                     <label for="invitation-text-@i" class="visually-hidden">@T["InvitationText"]</label>
                     <textarea id="invitation-text-@i" readonly rows="10">@invitation.Text</textarea>
-                    <p class="help copy-status" role="status"></p>
+                    <p class="help copy-status" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]"></p>
                     <form class="dialog-actions" method="dialog">
                         <button class="btn" type="button" data-copy="invitation-text-@i" hidden>@T["Copy"]</button>
                         <button class="btn primary" type="submit">@T["Close"]</button>

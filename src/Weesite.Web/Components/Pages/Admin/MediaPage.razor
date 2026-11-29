@@ -197,7 +197,7 @@ else if (NameOf(Uploaded) is { } name && All.FirstOrDefault(f => f.Name == name)
     }
 </section>
 @* Says what a Copy button did, for screen readers (F-0117). *@
-<p id="copy-status" class="visually-hidden" role="status"></p>
+<p id="copy-status" class="visually-hidden" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]"></p>
 <ModuleScript Src="admin/media-page.js" />
 
 @code {

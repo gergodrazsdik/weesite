@@ -1,14 +1,15 @@
 // The export page (T-0050): Copy buttons for the title, cover address and HTML source, and
 // "Copy as rich text", which puts the HTML on the clipboard as formatted text (with plain text
 // beside it) for pasting into a web editor. Buttons appear only where the clipboard works;
-// without them the fields are there to select and copy by hand.
+// without them the fields are there to select and copy by hand. What it says comes from the
+// status region's data attributes, written by the page from its resources (T-0222).
 
 import { setUpCopy } from "./clipboard.js";
 
 const status = document.querySelector(".copy-status");
-const say = (text) => {
+const say = (name) => {
   if (status) {
-    status.textContent = text;
+    status.textContent = status.dataset[name] ?? "";
   }
 };
 
@@ -27,9 +28,9 @@ if (rich && html && text && navigator.clipboard?.write && window.ClipboardItem) 
           "text/plain": new Blob([text.value], { type: "text/plain" }),
         }),
       ]);
-      say("Copied as rich text: paste it into the other editor.");
+      say("copiedRich");
     } catch {
-      say("Couldn't copy: download the file or copy the HTML source instead.");
+      say("copyRichFailed");
     }
   });
 }
@@ -70,7 +71,7 @@ if (options && footer && update) {
         }
       }
       history.replaceState(null, "", url);
-      say(footer.checked ? "The export now ends with the footer." : "The export now ends without the footer.");
+      say(footer.checked ? "footerOn" : "footerOff");
     } catch {
       options.requestSubmit();
     }

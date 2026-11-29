@@ -82,7 +82,7 @@ are fields to select and copy, and the file downloads; export-page.js adds Copy 
                 <button class="btn primary" type="button" data-copy-rich hidden>@T["CopyRichText"]</button>
                 <a class="btn" href="@FileUrl" data-export-part="file">@T["DownloadHtml"]</a>
                 <a class="btn" href="@BundleUrl" data-export-part="bundle">@T["DownloadBundle"]</a>
-                <span class="copy-status" role="status"></span>
+                <span class="copy-status" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]" data-copied-rich="@T["ExportCopiedRich"]" data-copy-rich-failed="@T["ExportCopyRichFailed"]" data-footer-on="@T["ExportFooterOn"]" data-footer-off="@T["ExportFooterOff"]"></span>
             </div>
             <p class="help">@T["ExportDownloadsHelp"]</p>
             <details class="export-source">

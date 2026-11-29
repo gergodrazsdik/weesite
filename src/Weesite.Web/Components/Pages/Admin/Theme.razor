@@ -30,7 +30,11 @@
 {
     <EditForm Model="Form" FormName="theme" OnSubmit="SaveAsync" method="post" class="form wide">
         <input type="hidden" name="Form.ETag" value="@Form.ETag" />
-        <ws-theme-editor data-pairs="@PairsJson">
+        <ws-theme-editor data-pairs="@PairsJson" data-picker="@T["ThemePickerLabel"]" data-preview="@T["Preview"]"
+            data-light="@T["ThemeLight"]" data-dark="@T["ThemeDark"]" data-sample-text="@T["ThemeSampleText"]" data-sample-link="@T["ThemeSampleLink"]"
+            data-sample-code="@T["ThemeSampleCode"]" data-sample-muted="@T["ThemeSampleMuted"]" data-sample-card="@T["ThemeSampleCard"]"
+            data-minimum="@T["ContrastMinimum"]" data-pass="@T["ContrastPass"]" data-fail="@T["ContrastFail"]"
+            data-summary-pass="@T["ContrastSummaryPass"]" data-summary-fail="@T["ContrastSummaryFail"]">
             <div class="theme-modes">
                 @foreach (var mode in ThemePalette.Modes)
                 {

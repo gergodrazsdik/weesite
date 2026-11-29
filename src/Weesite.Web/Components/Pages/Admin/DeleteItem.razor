@@ -49,7 +49,7 @@ F-0217) typed as confirmation. The form posts to /admin/delete (Deletion.cs), wh
                 </div>
                 <span id="delete-confirm-text" hidden>@(ConfirmText)</span>
                 <p id="delete-confirm-help" class="help">@T["ResetConfirmHelp"]</p>
-                <p class="copy-status" role="status"></p>
+                <p class="copy-status" role="status" data-copied="@T["CopyDone"]" data-copy-failed="@T["CopyFailed"]"></p>
             </div>
             <div class="form-actions">
                 <a class="btn" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)">@T["Cancel"]</a>

@@ -126,8 +126,10 @@ internal sealed class ExportTests(SharedSite shared)
         await Assert.That(saved).Contains("<a class=\"btn\" href=\"/admin/export?path=posts%2Fhello-world.md\">Export</a>");
         await Assert.That(fresh).DoesNotContain("/admin/export?");
 
-        // F-0224: the "saved elsewhere" notice's live region is there, empty, from the start.
-        await Assert.That(saved).Contains("<div class=\"changed-elsewhere\" role=\"status\" data-changed-elsewhere></div>");
+        // F-0224: the "saved elsewhere" notice's live region is there, empty, from the start; its
+        // texts are its data attributes (T-0222), the last of them new-tab.
+        await Assert.That(saved).Contains("<div class=\"changed-elsewhere\" role=\"status\" data-changed-elsewhere data-changed=");
+        await Assert.That(saved).Contains("data-new-tab=\"(opens in a new tab)\"></div>");
         await Assert.That(fresh).DoesNotContain("changed-elsewhere");
     }
 }
