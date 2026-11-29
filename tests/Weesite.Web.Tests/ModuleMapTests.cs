@@ -90,6 +90,8 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
 
         await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/menu-rows.js").GetString()!);
+        await Assert.That(map.PreloadsOf("admin/ws-theme-editor.js")).Contains(imports.GetProperty("lit").GetString()!)
+            .And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!).And.Contains(imports.GetProperty("/admin/theme-colours.js").GetString()!);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
         // The editor's form imports its tag input, a Lit component (T-0228).
