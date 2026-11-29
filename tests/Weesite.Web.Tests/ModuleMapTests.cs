@@ -94,6 +94,14 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
             .And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!).And.Contains(imports.GetProperty("/admin/theme-colours.js").GetString()!).And.Contains(imports.GetProperty("/texts.js").GetString()!);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!).And.Contains(imports.GetProperty("/texts.js").GetString()!);
+        // The analytics page in Lit (T-0228), its dialog on the controller, its values in a module of their own.
+        string[] analytics = ["/admin/analytics-state.js", "/admin/dialog-controller.js", "/stored.js", "/texts.js", "lit", "lit-html"];
+        await Assert.That(map.PreloadsOf("admin/analytics.js")).HasDistinctItems();
+        foreach (var module in analytics)
+        {
+            await Assert.That(map.PreloadsOf("admin/analytics.js")).Contains(imports.GetProperty(module).GetString()!).Because(module);
+        }
+
         // The editor's form imports its tag input, a Lit component (T-0228).
         await Assert.That(map.PreloadsOf("admin/editor-form.js")).Contains(imports.GetProperty("/admin/ws-tag-input.js").GetString()!)
             .And.Contains(imports.GetProperty("lit").GetString()!).And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!);
