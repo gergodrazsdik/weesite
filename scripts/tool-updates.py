@@ -188,7 +188,7 @@ PINS = [
     ),
     Pin(
         "Mailpit",
-        "tests/Weesite.Web.Tests/EmailTests.cs",
+        "tests/Weesite.Web.Tests/Email/EmailTests.cs",
         r"mailpit:(?P<v>v[\d.]+)@sha256:",
         "github:axllent/mailpit",
         note="and its digest (crane digest)",

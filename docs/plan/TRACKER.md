@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0286, Q-0013.
+Next free IDs: T-0229, F-0287, Q-0013.
 
 ## Now
 
@@ -134,6 +134,7 @@ Next free IDs: T-0229, F-0286, Q-0013.
 - [x] F-0283 Six app actions had no words on the Audit log page and showed their codes made into words ("Publish not asked (through an app)"): `edit_item`'s edits, `set_tags`, preview links and the three answers to ask-before-publishing (T-0213) — 2026-11-29, branch `refactor/admin-tidies`
 - [x] F-0284 Two admin rules lost to a later one as specific: the colour theme's fields showed their hex values in the sans font, though `.theme-field` asks for monospace (`.form`'s inputs won), and the invitation dialog's help text took `.form .help` instead of the dialogs' own (T-0214's reorder) — 2026-11-29, branch `refactor/admin-css-order`
 - [ ] F-0285 Rootless Podman can give two Testcontainers containers started at once the same random host port ("rootlessport … address already in use"): seen once in `LostAnswerTests` during a full local run (2026-11-29). If it recurs: retry the container start, or bind fixed ports
+- [x] F-0286 `just tool-updates` failed: T-0217 moved `EmailTests.cs` into `Email/`, and the Mailpit pin in `scripts/tool-updates.py` (and the skill's table) still read the old path — 2026-11-29, branch `ci/tool-updates`
 
 ## Open questions
 

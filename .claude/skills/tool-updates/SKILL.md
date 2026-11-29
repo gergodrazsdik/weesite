@@ -43,7 +43,7 @@ One PR per tool, or a few related ones together, stacked (`gh stack`), with a `c
 | k6 | `.github/workflows/load-test.yml`, `k6-version` | |
 | Go | `.github/workflows/lint.yml`, setup-go's `go-version` (a minor version) | the lint job builds its Go linters with it |
 | Azurite | `tests/Shared/Containers/TestAzurite.cs`, `Image`: the tag **and** its digest (`crane digest mcr.microsoft.com/azure-storage/azurite:<tag>`) | **and** the AppHost's `WithImageTag` (`src/Weesite.AppHost/AppHost.cs`); a test checks they agree and that the image is pinned by digest. Run the tests that start containers (`dotnet test`, its own call) |
-| Mailpit | `tests/Weesite.Web.Tests/EmailTests.cs`, `MailpitImage`: the tag **and** its digest (`crane digest ghcr.io/axllent/mailpit:<tag>`; from GHCR, not Docker Hub) | run `The_mail_goes_through_a_real_smtp_server` |
+| Mailpit | `tests/Weesite.Web.Tests/Email/EmailTests.cs`, `MailpitImage`: the tag **and** its digest (`crane digest ghcr.io/axllent/mailpit:<tag>`; from GHCR, not Docker Hub) | run `The_mail_goes_through_a_real_smtp_server` |
 | esbuild | `Containerfile`: the URL **and** its `ADD --checksum` | npm publishes SHA-512, not the SHA-256 `ADD` takes: download the tarball, `vscan` it, and take its `sha256sum`; `scripts/install-esbuild.sh` reads both from the Containerfile; run `just minify` |
 
 Then:
