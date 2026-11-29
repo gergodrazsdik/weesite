@@ -208,7 +208,8 @@ internal sealed class McpPendingChangesTests
 
         await Assert.That(before.GetProperty("url").GetString()).IsEqualTo("http://localhost" + Address);
         await Assert.That(preview.GetProperty("html").GetString()).Contains(Addition);
-        await Assert.That(preview.TryGetProperty("previewUrl", out var previewUrl) && previewUrl.ValueKind != JsonValueKind.Null).IsFalse();
+        // The admin's preview of the pending changes, not the public address.
+        await Assert.That(preview.GetProperty("previewUrl").GetString()).EndsWith("?changes=1");
         await Assert.That(url.AbsolutePath).StartsWith(PreviewLinks.Prefix + "/");
         await Assert.That(link.GetProperty("note").GetString()).Contains("pending changes");
         await Assert.That(page.StatusCode).IsEqualTo(HttpStatusCode.OK);

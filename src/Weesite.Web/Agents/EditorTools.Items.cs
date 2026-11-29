@@ -85,7 +85,7 @@ internal sealed record EditorTag(string Name, int Posts, int NotPublic, string? 
 /// <param name="Words">The number of words.</param>
 /// <param name="ReadingMinutes">The reading time the site shows.</param>
 /// <param name="Problems">What the site would skip or warn about: images without alt text, unknown media, unsafe links.</param>
-/// <param name="PreviewUrl">The stored item's preview page, for the editor to look at in a browser; null for unsaved text and for pending changes.</param>
+/// <param name="PreviewUrl">The stored item's preview page, for the editor to look at in a browser (for pending changes, their preview); null for unsaved text.</param>
 internal sealed record EditorPreview(string Title, string Html, int Words, int ReadingMinutes, IReadOnlyList<string> Problems, string? PreviewUrl);
 
 // The item tools: list, read, preview, create, change, tag and publish posts and pages.
@@ -201,9 +201,9 @@ internal sealed partial class EditorTools
             var catalog = content.Current;
             var request = http.HttpContext!.Request;
             // A special page Site settings don't place has no address: its preview page, not "/" (F-0233).
-            // The public address doesn't show pending changes; create_preview_link does (ADR 0013).
+            // Pending changes: the admin's preview of them, not the public address (ADR 0013).
             previewUrl = opened.Pending
-                ? null
+                ? catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == path) is { } live ? urls.Absolute(request, PreviewUrls.ChangesOf(live)) : null
                 : catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == path) is { } item
                     ? urls.Absolute(request, ContentUrls.PathOf(item) is { Length: > 0 } address ? address : PreviewUrls.Of(item))
                     : catalog.Unpublished.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } waiting
