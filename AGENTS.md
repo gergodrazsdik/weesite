@@ -85,6 +85,7 @@ Use `just` (`just --list` describes every recipe). The ones agents run:
 | `just infra` | Static infrastructure checks (the `infra-static` workflow): `tofu fmt` and `validate`, TFLint, Checkov, the policy tests and check. |
 | `just highlighter` | The code highlighter (`native/highlight`): rustfmt, clippy, its Rust tests, and its grammars against `docs/grammars.md`'s list. |
 | `just build` / `just test` | Build the solution (`-m:1`, sandbox-safe) / run the TUnit tests. |
+| `just coverage` | Every suite with code coverage, merged: lines and branches (a lower bound) by project and `Weesite.Web` folder (outside the Claude sandbox, as `just test`). |
 | `just format` / `just format-check` | `dotnet format`: fix / verify C# formatting and code style. |
 | `just model` | Download the embedding model into `models/` (pinned and hashed), which search and its tests need. |
 | `just screens` / `just browsers` | Screenshots of the key pages into `artifacts/screens/` / install the matching Chromium. |

@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0295, Q-0013, MT-0001.
+Next free IDs: T-0229, F-0296, Q-0013, MT-0001.
 
 ## Now
 
@@ -83,9 +83,9 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
 - [x] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects — 2026-11-29, branch `test/support`
 - [x] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now); done: 14 MCP editor tests on `SharedOAuthSite` and 7 public MCP tests on `SharedSite` — 2026-11-29, branch `test/by-feature`
-- [ ] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; JavaScript and the crate not measured):
-  - [ ] `just coverage`: every suite's Cobertura report merged, lines and branches by area
-  - [ ] The seed command (0 %), against Azurite
+- [~] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; 2026-11-29 with `just coverage`: 92.9 % and at least 85.3 %; JavaScript and the crate not measured):
+  - [x] `just coverage`: every suite's Cobertura report merged, lines and branches by area; done: `scripts/coverage-summary.py` merges them (lines exactly, branches as a lower bound: Microsoft's merges lose a fifth of the branches), the app's assemblies without generated code (`tests/code-coverage.xml`), no new tool; 92.9 % of lines and at least 85.3 % of branches — 2026-11-29, branch `test/coverage`
+  - [x] The seed command (0 %), against Azurite: `SeedCommandTests` (a first seed, a second run that writes nothing, editor saves kept, the version bump and the queue message, a missing directory), `SeedCommand` 27 of 27 lines; F-0295 found on the way — 2026-11-29, branch `test/coverage`
   - [x] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones; done for the editors, the audit log, the OAuth store, comments, contact messages, the digests' state, and the import and upload staging (112 cases, `ContractStorage`: one Azurite per class), replacing ten ad hoc tests; left: reactions, page views, the visitor counters, the vector store; F-0287–F-0294 found on the way — 2026-11-29, branch `test/store-contracts`
   - [x] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures (nothing wrong found), `ImportStaging` (in the contract tests) — 2026-11-29, branch `test/store-contracts`
   - [ ] JavaScript: unit tests in T-0223; coverage from the browser tests still open (Q-0010)
@@ -148,6 +148,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [-] F-0292 The table comment store moves the version on deleting a comment already gone, the memory store doesn't: deliberate (F-0232), one extra reload (T-0218) — 2026-11-29, branch `test/store-contracts`
 - [ ] F-0293 The Blob import and upload stagings date uploads by Blob Storage's clock (`LastModified`) and compare them with the app's: the same in production, apart under a moved test clock; a time written in the blob's metadata would fix it (T-0218)
 - [-] F-0294 Differences no caller sees: the table digest state drops `OwedAfter` when nothing is owed; the memory OAuth store returns a client's `FromDocument` as saved, the table always false (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [ ] F-0295 The seed workflow brings back what an editor deleted on test: a missing blob counts as new, so a deleted post, page or image is seeded again; `docs/deploy.md` and `seed.yml` promise only that files changed in the editor are kept (T-0218)
 
 ## Open questions
 
