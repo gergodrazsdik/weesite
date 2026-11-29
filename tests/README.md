@@ -24,4 +24,15 @@ Stores with a memory and a Table or Blob implementation have contract tests (T-0
 | Accessibility | `Deque.AxeCore.Playwright`, on every page |
 | Visual | `just screens`: screenshots to look at, not compared |
 
+## Coverage
+
+`just coverage` runs every suite with code coverage, the browser tests first and alone as `just test` runs them, and prints the lines and branches covered in each area: each project, and `Weesite.Web` by its top folders (`Admin`, `Agents`, `Analytics`…, its top-level files together). It uses what TUnit already brings, the coverage extension of Microsoft.Testing.Platform, and a script:
+
+- `tests/code-coverage.xml` says what's measured: the app's assemblies, without the test projects and without source generators' code (`*.g.cs`: logging, regexes, JSON, P/Invoke).
+- Each suite writes a Cobertura report, `artifacts/test/<project>/debug/weesite.cobertura.xml`; open one in a Cobertura viewer for the lines themselves.
+- `scripts/coverage-summary.py` merges them and prints the table. A line counts as covered when any suite ran it. Branches are a lower bound: a report says how many of a line's branches its suite took, not which, so a line gets the most that one suite took.
+- Microsoft's merges don't do better: the extension's `merge-coverage` (in every test app; `dotnet test --solution` runs it by itself into `artifacts/test/merged/`) and `dotnet-coverage merge` lose about a fifth of the branches of Cobertura reports, and the binary `.coverage` format keeps none.
+
+It runs `dotnet test`, so it runs outside the Claude sandbox, and it needs what the suites need: the model, Chromium and Podman or Docker. It takes as long as `just test`. When a test fails it still prints the table, from the reports the suites wrote, and then fails.
+
 The gotchas and the flaky tests found so far are in the [engineering notes](../docs/engineering-notes.md#tests-and-flaky-tests); the plan they started from is in the [brief](../docs/history/brief.md#testing-and-frontend-verification).

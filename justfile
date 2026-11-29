@@ -290,6 +290,35 @@ test:
     dotnet test --project tests/Weesite.Web.EndToEnd
     dotnet test --solution Weesite.Tests.slnf
 
+# T-0218: each suite writes a Cobertura report (tests/code-coverage.xml: the app's assemblies,
+# no tests, no generated code) to artifacts/test/<project>/debug/, and the script merges them,
+# so code any suite ran counts (lines exactly, branches as a lower bound: tests/README.md).
+# Run every test suite with code coverage and print lines and branches by area (outside the Claude sandbox, as `just test`)
+[group('dotnet')]
+coverage:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    report=weesite.cobertura.xml
+    flags=(--coverage --coverage-output-format cobertura --coverage-settings "$PWD/tests/code-coverage.xml" --coverage-output "$report")
+    reports=()
+    for project in Weesite.Web.EndToEnd Weesite.Content.Tests Weesite.Search.Tests Weesite.Web.Tests; do
+      reports+=("artifacts/test/$project/debug/$report")
+      rm -f "${reports[-1]}"
+    done
+    # As `just test`: the browser tests first, alone (F-0043). A failed test still leaves its
+    # suite's report, so one flaky test doesn't cost the run: the table comes, then the failure.
+    # `dotnet test --solution` also merges its projects' reports into artifacts/test/merged/
+    # (losing branches, as tests/README.md says), one more file each run: not used.
+    status=0
+    dotnet test --project tests/Weesite.Web.EndToEnd -- "${flags[@]}" || status=$?
+    dotnet test --solution Weesite.Tests.slnf -- "${flags[@]}" || status=$?
+    rm -rf artifacts/test/merged
+    scripts/coverage-summary.py "${reports[@]}"
+    if [ "$status" -ne 0 ]; then
+      echo "error: tests failed (exit $status): the numbers above miss what the failed tests didn't reach" >&2
+    fi
+    exit "$status"
+
 # Run the site locally with Azurite and the seed content (Aspire; needs Podman or Docker; outside the Claude sandbox)
 [group('dotnet')]
 aspire:
