@@ -10,7 +10,7 @@ Next free IDs: T-0238, F-0310, Q-0014, MT-0001.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Release 1.2 (T-0237), in its subtasks' order: T-0183, a manual test plan, a review, an SEO check, then the release
+1. Release 1.2 (T-0237), in its subtasks' order: T-0183, a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, then the release
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -123,6 +123,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [ ] T-0183, the last feature in 1.2
   - [ ] A manual test plan for the maintainer: what changed since 1.1, step by step
   - [ ] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety
+  - [ ] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings
   - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
   - [ ] Dependencies updated until the release; what comes after rolls forward to the next
   - [ ] Release 1.2: `just version 1.2.0`, then the maintainer's `just release`
