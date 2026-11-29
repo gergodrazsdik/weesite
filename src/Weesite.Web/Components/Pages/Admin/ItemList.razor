@@ -95,7 +95,11 @@ else
                             <a href="@edit">@item.Title</a>
                             <span class="slug">@(item.IsSpecial ? (Weesite.Web.Seo.ContentUrls.PathOf(item) is { Length: > 0 } address ? address : T["SpecialPageNoAddress"]) : (item.Kind == ContentKind.Post ? "/blog/" : "/") + item.Slug)</span>
                         </th>
-                        <td><span class="pill @StatusKey(item)">@StatusLabel(item)</span></td>
+                        @* A public item whose changes wait beside it says so (ADR 0013). *@
+                        <td><span class="pill @StatusKey(item)">@StatusLabel(item)</span>@if (Content.Current.PendingOf(item.SourcePath) is not null)
+                            {
+                                @(" ")<span class="pill pending">@T["ChangesPendingMark"]</span>
+                            }</td>
                         @if (Kind == ContentKind.Post)
                         {
                             @* The post's own date, which it shows; a scheduled one also says, labelled, when it goes public (U-36). *@
@@ -147,7 +151,7 @@ else
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
-    private string? Status => StatusParameter is "published" or "draft" or "scheduled" or "archived" ? StatusParameter : null;
+    private string? Status => StatusParameter is "published" or "draft" or "scheduled" or "archived" or ChangesTab ? StatusParameter : null;
 
     private ContentKind Kind => new Uri(Navigation.Uri).AbsolutePath.EndsWith("/pages", StringComparison.Ordinal) ? ContentKind.Page : ContentKind.Post;
 
@@ -159,7 +163,10 @@ else
     private IReadOnlyList<ContentItem> Items { get; set; } = [];
 
     private IEnumerable<(string? Status, string Label)> Tabs =>
-        [(null, T["FilterAll"]), ("published", T["TabPublished"]), ("draft", T["TabDrafts"]), ("scheduled", T["TabScheduled"]), ("archived", T["TabArchived"])];
+        [(null, T["FilterAll"]), ("published", T["TabPublished"]), (ChangesTab, T["TabChanges"]), ("draft", T["TabDrafts"]), ("scheduled", T["TabScheduled"]), ("archived", T["TabArchived"])];
+
+    // The tab of public items with pending changes (ADR 0013): not a status, but what to do next.
+    private const string ChangesTab = "changes";
 
     /// <inheritdoc />
     protected override void OnInitialized()
@@ -241,7 +248,9 @@ else
 
     // All leaves the archived ones out; they have their own tab (T-0111).
     private bool InTab(ContentItem item, string? status) =>
-        status is null ? StatusKey(item) != "archived" : StatusKey(item) == status;
+        status is null ? StatusKey(item) != "archived"
+        : status == ChangesTab ? Content.Current.PendingOf(item.SourcePath) is not null
+        : StatusKey(item) == status;
 
     // A scheduled item whose time has come is published.
     private string StatusKey(ContentItem item) => ItemStatus.Key(item, Time.GetUtcNow());

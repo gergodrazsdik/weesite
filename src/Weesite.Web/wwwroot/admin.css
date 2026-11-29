@@ -585,6 +585,12 @@
       color: var(--color-muted);
       border: 1px solid var(--color-border);
     }
+
+    /* A public item's changes waiting to be published (ADR 0013), beside its status. */
+    &.pending {
+      background: var(--color-accent-soft);
+      color: var(--color-accent);
+    }
   }
 
   @media (max-width: 45rem) {
@@ -1654,6 +1660,13 @@
       & .top-actions {
         grid-area: actions;
         gap: 0.375rem;
+      }
+
+      /* A public item's Save and publish (ADR 0013) is at the end of the form on a phone, and the
+         preview of its pending changes in their notice: the bar has no room for more actions. */
+      & .top-publish,
+      & .top-changes {
+        display: none;
       }
     }
 

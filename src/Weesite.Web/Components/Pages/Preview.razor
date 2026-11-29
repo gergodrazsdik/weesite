@@ -9,7 +9,8 @@
 @* The unlisted preview of a draft or scheduled item (brief, Publishing workflow; T-0048): its
 public page as it will look, only for signed-in editors. It lives under /admin, so it's never
 cached or indexed (UseAdminHeaders), but it uses the public layout and stylesheet. It shows the
-last saved version; a public item redirects to its address. *@
+last saved version; a public item redirects to its address, unless its pending changes are asked
+for (ADR 0013): those show with their own note. *@
 @if (Item is { } item)
 {
     <PageTitle>@T["PreviewTitle", item.Title]</PageTitle>
@@ -18,7 +19,8 @@ last saved version; a public item redirects to its address. *@
     </HeadContent>
 
     <p class="notice preview-note">
-        @(item.Status == ContentStatus.Scheduled && item.PublishAt is { } at
+        @(ShowsChanges ? T["PreviewChanges"]
+            : item.Status == ContentStatus.Scheduled && item.PublishAt is { } at
             ? T["PreviewScheduled", Content.Current.Site.FormatTime(at)]
             : T["PreviewDraft"])
         <a href="/admin/edit?path=@Uri.EscapeDataString(item.SourcePath)">@T["BackToEditor"]</a>
@@ -36,10 +38,16 @@ last saved version; a public item redirects to its address. *@
     [Parameter]
     public string Slug { get; set; } = "";
 
+    /// <summary>Gets or sets whether to show the item's pending changes (ADR 0013): <c>1</c>.</summary>
+    [SupplyParameterFromQuery(Name = "changes")]
+    public string? Changes { get; set; }
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
 
     private ContentItem? Item { get; set; }
+
+    private bool ShowsChanges { get; set; }
 
     /// <inheritdoc />
     protected override void OnInitialized()
@@ -58,8 +66,11 @@ last saved version; a public item redirects to its address. *@
             return;
         }
 
+        // Pending changes: the item as they'd make it, at the item's own preview address.
+        var changes = Changes == "1" ? catalog.PendingOf(found.SourcePath) : null;
+
         // Already public: the real page is the preview, if it has an address.
-        if (!catalog.Unpublished.Contains(found) && ContentUrls.PathOf(found) is { Length: > 0 })
+        if (changes is null && !catalog.Unpublished.Contains(found) && ContentUrls.PathOf(found) is { Length: > 0 })
         {
             Navigation.NavigateTo(ContentUrls.PathOf(found));
             return;
@@ -72,6 +83,6 @@ last saved version; a public item redirects to its address. *@
             return;
         }
 
-        Item = found;
+        (Item, ShowsChanges) = (changes ?? found, changes is not null);
     }
 }

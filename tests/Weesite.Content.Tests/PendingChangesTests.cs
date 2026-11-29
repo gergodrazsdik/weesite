@@ -155,6 +155,12 @@ internal sealed class PendingChangesTests
         await Assert.That(published).IsEqualTo(new ContentConflict(PublicChanged: true));
         await Assert.That(site.Catalog.FindPost("kept")!.Markdown).Contains("A fix made public meanwhile.");
         await Assert.That(site.Catalog.PendingOf(Path)!.Title).IsEqualTo("Changed");
+
+        // Compared and decided: publishing anyway replaces the fix.
+        var anyway = (ContentSaved)await SaveAsync(site, Draft("Changed, with the fix") with { Body = "Body of Changed, with the fix." }, saved.ETag, SaveMode.PublishAnyway);
+        await Assert.That(anyway.Pending).IsFalse();
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Changed, with the fix");
+        await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
     }
 
     [Test]

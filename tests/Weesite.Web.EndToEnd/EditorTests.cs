@@ -430,6 +430,40 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
     }
 
     [Test]
+    public async Task A_published_posts_changes_wait_until_published_and_discarding_asks_first()
+    {
+        // ADR 0013: Save keeps a published post's changes beside it; the site shows the published version.
+        await Page.OpenAsync(site.At("/admin/new/post"));
+        await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Kept public");
+        await Page.GetByLabel("Slug").FillAsync("kept-public");
+        await Page.GetByLabel("Published").CheckAsync();
+        await Page.GetByLabel("Text (Markdown)").FillAsync("The published text.");
+        await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved.");
+
+        // Save, not Ctrl+S: after a save, Ctrl+S in the text doesn't save (F-0308).
+        await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Kept public, changed");
+        await Page.Locator(".top-actions").GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved. The changes aren't public yet: Save and publish puts them on the site.");
+        await Expect(Page.Locator(".pending-changes")).ToContainTextAsync("These changes aren't public yet");
+        var editor = Page.Url;
+
+        await Page.OpenAsync(site.At("/blog/kept-public"));
+        await Expect(Page.GetByRole(AriaRole.Heading, new() { Name = "Kept public", Level = 1, Exact = true })).ToBeVisibleAsync();
+
+        // Discarding can't be undone: it asks first.
+        await Page.OpenAsync(editor);
+        await Page.Locator(".pending-changes").GetByRole(AriaRole.Button, new() { Name = "Discard changes" }).ClickAsync();
+        var dialog = Page.GetByRole(AriaRole.Alertdialog, new() { Name = "Discard the changes?" });
+        await Expect(dialog).ToBeVisibleAsync();
+        await dialog.GetByRole(AriaRole.Button, new() { Name = "Discard changes" }).ClickAsync();
+
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Changes discarded: the editor shows the published version.");
+        await Expect(Page.GetByLabel("Title", new() { Exact = true })).ToHaveValueAsync("Kept public");
+        await Expect(Page.Locator(".pending-changes")).ToHaveCountAsync(0);
+    }
+
+    [Test]
     public async Task The_seo_title_counts_the_whole_title_element()
     {
         // The title while the SEO title is empty, then the SEO title; " · Example Site" adds 15.

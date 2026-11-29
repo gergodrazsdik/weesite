@@ -37,6 +37,15 @@ internal static class AuditActions
     /// <summary><c>item-edited</c>: "Edited".</summary>
     public const string ItemEdited = "item-edited";
 
+    /// <summary><c>changes-saved</c>: "Saved changes, not public yet".</summary>
+    public const string ChangesSaved = "changes-saved";
+
+    /// <summary><c>changes-published</c>: "Published changes".</summary>
+    public const string ChangesPublished = "changes-published";
+
+    /// <summary><c>changes-discarded</c>: "Discarded changes".</summary>
+    public const string ChangesDiscarded = "changes-discarded";
+
     /// <summary><c>status-published</c>: "Published".</summary>
     public const string StatusPublished = "status-published";
 

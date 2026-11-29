@@ -48,6 +48,13 @@ public enum SaveMode
     /// changes with it. Other items save in place.
     /// </summary>
     Pending,
+
+    /// <summary>
+    /// As <see cref="Publish"/>, even when the public copy changed since the pending changes were
+    /// started (<see cref="ContentConflict.PublicChanged"/>): the editor has compared them, and
+    /// what's saved replaces that change.
+    /// </summary>
+    PublishAnyway,
 }
 
 /// <summary>
@@ -299,7 +306,7 @@ public sealed class ContentEditor(
         // Saved at the pending copy's ETag, the pending changes go public with this save, provided
         // the public copy is still what they were started from (ADR 0013).
         var publishing = pending is not null && pending.ETag == etag && current is not null;
-        if (publishing && pending!.BasedOn is { } basedOn && basedOn != BaseOf(target, current!.Text))
+        if (publishing && mode != SaveMode.PublishAnyway && pending!.BasedOn is { } basedOn && basedOn != BaseOf(target, current!.Text))
         {
             return new ContentConflict(PublicChanged: true);
         }

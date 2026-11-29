@@ -67,9 +67,20 @@
                 {
                     <a class="btn" href="@draft">@T["ViewDraft"] <span aria-hidden="true">↗</span></a>
                 }
+                @if (ChangesPreviewUrl is { } changes)
+                {
+                    @* On a phone, the pending notice's link instead: the bar has no room for it (U-35). *@
+                    <a class="btn top-changes" href="@changes">@T["ViewChanges"] <span aria-hidden="true">↗</span></a>
+                }
                 @if (!string.IsNullOrEmpty(Form.Path))
                 {
                     <a class="btn" href="/admin/export?path=@Uri.EscapeDataString(Form.Path)">@T["Export"]</a>
+                }
+                @* A public item's Save keeps the changes pending; Save and publish puts them on the site (ADR 0013). *@
+                @if (IsLive)
+                {
+                    @* Not in a phone's bar, which has no room for it (U-35): at the end of the form there. *@
+                    <button class="btn top-publish" type="submit" name="Action" value="publish">@T["SaveAndPublish"]</button>
                 }
                 <button class="btn primary" type="submit" name="Action" value="save">@T["Save"]</button>
             </div>
@@ -87,6 +98,19 @@
                         data-deleted="@T["ChangedElsewhereDeleted"]" data-load-saved="@T["ChangedElsewhereLoad"]" data-open-saved="@T["OpenSavedVersion"]"
                         data-versions="@T["ChangedElsewhereVersions"]" data-new-tab="@T["OpensInNewTab"]"></div>
                 }
+                @* The changes the form holds wait beside the public copy (ADR 0013): what they look like,
+                what they change, and discarding them, which asks first (its form is after this one). *@
+                @if (HasPending && !string.IsNullOrEmpty(Form.Path))
+                {
+                    <p class="notice pending-changes">@T["PendingChangesNotice"]
+                        @if (ChangesPreviewUrl is { } preview)
+                        {
+                            @(" ")<a href="@preview">@T["PendingPreview"]</a>@(" · ")
+                        }
+                        <a href="@CompareUrl">@T["PendingCompare"]</a>
+                        @(" ")<button class="btn small" type="submit" form="discard-changes">@T["DiscardChanges"]</button>
+                    </p>
+                }
                 @* After a save, editor-form.js moves the focus to "Saved." (U-31), as notice-focus.js
                 does to an error: keyboard and screen reader users start where the page says what
                 happened, not at its top. Its text is in a span, so notice-focus.js doesn't set it
@@ -100,7 +124,13 @@
                     <p class="@(IsError ? "notice error" : "notice")" role="@(IsError ? "alert" : "status")">@message@if (InvalidField is { } field)
                         {
                             @(" ")<a href="#@field">@T["GoToField"]</a>
-                        }@if (Conflict && !string.IsNullOrEmpty(Form.Path))
+                        }@if (PublicChanged && !string.IsNullOrEmpty(Form.Path))
+                        {
+                            @* What changed in the public copy, beside these changes; then publish them anyway. *@
+                            @(" ")<a href="@CompareUrl" target="_blank">@T["PendingCompare"]<span class="visually-hidden"> @T["OpensInNewTab"]</span></a>
+                            @(" ")<button class="btn small" type="submit" name="Action" value="publish-anyway">@T["PublishAnyway"]</button>
+                        }
+                        else if (Conflict && !string.IsNullOrEmpty(Form.Path))
                         {
                             @* The saved version beside the unsaved text, to merge (F-0091 L8). *@
                             @(" ")<a href="/admin/edit?path=@Uri.EscapeDataString(Form.Path)" target="_blank">@T["OpenSavedVersion"]<span class="visually-hidden"> @T["OpensInNewTab"]</span></a>
@@ -284,6 +314,10 @@
                 </section>
                 @* Save again at the end, so a keyboard user who tabbed through the fields needn't go back (F-0091 L26). *@
                 <div class="side-save">
+                    @if (IsLive)
+                    {
+                        <button class="btn" type="submit" name="Action" value="publish">@T["SaveAndPublish"]</button>
+                    }
                     <button class="btn primary" type="submit" name="Action" value="save">@T["Save"]</button>
                 </div>
                 @if (Revisions.Count > 0)
@@ -309,6 +343,15 @@
             </aside>
         </div>
     </EditForm>
+    @if (HasPending && PendingETag is { } pendingETag && !string.IsNullOrEmpty(Form.Path))
+    {
+        @* Discarding can't be undone: the dialog asks first (confirm-forms.js), and without it nothing changes. *@
+        <form id="discard-changes" method="post" action="/admin/edit/discard" data-confirm-title="@T["DiscardChangesQuestion"]" data-confirm="@T["DiscardChangesText"]" data-confirm-button="@T["DiscardChanges"]">
+            <AntiforgeryToken />
+            <input type="hidden" name="path" value="@Form.Path" />
+            <input type="hidden" name="etag" value="@pendingETag" />
+        </form>
+    }
 
     <ModuleScript Src="admin/ws-md-editor.js" />
     <ModuleScript Src="admin/ws-media-picker.js" />
@@ -324,9 +367,17 @@
     [SupplyParameterFromQuery(Name = "version")]
     public string? Version { get; set; }
 
+    /// <summary>Gets or sets what happened to the pending changes elsewhere: <c>discarded</c>, or <c>unchanged</c> when discarding them found newer ones (ADR 0013).</summary>
+    [SupplyParameterFromQuery(Name = "changes")]
+    public string? ChangesResult { get; set; }
+
     /// <summary>Gets or sets whether the last save created the item, so its unsaved text as a new item is cleared.</summary>
     [SupplyParameterFromTempData(Name = "created")]
     public string? Created { get; set; }
+
+    /// <summary>Gets or sets whether the last save published pending changes (ADR 0013).</summary>
+    [SupplyParameterFromTempData(Name = "published")]
+    public string? Published { get; set; }
 
     // Read once: TempData keeps what the properties hold when the request ends, so they're
     // cleared as soon as they're read (a save sets them again before it navigates).
@@ -336,6 +387,8 @@
     private bool Unchanged { get; set; }
 
     private bool JustCreated { get; set; }
+
+    private bool JustPublished { get; set; }
 
     // A new item's form as first shown: its date is today in the site's time zone (T-0157); without
     // one, today in UTC, which the script turns into today where the editor is (F-0119).
@@ -349,7 +402,10 @@
     [SupplyParameterFromForm(FormName = "editor")]
     public EditorForm? Form { get; set; }
 
-    /// <summary>Gets or sets the button pressed: <c>save</c>. (The live preview replaced a server preview, F-0093.)</summary>
+    /// <summary>
+    /// Gets or sets the button pressed: <c>save</c>, or for a public item <c>publish</c> (Save and
+    /// publish) and <c>publish-anyway</c> (ADR 0013). (The live preview replaced a server preview, F-0093.)
+    /// </summary>
     [SupplyParameterFromForm(FormName = "editor")]
     public string? Action { get; set; }
 
@@ -399,6 +455,14 @@
     // Whether a save met someone else's newer one (F-0091 L8).
     private bool Conflict { get; set; }
 
+    // Whether publishing pending changes met a change to the public copy since they were started (ADR 0013).
+    private bool PublicChanged { get; set; }
+
+    // Whether the form holds a public item's pending changes (ADR 0013), and their copy's ETag as opened.
+    private bool HasPending { get; set; }
+
+    private string? PendingETag { get; set; }
+
     // Whether a save was refused or its item is gone (F-0087).
     private bool Refused { get; set; }
 
@@ -406,7 +470,7 @@
     protected override async Task OnInitializedAsync()
     {
         var context = HttpContext!;
-        (JustSaved, Unchanged, JustCreated, Saved, Created) = (Saved is "1" or "unchanged", Saved == "unchanged", Created == "1", null, null);
+        (JustSaved, Unchanged, JustCreated, JustPublished, Saved, Created, Published) = (Saved is "1" or "unchanged", Saved == "unchanged", Created == "1", Published == "1", null, null, null);
 
         // A post is handled by the form's submit handler, SubmitAsync.
         if (HttpMethods.IsPost(context.Request.Method) && Form is not null)
@@ -469,7 +533,7 @@
             return true;
         }
 
-        var opened = await Editor.OpenAsync(ItemPath, cancel);
+        var opened = await Editor.OpenForEditingAsync(ItemPath, cancel);
         if (opened is null)
         {
             Navigation.NotFound();
@@ -493,7 +557,15 @@
         }
         else if (JustSaved)
         {
-            (Message, SavedNotice) = (Unchanged ? T["SavedUnchanged"] : T["SavedMessage"], true);
+            (Message, SavedNotice) = (Unchanged ? T["SavedUnchanged"] : opened.Pending ? T["SavedPending"] : JustPublished ? T["SavedAndPublished"] : T["SavedMessage"], true);
+        }
+        else if (ChangesResult == "discarded")
+        {
+            (Message, SavedNotice) = (T["ChangesDiscardedMessage"], true);
+        }
+        else if (ChangesResult == "unchanged")
+        {
+            (Message, IsError) = (T["DiscardFailed"], true);
         }
 
         return true;
@@ -506,7 +578,7 @@
         var kind = form.Kind == "page" ? ContentKind.Page : ContentKind.Post;
 
         // Rights come from the stored item, not from what the browser posted.
-        var stored = isNew ? null : await Editor.OpenAsync(form.Path!, cancel);
+        var stored = isNew ? null : await Editor.OpenForEditingAsync(form.Path!, cancel);
         // Refused, or gone meanwhile (a role changed mid-edit, someone deleted it): nothing is
         // saved, and the page shows the posted text again so it can be copied (F-0087).
         if ((!isNew && stored is null) || !EditorRights.CanEdit(user, stored?.Draft.Kind ?? kind, stored?.Draft.AuthorId, isNew))
@@ -535,7 +607,9 @@
         }
 
         // Another item's title and its earlier addresses only for an editor who may change it (T-0177).
-        switch (await Editor.SaveAsync(isNew ? null : form.Path, draft, form.ETag, 1, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), cancel))
+        // Save keeps a public item's changes pending; Save and publish puts them on the site (ADR 0013).
+        var mode = Action switch { "publish" => SaveMode.Publish, "publish-anyway" => SaveMode.PublishAnyway, _ => SaveMode.Pending };
+        switch (await Editor.SaveAsync(isNew ? null : form.Path, draft, form.ETag, 1, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), mode, cancel))
         {
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174); the page says so.
@@ -552,8 +626,13 @@
                 // The same actions as over MCP, without its prefix (F-0077): who created, saved,
                 // published, scheduled, unpublished, archived or restored what.
                 Created = isNew ? "1" : null;
-                await SavedAsync(AuditAction(isNew, stored, draft), saved.Path, $"/admin/edit?path={Uri.EscapeDataString(saved.Path)}");
+                Published = stored is { Pending: true } && !saved.Pending ? "1" : null;
+                await SavedAsync(AuditAction(isNew, stored, draft, saved), saved.Path, $"/admin/edit?path={Uri.EscapeDataString(saved.Path)}");
                 return false;
+            case ContentConflict { PublicChanged: true }:
+                // The public copy changed since the changes were started: compare, then publish anyway.
+                (Message, IsError, PublicChanged) = (T["ConflictPublicChanged"], true, true);
+                return true;
             case ContentConflict:
                 // The page now holds the saved version's tag, so the merged text can be saved over
                 // it; before, every later save conflicted again (F-0110).
@@ -602,11 +681,14 @@
     };
 
     // item-created, status-<new status> when the status changed, item-restored for an earlier
-    // version saved again, otherwise item-saved.
-    private string AuditAction(bool isNew, OpenedItem? stored, ContentDraft draft) =>
+    // version saved again, changes-saved for a public item's changes kept pending and
+    // changes-published for its pending changes made public (ADR 0013), otherwise item-saved.
+    private string AuditAction(bool isNew, OpenedItem? stored, ContentDraft draft, ContentSaved saved) =>
         isNew ? AuditActions.ItemCreated
         : stored is not null && stored.Draft.Status != draft.Status ? AuditActions.StatusPrefix + draft.Status.ToString().ToLowerInvariant()
         : Version is not null ? AuditActions.ItemRestored
+        : saved.Pending ? AuditActions.ChangesSaved
+        : stored is { Pending: true } ? AuditActions.ChangesPublished
         : AuditActions.ItemSaved;
 
     // The stored item's status and slug, for the bar: unchanged by what a failed save posted.
@@ -617,9 +699,23 @@
     private static string StatusClass(ContentStatus status) => status.ToString().ToLowerInvariant();
 
     // A scheduled item whose time has come is public: it shows as published, as in the lists (F-0091 L5).
-    private void Remember(OpenedItem? item) => (StoredStatus, StoredSlug) = (
+    // With pending changes, the slug is the public copy's: the address visitors have (ADR 0013).
+    private void Remember(OpenedItem? item) => (StoredStatus, StoredSlug, HasPending, PendingETag) = (
         item?.Draft is { Status: ContentStatus.Scheduled, PublishAt: { } at } && at <= Time.GetUtcNow() ? ContentStatus.Published : item?.Draft.Status,
-        item?.Draft.Slug);
+        item is { Pending: true } ? Content.Current.AllItems.FirstOrDefault(i => i.SourcePath == item.Path)?.Slug ?? item.Draft.Slug : item?.Draft.Slug,
+        item?.Pending == true,
+        item is { Pending: true } ? item.ETag : null);
+
+    // Whether the stored item is on the site, so its Save keeps the changes pending (ADR 0013).
+    private bool IsLive => !string.IsNullOrEmpty(Form?.Path) && StoredStatus == ContentStatus.Published;
+
+    // The preview of a public item's pending changes, and their comparison with the public copy (ADR 0013).
+    private string? ChangesPreviewUrl =>
+        HasPending && Form?.Path is { Length: > 0 } path && Content.Current.AllItems.FirstOrDefault(i => i.SourcePath == path) is { } item
+            ? PreviewUrls.ChangesOf(item)
+            : null;
+
+    private string CompareUrl => $"/admin/diff?path={Uri.EscapeDataString(Form?.Path ?? "")}&pending=1";
 
     // The current version's time, when the store keeps versions.
     // Text the form holds that isn't saved: posted back (a preview, a save that failed) or an earlier

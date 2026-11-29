@@ -75,6 +75,7 @@ internal static class AdminEndpoints
         admin.MapReindex();
         SiteReset.MapSiteReset(admin);
         Deletion.MapDeletion(admin);
+        PendingChangesEndpoints.MapPendingChanges(admin);
         admin.MapMediaAdmin();
         admin.MapAuditExport();
         admin.MapPostReport();
@@ -212,15 +213,16 @@ internal static class AdminEndpoints
     /// <summary>
     /// Maps <c>GET /admin/edit/state?path=…</c>: the stored version of an item the editor may change,
     /// so the edit page can tell when someone else saved it meanwhile, in another tab, in /admin or
-    /// through an app (T-0141). 404 once it's deleted, and for an item the editor may not change (T-0177); never cached.
+    /// through an app (T-0141): its pending changes' version when it has some (ADR 0013). 404 once it's deleted, and for an item the editor may not change (T-0177); never cached.
     /// </summary>
     /// <param name="app">The app.</param>
     public static void MapEditorState(this IEndpointRouteBuilder app) =>
         app.MapGet("/edit/state", async (string? path, HttpContext context, ContentEditor editor) =>
         {
             context.Response.Headers.CacheControl = "no-store";
-            // A missing item and one the editor may not change get the same answer (T-0177).
-            var opened = string.IsNullOrEmpty(path) ? null : await editor.OpenAsync(path, context.RequestAborted);
+            // A missing item and one the editor may not change get the same answer (T-0177). The
+            // version the editor works on: a public item's pending changes when it has some (ADR 0013).
+            var opened = string.IsNullOrEmpty(path) ? null : await editor.OpenForEditingAsync(path, context.RequestAborted);
             return opened is not null && EditorRights.CanEdit(context.User, opened.Draft.Kind, opened.Draft.AuthorId, isNew: false)
                 ? Results.Json(new { etag = opened.ETag })
                 : Results.NotFound();

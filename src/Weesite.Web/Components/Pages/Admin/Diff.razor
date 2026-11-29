@@ -9,7 +9,8 @@
 @inject ContentCatalogProvider Content
 
 @* One version against another (T-0083), the current text unless another is chosen (F-0141):
-removed lines, then added ones, in place; links step to the save before and the one after (F-0140). *@
+removed lines, then added ones, in place; links step to the save before and the one after (F-0140).
+With pending=1, a public item's pending changes against its public copy (ADR 0013). *@
 <PageTitle>@T["DiffTitle"]</PageTitle>
 
 @if (Lines is not null || TooLong)
@@ -17,36 +18,42 @@ removed lines, then added ones, in place; links step to the save before and the 
     <div class="admin-head">
         <h1>@T["DiffTitle"]</h1>
         <a class="btn" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)">@T["BackToEditor"]</a>
-        <a class="btn primary" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)&version=@Uri.EscapeDataString(Version!)">@T["RestoreThisVersion"]</a>
+        @if (!PendingMode)
+        {
+            <a class="btn primary" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)&version=@Uri.EscapeDataString(Version!)">@T["RestoreThisVersion"]</a>
+        }
     </div>
     <p class="admin-intro">@T["DiffIntro", Title, FromLabel, ToLabel]</p>
     @* Any two versions (F-0141): a form that works without scripts. *@
-    <form class="diff-pick" method="get" action="/admin/diff">
-        <input type="hidden" name="path" value="@ItemPath" />
-        @if (ChangesOnly)
-        {
-            <input type="hidden" name="changes" value="only" />
-        }
-        <div class="field">
-            <label for="diff-from">@T["DiffFrom"]</label>
-            <select id="diff-from" name="version">
-                @foreach (var revision in Revisions.Where(r => !r.IsCurrent))
-                {
-                    <option value="@revision.VersionId" selected="@(revision.VersionId == Version)">@Stamp(revision.SavedAt)</option>
-                }
-            </select>
-        </div>
-        <div class="field">
-            <label for="diff-to">@T["DiffTo"]</label>
-            <select id="diff-to" name="to">
-                @foreach (var revision in Revisions)
-                {
-                    <option value="@(revision.IsCurrent ? "" : revision.VersionId)" selected="@(revision.IsCurrent ? To is null : revision.VersionId == To)">@(revision.IsCurrent ? T["DiffCurrentOption", Stamp(revision.SavedAt)] : Stamp(revision.SavedAt))</option>
-                }
-            </select>
-        </div>
-        <button type="submit" class="btn">@T["DiffCompare"]</button>
-    </form>
+    @if (!PendingMode)
+    {
+        <form class="diff-pick" method="get" action="/admin/diff">
+            <input type="hidden" name="path" value="@ItemPath" />
+            @if (ChangesOnly)
+            {
+                <input type="hidden" name="changes" value="only" />
+            }
+            <div class="field">
+                <label for="diff-from">@T["DiffFrom"]</label>
+                <select id="diff-from" name="version">
+                    @foreach (var revision in Revisions.Where(r => !r.IsCurrent))
+                    {
+                        <option value="@revision.VersionId" selected="@(revision.VersionId == Version)">@Stamp(revision.SavedAt)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="diff-to">@T["DiffTo"]</label>
+                <select id="diff-to" name="to">
+                    @foreach (var revision in Revisions)
+                    {
+                        <option value="@(revision.IsCurrent ? "" : revision.VersionId)" selected="@(revision.IsCurrent ? To is null : revision.VersionId == To)">@(revision.IsCurrent ? T["DiffCurrentOption", Stamp(revision.SavedAt)] : Stamp(revision.SavedAt))</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn">@T["DiffCompare"]</button>
+        </form>
+    }
     @if (Earlier is not null || Later is not null)
     {
         <nav class="pager diff-steps" aria-label="@T["DiffSteps"]">
@@ -115,6 +122,10 @@ removed lines, then added ones, in place; links step to the save before and the 
     [SupplyParameterFromQuery(Name = "to")]
     public string? To { get; set; }
 
+    /// <summary>Gets or sets whether to compare a public item's pending changes with its public copy: <c>1</c> (ADR 0013).</summary>
+    [SupplyParameterFromQuery(Name = "pending")]
+    public string? Pending { get; set; }
+
     /// <summary>Gets or sets whether only the changed lines and those around them show (F-0126).</summary>
     [SupplyParameterFromQuery(Name = "changes")]
     public string? Changes { get; set; }
@@ -127,9 +138,13 @@ removed lines, then added ones, in place; links step to the save before and the 
 
     private bool ChangesOnly => Changes == "only";
 
+    private bool PendingMode => Pending == "1";
+
     private IEnumerable<DiffLine?> Shown => ChangesOnly ? LineDiff.Around(Lines!, Context) : Lines!;
 
-    private string ShowLink(bool changesOnly) => Link(Version!, To, changesOnly);
+    private string ShowLink(bool changesOnly) => PendingMode
+        ? $"/admin/diff?path={Uri.EscapeDataString(ItemPath!)}&pending=1{(changesOnly ? "&changes=only" : "")}"
+        : Link(Version!, To, changesOnly);
 
     private string Link(string from, string? to, bool changesOnly) =>
         $"/admin/diff?path={Uri.EscapeDataString(ItemPath!)}&version={Uri.EscapeDataString(from)}{(to is null ? "" : "&to=" + Uri.EscapeDataString(to))}{(changesOnly ? "&changes=only" : "")}";
@@ -165,7 +180,7 @@ removed lines, then added ones, in place; links step to the save before and the 
     protected override async Task OnInitializedAsync()
     {
         var cancel = HttpContext?.RequestAborted ?? CancellationToken.None;
-        if (ItemPath is null || Version is null || await Editor.OpenAsync(ItemPath, cancel) is not { } current)
+        if (ItemPath is null || (Version is null && !PendingMode) || await Editor.OpenAsync(ItemPath, cancel) is not { } current)
         {
             Navigation.NotFound();
             return;
@@ -178,6 +193,21 @@ removed lines, then added ones, in place; links step to the save before and the 
             return;
         }
 
+        if (PendingMode)
+        {
+            // No pending changes (published or discarded meanwhile): the editor has the item.
+            if (await Editor.OpenForEditingAsync(ItemPath, cancel) is not { Pending: true } changes)
+            {
+                Navigation.NavigateTo("/admin/edit?path=" + Uri.EscapeDataString(ItemPath));
+                return;
+            }
+
+            (Title, FromLabel, ToLabel) = (current.Draft.Title, T["DiffPublishedVersion"], T["DiffPendingChanges"]);
+            Lines = LineDiff.Compare(current.Draft.ToMarkdown(), changes.Draft.ToMarkdown());
+            TooLong = Lines is null;
+            return;
+        }
+
         To = string.IsNullOrEmpty(To) ? null : To;
         Revisions = await Editor.RevisionsAsync(ItemPath, cancel);
         if (Revisions.FirstOrDefault(r => r.IsCurrent) is { } now && now.VersionId == To)
@@ -185,7 +215,7 @@ removed lines, then added ones, in place; links step to the save before and the 
             To = null;
         }
 
-        if (await Editor.OpenRevisionAsync(ItemPath, Version, cancel) is not { } earlier
+        if (await Editor.OpenRevisionAsync(ItemPath, Version!, cancel) is not { } earlier
             || (To is not null ? await Editor.OpenRevisionAsync(ItemPath, To, cancel) : current.Draft) is not { } later)
         {
             Navigation.NotFound();
@@ -199,7 +229,7 @@ removed lines, then added ones, in place; links step to the save before and the 
         // Newest first: the one after an entry in the list is the save before it.
         var from = Revisions.ToList().FindIndex(r => r.VersionId == Version);
         var to = To is null ? Revisions.ToList().FindIndex(r => r.IsCurrent) : Revisions.ToList().FindIndex(r => r.VersionId == To);
-        FromLabel = from >= 0 ? Stamp(Revisions[from].SavedAt) : Version;
+        FromLabel = from >= 0 ? Stamp(Revisions[from].SavedAt) : Version!;
         ToLabel = To is null ? T["DiffCurrentText"] : to >= 0 ? Stamp(Revisions[to].SavedAt) : To;
         if (from >= 0 && from + 1 < Revisions.Count)
         {

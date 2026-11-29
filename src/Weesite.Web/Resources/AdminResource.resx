@@ -299,7 +299,7 @@
     <value>The post still shows its Date, which scheduling doesn't change: set the Date to the day it goes public if that's the day to show.</value>
   </data>
   <data name="StatusHelpLive" xml:space="preserve">
-    <value>Live at {0}. Pick Scheduled to set a time when it goes public instead.</value>
+    <value>Live at {0}. Save keeps your changes here, not public yet; Save and publish puts them on the site. Pick Scheduled to take it off until a time you set.</value>
   </data>
   <data name="StatusHelpPublish" xml:space="preserve">
     <value>Goes on the site when you save.</value>
@@ -2725,5 +2725,62 @@
   </data>
   <data name="MenuRemoved" xml:space="preserve">
     <value>{0} removed. Save to apply.</value>
+  </data>
+  <data name="SaveAndPublish" xml:space="preserve">
+    <value>Save and publish</value>
+  </data>
+  <data name="PendingChangesNotice" xml:space="preserve">
+    <value>These changes aren't public yet: visitors see the published version.</value>
+  </data>
+  <data name="PendingPreview" xml:space="preserve">
+    <value>Preview them</value>
+  </data>
+  <data name="PendingCompare" xml:space="preserve">
+    <value>Compare with the published version</value>
+  </data>
+  <data name="DiscardChanges" xml:space="preserve">
+    <value>Discard changes</value>
+  </data>
+  <data name="DiscardChangesQuestion" xml:space="preserve">
+    <value>Discard the changes?</value>
+  </data>
+  <data name="DiscardChangesText" xml:space="preserve">
+    <value>The published version stays as it is, and these changes are gone for good.</value>
+  </data>
+  <data name="SavedPending" xml:space="preserve">
+    <value>Saved. The changes aren't public yet: Save and publish puts them on the site.</value>
+  </data>
+  <data name="SavedAndPublished" xml:space="preserve">
+    <value>Saved and published.</value>
+  </data>
+  <data name="ChangesDiscardedMessage" xml:space="preserve">
+    <value>Changes discarded: the editor shows the published version.</value>
+  </data>
+  <data name="DiscardFailed" xml:space="preserve">
+    <value>Nothing was discarded: the changes were saved, published or discarded meanwhile. The editor shows them as they are now.</value>
+  </data>
+  <data name="ConflictPublicChanged" xml:space="preserve">
+    <value>The published version changed since these changes were started, so nothing was published: publishing them would undo that change. Compare them with the published version and bring its change in, then publish anyway.</value>
+  </data>
+  <data name="PublishAnyway" xml:space="preserve">
+    <value>Publish anyway</value>
+  </data>
+  <data name="PreviewChanges" xml:space="preserve">
+    <value>Preview of changes that aren't public yet, as last saved: visitors see the published version. Only signed-in editors can open this address.</value>
+  </data>
+  <data name="ViewChanges" xml:space="preserve">
+    <value>Preview changes</value>
+  </data>
+  <data name="TabChanges" xml:space="preserve">
+    <value>Changes pending</value>
+  </data>
+  <data name="ChangesPendingMark" xml:space="preserve">
+    <value>changes pending</value>
+  </data>
+  <data name="DiffPublishedVersion" xml:space="preserve">
+    <value>the published version</value>
+  </data>
+  <data name="DiffPendingChanges" xml:space="preserve">
+    <value>the changes not public yet</value>
   </data>
 </root>

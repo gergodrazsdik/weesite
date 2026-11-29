@@ -16,4 +16,9 @@ internal static class PreviewUrls
             ? $"/admin/preview/special/{Uri.EscapeDataString(Path.GetFileNameWithoutExtension(item.SourcePath))}"
             : $"/admin/preview/{(item.Kind == ContentKind.Post ? "post" : "page")}/{item.Slug}";
     }
+
+    /// <summary>The preview address of a public item's pending changes (ADR 0013): its own, marked.</summary>
+    /// <param name="item">The post or page, as the catalog has it.</param>
+    /// <returns>The address.</returns>
+    public static string ChangesOf(ContentItem item) => Of(item) + "?changes=1";
 }

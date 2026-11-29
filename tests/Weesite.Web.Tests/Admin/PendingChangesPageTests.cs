@@ -1,0 +1,163 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Weesite.Content;
+using Weesite.Web.Admin;
+
+namespace Weesite.Web.Tests;
+
+/// <summary>
+/// A published item's pending changes in the admin (ADR 0013, T-0201): Save keeps them beside the
+/// public copy, Save and publish puts them on the site, and the edit page, the lists, the preview
+/// and the comparison show them; discarding asks first.
+/// </summary>
+internal sealed class PendingChangesPageTests
+{
+    private const string Hello = "/admin/edit?path=posts%2Fhello-world.md";
+
+    [Test]
+    public async Task Save_keeps_a_published_posts_changes_and_the_admin_shows_them()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var saved = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        var edit = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        var list = await admin.GetStringAsync(new Uri("/admin/posts?status=changes", UriKind.Relative));
+        using var visitor = factory.CreateClient();
+        var publicPage = await visitor.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative));
+        var preview = await admin.GetStringAsync(new Uri("/admin/preview/post/hello-world?changes=1", UriKind.Relative));
+        var compare = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/diff?path=posts%2Fhello-world.md&pending=1", UriKind.Relative)));
+
+        await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(edit).Contains("Saved. The changes aren&#x27;t public yet");
+        await Assert.That(edit).Contains("These changes aren&#x27;t public yet");
+        await Assert.That(edit).Contains("value=\"Hello, pending\"");
+        await Assert.That(edit).Contains(">Save and publish</button>");
+        await Assert.That(edit).Contains("form=\"discard-changes\"");
+        await Assert.That(list).Contains("Hello, world");
+        await Assert.That(list).Contains("changes pending");
+        await Assert.That(publicPage).DoesNotContain("Hello, pending");
+        await Assert.That(preview).Contains("Hello, pending");
+        await Assert.That(preview).Contains("Preview of changes that aren");
+        await Assert.That(compare).Contains("the published version against the changes not public yet");
+        await Assert.That(compare).Contains("title: Hello, pending");
+        await Assert.That(File.Exists(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsTrue();
+    }
+
+    [Test]
+    public async Task Save_and_publish_puts_the_changes_on_the_site()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var published = await EditorPageTests.Post(admin, "/admin/edit", page, "publish", EditorPageTests.Fields(page));
+        var edit = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var visitor = factory.CreateClient();
+        var publicPage = await visitor.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative));
+
+        await Assert.That(published.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(edit).Contains("Saved and published.");
+        await Assert.That(edit).DoesNotContain("These changes aren&#x27;t public yet");
+        await Assert.That(publicPage).Contains("Hello, pending");
+        await Assert.That(File.Exists(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsFalse();
+    }
+
+    [Test]
+    public async Task Discarding_asks_first_and_keeps_the_published_version()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        var etag = DiscardETag(page);
+
+        // Without the dialog's answer nothing changes (U-67).
+        using var unconfirmed = await PostFormAsync(admin, "/admin/edit/discard", page, ("path", "posts/hello-world.md"), ("etag", etag));
+        using var discarded = await PostFormAsync(admin, "/admin/edit/discard", page, ("path", "posts/hello-world.md"), ("etag", etag), ("confirmed", "1"));
+        var edit = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(discarded.Headers.Location!.OriginalString, UriKind.Relative)));
+        using var again = await PostFormAsync(admin, "/admin/edit/discard", page, ("path", "posts/hello-world.md"), ("etag", etag), ("confirmed", "1"));
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        await Assert.That(unconfirmed.Headers.Location?.OriginalString).IsEqualTo(Hello + "&unconfirmed=1");
+        await Assert.That(discarded.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=discarded");
+        await Assert.That(edit).Contains("Changes discarded: the editor shows the published version.");
+        await Assert.That(edit).Contains("value=\"Hello, world\"");
+        await Assert.That(again.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=unchanged");
+        await Assert.That(File.Exists(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsFalse();
+        await Assert.That(audit.Select(e => e.Action)).IsEquivalentTo(["changes-discarded", "changes-saved"]);
+    }
+
+    [Test]
+    public async Task A_fix_published_meanwhile_is_compared_before_publishing_anyway()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        var changes = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+
+        // Meanwhile, a fix to the public copy, as replacing an image makes.
+        var editor = factory.Services.GetRequiredService<ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Body = opened.Draft.Body + "\n\nA fix." }, opened.ETag, CancellationToken.None);
+
+        using var refused = await EditorPageTests.Post(admin, "/admin/edit", changes, "publish", EditorPageTests.Fields(changes));
+        var conflict = WebUtility.HtmlDecode(await refused.Content.ReadAsStringAsync());
+        using var anyway = await EditorPageTests.Post(admin, "/admin/edit", conflict, "publish-anyway", EditorPageTests.Fields(conflict));
+        using var visitor = factory.CreateClient();
+        var publicPage = await visitor.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative));
+
+        await Assert.That(conflict).Contains("The published version changed since these changes were started");
+        await Assert.That(conflict).Contains("value=\"publish-anyway\"");
+        await Assert.That(conflict).Contains("Compare with the published version");
+        await Assert.That(anyway.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(publicPage).Contains("Hello, pending");
+    }
+
+    [Test]
+    public async Task The_stored_version_the_edit_page_checks_is_that_of_the_pending_copy()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        var edit = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var state = JsonDocument.Parse(await admin.GetStringAsync(new Uri("/admin/edit/state?path=posts%2Fhello-world.md", UriKind.Relative)));
+
+        await Assert.That(state.RootElement.GetProperty("etag").GetString()).IsEqualTo(DiscardETag(edit));
+    }
+
+    [Test]
+    public async Task Drafts_save_as_before_with_one_save_button()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var blank = await admin.GetStringAsync(new Uri("/admin/new/post", UriKind.Relative));
+        using var created = await EditorPageTests.Post(admin, "/admin/new/post", blank, "save", ("Title", "A draft"), ("Slug", "a-draft"), ("Status", "draft"), ("Date", "2026-11-09"), ("Body", "Text."));
+        var edit = await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fa-draft.md", UriKind.Relative));
+
+        await Assert.That(edit).DoesNotContain("Save and publish");
+        await Assert.That(edit).DoesNotContain("These changes aren&#x27;t public yet");
+        await Assert.That(Directory.Exists(Path.Combine(copy.Root, "content", "pending"))).IsFalse();
+    }
+
+    // The pending copy's ETag, as the discard form carries it.
+    private static string DiscardETag(string page) =>
+        System.Text.RegularExpressions.Regex.Match(page, "<input type=\"hidden\" name=\"etag\" value=\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.NonBacktracking).Groups[1].Value;
+}

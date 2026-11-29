@@ -286,8 +286,14 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         using var admin = Client(factory, EditorRole.Admin);
         const string Hello = "/admin/edit?path=posts%2Fhello-world.md";
 
+        // A published post's changes wait, then go public (ADR 0013); it's then saved straight
+        // to the site, then archived; and a new post.
         var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
         using var saved = await Post(admin, "/admin/edit", page, "save", [.. Fields(page), ("Title", "Hello, again")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var published = await Post(admin, "/admin/edit", page, "publish", Fields(page));
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var direct = await Post(admin, "/admin/edit", page, "publish", [.. Fields(page), ("Title", "Hello, at once")]);
         page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
         using var archived = await Post(admin, "/admin/edit", page, "save", [.. Fields(page), ("Status", "archived")]);
         var blank = await admin.GetStringAsync(new Uri("/admin/new/post", UriKind.Relative));
@@ -296,10 +302,12 @@ internal sealed partial class EditorPageTests(SharedSite shared)
 
         var actions = audit.Select(e => $"{e.Actor} {e.Action} {e.Target}").ToList();
 
-        await Assert.That(actions.Count).IsEqualTo(3);
+        await Assert.That(actions.Count).IsEqualTo(5);
         await Assert.That(actions[0]).IsEqualTo("editor@example.com item-created posts/new.md");
         await Assert.That(actions[1]).IsEqualTo("editor@example.com status-archived posts/hello-world.md");
         await Assert.That(actions[2]).IsEqualTo("editor@example.com item-saved posts/hello-world.md");
+        await Assert.That(actions[3]).IsEqualTo("editor@example.com changes-published posts/hello-world.md");
+        await Assert.That(actions[4]).IsEqualTo("editor@example.com changes-saved posts/hello-world.md");
     }
 
     [Test]
@@ -342,11 +350,12 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         const string Hello = "/admin/edit?path=posts%2Fhello-world.md";
         var file = Path.Combine(copy.Root, "content", "posts", "hello-world.md");
 
+        // Saved and published: the public file (ADR 0013).
         var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
-        using var saved = await Post(admin, "/admin/edit", page, "save", [.. Fields(page), ("Title", "Hello, again")]);
+        using var saved = await Post(admin, "/admin/edit", page, "publish", [.. Fields(page), ("Title", "Hello, again")]);
         var afterSave = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
         var written = File.GetLastWriteTimeUtc(file);
-        using var again = await Post(admin, "/admin/edit", afterSave, "save", Fields(afterSave));
+        using var again = await Post(admin, "/admin/edit", afterSave, "publish", Fields(afterSave));
         var afterAgain = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
         var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
 
@@ -393,7 +402,7 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         using var admin = Client(factory, EditorRole.Admin);
 
         var page = await admin.GetStringAsync(new Uri("/admin/edit?path=pages%2Fabout.md", UriKind.Relative));
-        using var saved = await Post(admin, "/admin/edit?path=pages%2Fabout.md", page, "save", [.. Fields(page), ("Title", "About, again")]);
+        using var saved = await Post(admin, "/admin/edit?path=pages%2Fabout.md", page, "publish", [.. Fields(page), ("Title", "About, again")]);
         var text = await File.ReadAllTextAsync(file);
 
         await Assert.That(saved.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -423,7 +432,8 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         await Assert.That(html).Contains("Someone saved this since you opened it");
         await Assert.That(html).Contains("My edit.");
         await Assert.That(merged.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
-        await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "hello-world.md"))).Contains("My edit, merged.");
+        // A published post: the merged text waits with its other changes (ADR 0013).
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).Contains("My edit, merged.");
     }
 
     [Test]
