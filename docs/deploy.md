@@ -142,7 +142,7 @@ The first push may create the package as private, and Container Apps pulls it wi
 
 ### Sample content on test
 
-Test starts empty. To try it with the sample site from `seed/` (about 100 posts with photos, a few pages and settings, under a placeholder identity), start **`seed`** from the Actions tab once `infra-apply` and `app` have run. It runs in the `test-ops` environment and uploads the files as test's ops identity, not the apply identity: `infra/app` gives it Storage Blob Data Contributor on the `content`, `media` and `settings` containers and Queue Data Message Sender on the re-index queue, on test only. Then the site reloads and the re-index job embeds the posts. It can run again after `seed/` changes; files changed in the editor on test are kept. Prod never gets the seed.
+Test starts empty. To try it with the sample site from `seed/` (about 100 posts with photos, a few pages and settings, under a placeholder identity), start **`seed`** from the Actions tab once `infra-apply` and `app` have run. It runs in the `test-ops` environment and uploads the files as test's ops identity, not the apply identity: `infra/app` gives it Storage Blob Data Contributor on the `content`, `media` and `settings` containers and Queue Data Message Sender on the re-index queue, on test only. Then the site reloads and the re-index job embeds the posts. It can run again after `seed/` changes, or to restore the sample site: what was deleted on test comes back, and files changed in the editor are kept. Prod never gets the seed.
 
 ### Visitor countries: `geoip`
 

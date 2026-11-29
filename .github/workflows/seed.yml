@@ -1,7 +1,8 @@
 ---
 # Loads the sample site (seed/: posts, pages, media and settings) into test's storage (T-0128), run
-# by hand. The image doesn't carry the seed any more. Files an editor changed on test are kept and
-# unchanged ones aren't written again (ContentSeeder), so it can run as often as needed; afterwards
+# by hand. The image doesn't carry the seed any more. It restores the sample site: files an editor
+# deleted come back, files an editor changed are kept, and unchanged ones aren't written again
+# (ContentSeeder, F-0295), so it can run as often as needed; afterwards
 # the site reloads and the re-index job embeds what's new. Prod never gets the seed.
 name: seed
 

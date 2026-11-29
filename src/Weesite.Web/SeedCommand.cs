@@ -9,9 +9,9 @@ namespace Weesite.Web;
 /// <c>seed &lt;directory&gt;</c> (T-0128): uploads a seed directory, such as the repository's
 /// <c>seed/</c>, into the storage account named by the <c>blobs</c> connection, then bumps the
 /// version marker so running replicas load it, and asks the re-index job to embed it. The seed
-/// workflow runs it against test; the image no longer carries the seed. Files changed in the editor
-/// are kept, and unchanged ones aren't written again (<see cref="ContentSeeder"/>), so it can run
-/// as often as needed.
+/// workflow runs it against test; the image no longer carries the seed. It restores the sample
+/// site: files deleted in the editor come back, files changed in the editor are kept, and unchanged
+/// ones aren't written again (<see cref="ContentSeeder"/>, F-0295), so it can run as often as needed.
 /// </summary>
 internal static partial class SeedCommand
 {
