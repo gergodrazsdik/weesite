@@ -461,19 +461,31 @@ Once per environment, and after changes to storage: on test, write a post in the
 
 ## Keeping a fork up to date
 
-Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with its notes on the repository's Releases page, taken from [CHANGELOG.md](../CHANGELOG.md). A push to your fork's `main` deploys to test straight away (`app`, and `infra-apply` when infrastructure files changed). Prod changes only when you start `promote`, or approve `infra-apply`'s prod step. How to update depends on what you do with the fork:
+Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with its notes on the repository's Releases page, taken from [CHANGELOG.md](../CHANGELOG.md). A push to your fork's default branch, `main` unless you follow `stable` (below), deploys to test straight away (`app`, and `infra-apply` when infrastructure files changed). Prod changes only when you start `promote`, or approve `infra-apply`'s prod step. How to update depends on what you do with the fork:
 
-- **You run releases only.** Don't use GitHub's **Sync fork**: it brings the upstream `main` as it is, with everything merged since the last release. Take the release's tag instead:
+- **You run releases only.** Follow Weesite's `stable` branch, which `just release` moves to each release (from 1.2.0 on), and nothing else: make it your fork's default branch, and the workflows deploy from it instead of `main`. Once:
 
   ```sh
-  git remote add upstream https://github.com/<upstream owner>/weesite.git   # once
+  git remote add upstream https://github.com/<upstream owner>/weesite.git
+  git fetch upstream stable
+  git push origin upstream/stable:refs/heads/stable
+  gh repo edit <owner>/<repo> --default-branch stable
+  just bootstrap-plan && just bootstrap-apply   # the environments and the plan identity take stable
+  just github-settings <owner>/<repo>           # the rulesets: stable's, and main's on the default branch
+  ```
+
+  Then for each release: read its notes, and those of every release you skipped, oldest first, for anything they ask you to do (lines starting "Upgrading"), such as starting a workflow or choosing a page again in Site settings. Then, on your fork's page with `stable` selected, choose **Sync fork**, then **Update branch** (or `gh repo sync <owner>/<repo> --branch stable`). It fast-forwards `stable` to the release, and the push deploys to test; check it there, then promote to prod and approve `infra-apply`'s prod step if it asks. Your fork's `main` isn't used any more.
+
+  Without `stable` (a release before 1.2.0, or a fork that keeps `main` as its default branch), don't use **Sync fork** on `main`: it brings the upstream `main` as it is, with everything merged since the last release. Take the release's tag instead, and read the notes as above:
+
+  ```sh
   git fetch upstream --tags
   git checkout main
   git merge --ff-only v1.1.0
   git push origin main
   ```
 
-  `--ff-only` stops if your `main` has commits of its own: then the next case is yours. Before you push, read the release's notes, and those of every release you skipped, oldest first, for anything they ask you to do (lines starting "Upgrading"), such as starting a workflow or choosing a page again in Site settings. The push deploys to test; check it there, then promote to prod and approve `infra-apply`'s prod step if it asks.
+  `--ff-only` stops if your `main` has commits of its own: then the next case is yours.
 - **You change Weesite in your fork.** Merge upstream when you choose: a release tag (`git merge v1.1.0`) for a finished version, or `upstream/main` for the newest. Do it on a branch and open a pull request, so CI checks the merged code before it reaches test, and read the release notes as above.
 - **You work on Weesite itself.** Each merge to `main` goes to test; promote a build to prod when it's ready, and `just release` tags the version once prod runs it.
 

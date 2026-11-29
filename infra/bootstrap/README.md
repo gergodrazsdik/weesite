@@ -14,7 +14,7 @@ The names below are those of a first install. With `instance` set (a second inst
 | Environments | `rg-weesite-test` and `rg-weesite-prod` in `environment_location` (default: `location`), each with a monthly budget (alerts at 80% spent and 100% forecast) |
 | Identities | User-assigned managed identities with GitHub federated credentials (no client secrets), in the state resource group: `id-weesite-plan`, `id-weesite-plan-main`, `id-weesite-apply-<env>` and `id-weesite-ops-<env>` |
 | Resource providers | Registers what the bootstrap and `infra/app` use (azurerm 5.x registers nothing by default) |
-| GitHub | Environments `test` and `prod` (deploy from `main` only; `prod` needs a reviewer), `test-ops` and `prod-ops` (the helper workflows, from `main` only; `prod-ops` needs a reviewer) and `plan` (pull request plans, from any branch, each after a reviewer's approval); admins can't bypass any of them. Their secrets, repository secrets and variables, and Dependabot secrets for the plan identity |
+| GitHub | Environments `test` and `prod` (deploy from the default branch only, `main` or a fork's `stable`; `prod` needs a reviewer), `test-ops` and `prod-ops` (the helper workflows, from the default branch only; `prod-ops` needs a reviewer) and `plan` (pull request plans, from any branch, each after a reviewer's approval); admins can't bypass any of them. Their secrets, repository secrets and variables, and Dependabot secrets for the plan identity |
 
 The storage account, containers, Key Vault and keys have `prevent_destroy`: losing them loses the states or the means to decrypt them.
 
@@ -22,14 +22,14 @@ The storage account, containers, Key Vault and keys have `prevent_destroy`: losi
 
 | Identity | Trusted subject | Roles |
 | --- | --- | --- |
-| `id-weesite-plan` | `environment:plan` (PR plans, after approval), `ref:refs/heads/main` (test's plans, drift) | For `test` only: Reader and a custom role with only Container Apps `listSecrets` and storage table `getAcl` on its resource group; Storage Blob Data Reader on its state container; Key Vault Crypto User on its state key; Key Vault Reader on its resource group (key properties); Microsoft Graph `Application.Read.All`. `infra/app` adds Key Vault Secrets User on each secret it writes to the app vault (the Microsoft client, the Application Insights connection string), and on no other |
-| `id-weesite-plan-main` | `ref:refs/heads/main` only (prod's plan before an apply, drift) | The same roles for `prod` |
+| `id-weesite-plan` | `environment:plan` (PR plans, after approval), `ref:refs/heads/<default branch>` (test's plans, drift) | For `test` only: Reader and a custom role with only Container Apps `listSecrets` and storage table `getAcl` on its resource group; Storage Blob Data Reader on its state container; Key Vault Crypto User on its state key; Key Vault Reader on its resource group (key properties); Microsoft Graph `Application.Read.All`. `infra/app` adds Key Vault Secrets User on each secret it writes to the app vault (the Microsoft client, the Application Insights connection string), and on no other |
+| `id-weesite-plan-main` | `ref:refs/heads/<default branch>` only (prod's plan before an apply, drift) | The same roles for `prod` |
 | `id-weesite-ops-<env>` | `environment:<env>-ops` (`seed`, `load-test`, `geoip`) | Reader on its resource group. `infra/app` adds Storage Blob Data Contributor on the `geoip` container and, on test, on `content`, `media` and `settings`, with Queue Data Message Sender on the re-index queue (the seed) |
 | `id-weesite-apply-<env>` | `environment:<env>` | Contributor on its resource group; Role Based Access Control Administrator there, limited by a condition; Storage Blob Data Contributor on its container; Key Vault Crypto User on its key; Key Vault Crypto Officer on its resource group (the app vault's Data Protection key); Key Vault Secrets Officer on its resource group (the sign-in secrets); Microsoft Graph `Application.ReadWrite.OwnedBy` (the environment's app registration) |
 
 - Subjects use GitHub's immutable format, `repo:<owner>@<owner-id>/<repo>@<repo-id>:...`, the default for repositories created after 15 July 2026. A renamed or re-created repository doesn't inherit the trust. The IDs are looked up through the GitHub provider.
 - The plan identities can't write state, so plans run with `-lock=false`.
-- Pull requests plan only the environments in `pr_plan_environments` (`test`); the others are planned only from `main`. A workflow on a branch can then read neither prod's state, which holds the sign-in client secret, nor its Key Vault (T-0122). prod's plan shows in **infra-apply** before its approval.
+- Pull requests plan only the environments in `pr_plan_environments` (`test`); the others are planned only from the default branch. A workflow on a branch can then read neither prod's state, which holds the sign-in client secret, nor its Key Vault (T-0122). prod's plan shows in **infra-apply** before its approval.
 - A pull request signs in as `id-weesite-plan` only in a job of the `plan` environment, which waits for a reviewer: a workflow a branch adds or changes can't use the identity without that approval (T-0177).
 - The helper workflows run third-party code (NuGet packages and the app in `seed`, k6 in `load-test`), so they sign in as `id-weesite-ops-<env>`, with only the data roles they need, never as the apply identity (T-0177).
 - `plan_secrets_group_scope` keeps the plan identities' former Key Vault Secrets User on the whole resource group, for one bootstrap-apply while an install from 1.0 moves to the secret-scope roles ([docs/deploy.md](../../docs/deploy.md#updating-an-install-from-10)).
@@ -45,7 +45,7 @@ The storage account, containers, Key Vault and keys have `prevent_destroy`: losi
 | --- | --- | --- |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | environment secrets (`test`, `prod`) | the environment's apply identity |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | environment secrets (`test-ops`, `prod-ops`) | the environment's ops identity |
-| `AZURE_PLAN_CLIENT_ID`, `AZURE_PLAN_MAIN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | repository secrets | the plan identities (the plan jobs on `main` have no environment) |
+| `AZURE_PLAN_CLIENT_ID`, `AZURE_PLAN_MAIN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | repository secrets | the plan identities (the plan jobs on the default branch have no environment) |
 | `AZURE_PLAN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Dependabot secrets | the plan identity, for Dependabot's pull requests (its runs get no Actions secrets) |
 | `TF_STATE_RESOURCE_GROUP`, `TF_STATE_STORAGE_ACCOUNT`, `TF_STATE_KEY_VAULT_URI` | repository variables | where the `infra/app` states live; the container and the key are named after the environment |
 | `PROD_DOMAIN` | repository variable | `prod_domain`, if set: the domain whose DNS zone `infra/app` creates in prod (a repository variable because plan jobs have no environment) |

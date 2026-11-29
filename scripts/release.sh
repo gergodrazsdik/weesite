@@ -10,9 +10,11 @@
 #       Maintainers only, from main once the version's PR is merged and prod runs it (`just release`). Checks first:
 #       main is clean and level with origin/main, the tag doesn't exist yet, the changelog has a section for the
 #       version in Directory.Build.props, and prod runs the image the app workflow built from this commit (compared by
-#       digest; when that can't be read, it says so and asks). Then it creates the signed tag v<version>, pushes it,
-#       and creates the GitHub release with the version's changelog section as its notes, its links to files in the
-#       repository pointing at the tag. --dry-run stops before the tag and prints the notes.
+#       digest; when that can't be read, it says so and asks), and the stable branch, if there is one, is behind this
+#       commit. Then it creates the signed tag v<version>, pushes it, creates the GitHub release with the version's
+#       changelog section as its notes, its links to files in the repository pointing at the tag, and fast-forwards
+#       stable to the tag, creating it the first time: forks that run releases only follow stable with Sync fork
+#       (T-0183). --dry-run stops before the tag and prints the notes.
 #
 # Needs git, gh (signed in), jq and curl; publish also az (signed in) for the prod check.
 set -euo pipefail
@@ -132,8 +134,17 @@ case ${1:-} in
 
     check_prod "$commit"
 
+    # stable only moves forward, to each release (T-0183).
+    stable=$(git -C "$root" ls-remote --heads origin refs/heads/stable | cut -f1)
+    if [ -n "$stable" ]; then
+      git -C "$root" fetch --quiet origin stable
+      git -C "$root" merge-base --is-ancestor "$stable" "$commit" \
+        || die "origin's stable ($stable) isn't behind $commit: it has commits main doesn't, so it can't fast-forward to the release"
+    fi
+
     if $dry_run; then
-      printf 'release: would tag %s as %s, with these notes:\n\n%s\n' "$commit" "$tag" "$notes"
+      printf 'release: would tag %s as %s and move stable from %s to it, with these notes:\n\n%s\n' \
+        "$commit" "$tag" "${stable:-nothing (a new branch)}" "$notes"
       exit 0
     fi
     tmp=$(mktemp)
@@ -142,10 +153,13 @@ case ${1:-} in
     git -C "$root" tag --sign --message "Weesite $version" "$tag" "$commit"
     git -C "$root" push origin "$tag"
     gh release create "$tag" --verify-tag --title "Weesite $version" --notes-file "$tmp"
+    # A push without --force: the server refuses anything but a fast-forward.
+    git -C "$root" push origin "$commit:refs/heads/stable" \
+      || die "$tag is released, but stable didn't move: push it with git push origin $tag^{commit}:refs/heads/stable"
     ;;
 
   *)
-    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
     exit 2
     ;;
 esac

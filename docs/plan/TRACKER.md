@@ -10,10 +10,9 @@ Next free IDs: T-0238, F-0310, Q-0014, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Release 1.2 (T-0237), in its subtasks' order: T-0183, a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, then the release
+1. Release 1.2 (T-0237), in its subtasks' order: a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, then the release
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
-1. Later: a `stable` branch for forks when they need one (T-0183)
 
 ## Maintenance
 
@@ -43,7 +42,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 - [x] T-0149 Aspire 17 (17.0.0, 2026-11-18): the AppHost on `Microsoft.NET.Sdk` with `Aspire.Hosting.Dotnet`, web and reindex registered by path (`AddDotnetProject`), the client integrations, KeyVault Secrets 4.12.0 (Dependabot's #536 with it); CI builds the AppHost with the `Aspire.Cli` package its build fetches through `dnx` at the AppHost's version — 2026-11-27, [#540](https://github.com/gergodrazsdik/weesite/pull/540)
   - [x] The maintainer's Aspire CLI on 17.0.0 with `aspire setup`; `just aspire` and `just uat` checked by the maintainer, `dotnet build Weesite.slnx -m:1` in the Claude sandbox passes; the `aspire` MCP server against a running AppHost not checked yet — 2026-11-27
-- [ ] T-0183 If forks that run releases only want GitHub's Sync fork button (T-0175): a `stable` branch that `just release` moves to each release, a ruleset that lets only fast-forwards in, a repository variable that makes the workflows deploy from it, test's environment allowing that branch in the bootstrap, and the docs (maintainer, 2026-11-23: later, when such forks show up)
+- [x] T-0183 A `stable` branch for forks that run releases only, so GitHub's Sync fork brings exactly the releases (T-0175; maintainer, 2026-11-29: in 1.2). The workflows, the environments' branch policies and the plan identities' federated credential follow the repository's default branch instead of `main` (the workflows ask the API, since a `workflow_dispatch` or scheduled event doesn't carry it), so a fork that makes `stable` its default branch deploys from it, with no new setting; a push to a `main` or `stable` that isn't the default runs nothing. `just release` fast-forwards `stable` to each release, creating it at the first; its ruleset lets only admins create, move or delete it, signed, without force pushes. docs/deploy.md's "Keeping a fork up to date" says how a fork switches. The maintainer applies the ruleset with `just github-settings` — 2026-11-29, branches `ci/deploy-default-branch`, `feat/stable-branch`
 - [x] T-0184 Moderating many comments at once: select several in the admin's Comments list and reject (or approve) them together (security review, 2026-11-24: after 1.1) — 2026-11-28, [#550](https://github.com/gergodrazsdik/weesite/pull/550)
 - [x] T-0185 An SEO title (`seo_title`) for the `<title>` element only, as Bing flags titles over 70 characters (maintainer, 2026-11-26) — 2026-11-26, [#496](https://github.com/gergodrazsdik/weesite/pull/496)
 - [x] T-0186 `set_tags`: an editor tool that adds and removes an item's tags at its current version, as an app that resent the whole file with `update_item` to change a tag made mistakes in it (maintainer, 2026-11-26) — 2026-11-26, [#497](https://github.com/gergodrazsdik/weesite/pull/497)
@@ -121,7 +120,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0236 The container image carries one platform's native libraries (maintainer, 2026-11-29): checked in a built image, it already did. The build output in `artifacts/bin` has NuGet's natives for some 40 platforms because it's built without a runtime; the image restores and publishes for `linux-x64`, so its app folder has no `runtimes/` and only linux-x64's libraries (ONNX Runtime 35 MB, libvips 18.5 MB, the highlighter 2.2 MB, SQLite 1.5 MB). A test now pins that (every stage `linux/amd64`, restore and publish `--runtime linux-x64`), and the publish leaves out the XML docs (1.2 MB); the symbols stay, for line numbers in exceptions. Of the image's 442 MB, the two embedding models are 158 MB: Q-0013 — 2026-11-29, branch `build/image-one-platform`
 - [~] T-0237 Release 1.2 (maintainer, 2026-11-29)
   - [x] The follow-ups: T-0232 to T-0236 and F-0285 — 2026-11-29
-  - [ ] T-0183, the last feature in 1.2
+  - [x] T-0183, the last feature in 1.2 — 2026-11-29
   - [ ] A manual test plan for the maintainer: what changed since 1.1, step by step
   - [ ] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety
   - [ ] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings
