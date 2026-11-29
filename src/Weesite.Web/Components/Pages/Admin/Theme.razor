@@ -79,7 +79,7 @@
                                 <tr class="@(result.Passes ? null : "fails")" data-mode="@result.Mode" data-fg="@result.Pair.Foreground" data-bg="@result.Pair.Background" data-min="@result.Pair.Minimum.ToString(CultureInfo.InvariantCulture)">
                                     <td>@(result.Mode == "light" ? T["ThemeLight"] : T["ThemeDark"])</td>
                                     <td>@T["Token_" + result.Pair.Foreground] / @T["Token_" + result.Pair.Background]</td>
-                                    <td>@(result.Ratio is { } r ? r.ToString("0.0", CultureInfo.InvariantCulture) + " : 1" : "–") (@T["ContrastMinimum", result.Pair.Minimum.ToString("0.#", CultureInfo.InvariantCulture)])</td>
+                                    <td>@(result.Ratio is { } r ? ThemePalette.RatioText(r) : "–") (@T["ContrastMinimum", ThemePalette.MinimumText(result.Pair.Minimum)])</td>
                                     <td><span class="pill @(result.Passes ? "published" : "fails")">@(result.Passes ? T["ContrastPass"] : T["ContrastFail"])</span></td>
                                 </tr>
                             }

@@ -1,0 +1,155 @@
+{
+  "about": "The theme's contrast check, which ThemePalette (C#) and admin/theme-colours.js (JavaScript) both compute: ContrastVectorTests.cs and theme-colours.test.js check each against these. Ratios to full precision, checked within 1e-9; the texts exactly. Some ratios sit near a rounding boundary (10.0497, 2.3503, 2.0505), where the two languages' formatting could part.",
+  "normalize": [
+    {
+      "value": "#ABCDEF",
+      "normalized": "#abcdef"
+    },
+    {
+      "value": " #a1B ",
+      "normalized": "#aa11bb"
+    },
+    {
+      "value": "#000",
+      "normalized": "#000000"
+    },
+    {
+      "value": "#FFFFFF",
+      "normalized": "#ffffff"
+    },
+    {
+      "value": "",
+      "normalized": null
+    },
+    {
+      "value": "abcdef",
+      "normalized": null
+    },
+    {
+      "value": "#abcd",
+      "normalized": null
+    },
+    {
+      "value": "#ggg",
+      "normalized": null
+    },
+    {
+      "value": "red",
+      "normalized": null
+    },
+    {
+      "value": "#12345",
+      "normalized": null
+    },
+    {
+      "value": null,
+      "normalized": null
+    }
+  ],
+  "contrast": [
+    {
+      "foreground": "#000000",
+      "background": "#ffffff",
+      "ratio": 21,
+      "text": "21.0 : 1"
+    },
+    {
+      "foreground": "#ffffff",
+      "background": "#000000",
+      "ratio": 21,
+      "text": "21.0 : 1"
+    },
+    {
+      "foreground": "#777777",
+      "background": "#777777",
+      "ratio": 1,
+      "text": "1.0 : 1"
+    },
+    {
+      "foreground": "#777777",
+      "background": "#ffffff",
+      "ratio": 4.478089453577214,
+      "text": "4.5 : 1"
+    },
+    {
+      "foreground": "#767676",
+      "background": "#ffffff",
+      "ratio": 4.542224959605253,
+      "text": "4.5 : 1"
+    },
+    {
+      "foreground": "#999999",
+      "background": "#ffffff",
+      "ratio": 2.849027755287037,
+      "text": "2.8 : 1"
+    },
+    {
+      "foreground": "#1a1d23",
+      "background": "#ffffff",
+      "ratio": 16.881867772772996,
+      "text": "16.9 : 1"
+    },
+    {
+      "foreground": "#e6e8eb",
+      "background": "#14161a",
+      "ratio": 14.754626646928644,
+      "text": "14.8 : 1"
+    },
+    {
+      "foreground": "#0b5cad",
+      "background": "#ffffff",
+      "ratio": 6.66981317247169,
+      "text": "6.7 : 1"
+    },
+    {
+      "foreground": "#7ab8ff",
+      "background": "#14161a",
+      "ratio": 8.735118936230743,
+      "text": "8.7 : 1"
+    },
+    {
+      "foreground": "#424242",
+      "background": "#ffffff",
+      "ratio": 10.049743700462349,
+      "text": "10.0 : 1"
+    },
+    {
+      "foreground": "#a9a9a9",
+      "background": "#ffffff",
+      "ratio": 2.3502802603890585,
+      "text": "2.4 : 1"
+    },
+    {
+      "foreground": "#b5b5b5",
+      "background": "#ffffff",
+      "ratio": 2.0504728794861493,
+      "text": "2.1 : 1"
+    },
+    {
+      "foreground": "#343434",
+      "background": "#ffffff",
+      "ratio": 12.449637244033978,
+      "text": "12.4 : 1"
+    },
+    {
+      "foreground": "#151515",
+      "background": "#000000",
+      "ratio": 1.1499806408645235,
+      "text": "1.1 : 1"
+    }
+  ],
+  "minimums": [
+    {
+      "minimum": 3,
+      "text": "3"
+    },
+    {
+      "minimum": 4.5,
+      "text": "4.5"
+    },
+    {
+      "minimum": 7,
+      "text": "7"
+    }
+  ]
+}

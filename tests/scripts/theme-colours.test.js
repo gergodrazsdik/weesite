@@ -1,6 +1,7 @@
 // The theme editor's colours as values (admin/theme-colours.js): reading a hex field, the colour
 // in effect, what its picker shows, and the contrast check's ratio and texts.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { describe, test } from "node:test";
 import { colourOf, contrast, minimumText, normalize, pickerColour, ratioText } from "../../src/Weesite.Web/wwwroot/admin/theme-colours.js";
 
@@ -60,5 +61,31 @@ describe("ratioText and minimumText", () => {
     assert.equal(ratioText(21), "21.0 : 1");
     assert.equal(minimumText(3), "3");
     assert.equal(minimumText(4.5), "4.5");
+  });
+});
+
+// The cases the server is checked against too (contrast-vectors.json, ContrastVectorTests.cs): it
+// writes the table the page loads with, and the editor redraws it, so the two can't drift apart.
+describe("the server's contrast check", async () => {
+  const vectors = JSON.parse(await readFile(new URL("./contrast-vectors.json", import.meta.url), "utf8"));
+
+  test("reads colours as the server does", () => {
+    for (const { value, normalized } of vectors.normalize) {
+      assert.equal(normalize(value ?? undefined), normalized, String(value));
+    }
+  });
+
+  test("gives the server's ratio and text", () => {
+    for (const { foreground, background, ratio, text } of vectors.contrast) {
+      const ours = contrast(foreground, background);
+      assert.ok(Math.abs(ours - ratio) < 1e-9, `${foreground} on ${background}: ${ours}, not ${ratio}`);
+      assert.equal(ratioText(ours), text, `${foreground} on ${background}`);
+    }
+  });
+
+  test("writes minimums as the server does", () => {
+    for (const { minimum, text } of vectors.minimums) {
+      assert.equal(minimumText(minimum), text);
+    }
   });
 });

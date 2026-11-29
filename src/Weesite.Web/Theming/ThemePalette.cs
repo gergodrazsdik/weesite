@@ -109,6 +109,20 @@ internal static class ThemePalette
         return (light + 0.05) / (dark + 0.05);
     }
 
+    /// <summary>
+    /// Gets a ratio as the contrast table shows it, such as <c>4.5 : 1</c>: one decimal, as the
+    /// theme editor's script writes it (<c>ratioText</c> in <c>admin/theme-colours.js</c>; both
+    /// checked against <c>tests/scripts/contrast-vectors.json</c>).
+    /// </summary>
+    /// <param name="ratio">The ratio.</param>
+    /// <returns>The text.</returns>
+    public static string RatioText(double ratio) => ratio.ToString("0.0", CultureInfo.InvariantCulture) + " : 1";
+
+    /// <summary>Gets a minimum as the contrast table shows it: <c>3</c>, <c>4.5</c>.</summary>
+    /// <param name="minimum">The minimum.</param>
+    /// <returns>The text.</returns>
+    public static string MinimumText(double minimum) => minimum.ToString("0.#", CultureInfo.InvariantCulture);
+
     /// <summary>Normalizes <c>#rgb</c> and <c>#rrggbb</c> to lower-case <c>#rrggbb</c>.</summary>
     /// <param name="value">The colour.</param>
     /// <returns>The colour, or null when it isn't one of those forms.</returns>
