@@ -11,7 +11,7 @@ namespace Weesite.Web.Tests;
 internal sealed class McpTests(SharedSite shared)
 {
     [SuppressMessage("Reliability", "CA2000", Justification = "The client owns the transport and disposes it with itself.")]
-    private static async Task<McpClient> ConnectAsync(SiteFactory factory)
+    private static async Task<McpClient> ConnectAsync(Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> factory)
     {
         var http = factory.CreateClient();
         var transport = new HttpClientTransport(
@@ -29,7 +29,7 @@ internal sealed class McpTests(SharedSite shared)
     [Test]
     public async Task Lists_the_three_read_only_tools()
     {
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var tools = await client.ListToolsAsync();
@@ -41,7 +41,7 @@ internal sealed class McpTests(SharedSite shared)
     [Test]
     public async Task Search_content_returns_urls_and_plain_snippets()
     {
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var result = await client.CallToolAsync("search_content", new Dictionary<string, object?> { ["query"] = "rendering" });
@@ -58,7 +58,7 @@ internal sealed class McpTests(SharedSite shared)
     [Arguments("http://localhost/blog/hello-world.md")]
     public async Task Get_content_returns_the_markdown(string url)
     {
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var result = await client.CallToolAsync("get_content", new Dictionary<string, object?> { ["url"] = url });
@@ -70,7 +70,7 @@ internal sealed class McpTests(SharedSite shared)
     [Test]
     public async Task Get_content_says_when_nothing_is_there()
     {
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var result = await client.CallToolAsync("get_content", new Dictionary<string, object?> { ["url"] = "/blog/nope" });
@@ -81,7 +81,7 @@ internal sealed class McpTests(SharedSite shared)
     [Test]
     public async Task List_content_filters_by_kind_and_tag()
     {
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var pages = Text(await client.CallToolAsync("list_content", new Dictionary<string, object?> { ["kind"] = "page" }));
@@ -98,7 +98,7 @@ internal sealed class McpTests(SharedSite shared)
     {
         // F-0249: at most 50 entries, with no way past them and no word that there were more; an
         // unknown kind listed everything. F-0233: the privacy policy and terms were left out.
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var first = JsonElement.Parse(Text(await client.CallToolAsync("list_content", new Dictionary<string, object?> { ["limit"] = 2 })));
@@ -124,7 +124,7 @@ internal sealed class McpTests(SharedSite shared)
     public async Task Get_content_reads_a_placed_special_page()
     {
         // F-0233: "No post or page at '/privacy'".
-        await using var factory = new SiteFactory();
+        var factory = shared.Factory;
         await using var client = await ConnectAsync(factory);
 
         var result = await client.CallToolAsync("get_content", new Dictionary<string, object?> { ["url"] = "http://localhost/privacy.md" });

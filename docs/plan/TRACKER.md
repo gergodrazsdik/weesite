@@ -77,7 +77,7 @@ Next free IDs: T-0229, F-0285, Q-0013.
   - [x] `admin.css` ordered by section: checked by every element's computed style on 36 admin views before and after, not only the screenshots; F-0284 found on the way — 2026-11-29, branch `refactor/admin-css-order`
 - [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
 - [x] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects — 2026-11-29, branch `test/support`
-- [ ] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now)
+- [x] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now); done: 14 MCP editor tests on `SharedOAuthSite` and 7 public MCP tests on `SharedSite` — 2026-11-29, branch `test/by-feature`
 - [ ] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; JavaScript and the crate not measured):
   - [ ] `just coverage`: every suite's Cobertura report merged, lines and branches by area
   - [ ] The seed command (0 %), against Azurite

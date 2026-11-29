@@ -11,15 +11,21 @@ using Weesite.Web.Agents.OAuth;
 
 namespace Weesite.Web.Tests;
 
-/// <summary>The editor MCP endpoint at /mcp/editor (ADR 0007, T-0082): bearer tokens, and the read and write tools.</summary>
-internal sealed class McpEditorTests
+/// <summary>
+/// The editor MCP endpoint at /mcp/editor (ADR 0007, T-0082): bearer tokens, and the read and write
+/// tools. The tests that only read share one site per class (T-0217); those that write, move the
+/// clock or need another site start their own.
+/// </summary>
+/// <param name="shared">The site the reading tests share.</param>
+[ClassDataSource<SharedOAuthSite>(Shared = SharedType.PerClass)]
+internal sealed class McpEditorTests(SharedOAuthSite shared)
 {
     private static readonly string[] InspectorRedirects = ["http://127.0.0.1:5555/callback"];
 
     [Test]
     public async Task Without_a_token_it_points_the_client_at_the_resource_metadata()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         using var anonymous = site.Client(role: null);
         using var cookie = site.Client();
         using var bad = site.Client(role: null);
@@ -40,7 +46,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Browsers_from_any_origin_may_call_it_without_credentials()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         using var client = site.Client(role: null);
         using var preflight = new HttpRequestMessage(HttpMethod.Options, new Uri("/mcp/editor", UriKind.Relative));
         preflight.Headers.Add("Origin", "https://inspector.example");
@@ -66,7 +72,7 @@ internal sealed class McpEditorTests
     {
         // T-0122: ASP.NET Core 11's cross-origin request protection, on by default, mustn't refuse a
         // browser-based MCP client's posts (no cookies, a bearer token or a form of its own).
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         using var browser = site.Client();
         using var app = site.Client(role: null);
         app.DefaultRequestHeaders.Add("Origin", "https://inspector.example");
@@ -97,7 +103,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task The_resource_metadata_names_the_authorization_server()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         using var client = site.Client(role: null);
 
         foreach (var path in new[] { "/.well-known/oauth-protected-resource/mcp/editor", "/.well-known/oauth-protected-resource" })
@@ -111,7 +117,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task An_admin_gets_the_editor_tools_only()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var tools = await mcp.ListToolsAsync();
@@ -232,7 +238,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task List_items_shows_drafts_and_scheduled_items_with_their_paths()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var all = Items(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["limit"] = 200 }));
@@ -260,7 +266,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Get_item_returns_the_file_and_its_version()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" });
@@ -353,7 +359,7 @@ internal sealed class McpEditorTests
     public async Task Markdown_guide_says_what_the_site_supports()
     {
         // F-0136: the extensions, the file name in a fence and the languages the site highlights.
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var guide = Text(await mcp.CallToolAsync("markdown_guide", new Dictionary<string, object?>()));
@@ -403,7 +409,7 @@ internal sealed class McpEditorTests
     public async Task Preview_item_checks_the_front_matter_image_and_names_lines_in_the_file()
     {
         // F-0146.
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var missing = Problems(await mcp.CallToolAsync("preview_item", new Dictionary<string, object?>
@@ -426,7 +432,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Preview_item_warns_of_a_title_element_search_engines_cut()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
         const string Long = "A long and descriptive title that says a great deal about the post";
 
@@ -460,7 +466,7 @@ internal sealed class McpEditorTests
     public async Task The_lists_come_in_pages_that_say_how_many_there_are()
     {
         // F-0163: a list cut off at the limit looked complete.
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var all = JsonElement.Parse(Text(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["limit"] = 200 })));
@@ -486,7 +492,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task List_media_gives_each_file_its_markdown()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var files = JsonElement.Parse(Text(await mcp.CallToolAsync("list_media", new Dictionary<string, object?> { ["query"] = "sample" }))).GetProperty("files");
@@ -529,7 +535,7 @@ internal sealed class McpEditorTests
     {
         // T-0122: the cookie check and the bearer handler cached different types under one key, so
         // whichever came second within 30 s failed with a 500.
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         var cookie = Cookie(site.Services);
         if (browserFirst)
         {
@@ -863,8 +869,11 @@ internal sealed class McpEditorTests
     }
 
     private static readonly string[] AddedTags = ["#Web", " slow-travel ", "web"];
+
     private static readonly string[] RemovedTags = ["notes", "not-there"];
+
     private static readonly string[] WebTag = ["web"];
+
     private static readonly string[] NotesTag = ["notes"];
 
     [Test]
@@ -1083,7 +1092,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task The_endpoints_introduce_themselves_with_the_site_name()
     {
-        await using var site = new OAuthSite();
+        var site = shared.Site;
         await using var mcp = await ConnectAsync(site);
 
         var info = mcp.ServerInfo!;

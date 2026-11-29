@@ -1,19 +1,17 @@
 using MailKit.Net.Smtp;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 using Weesite.Content;
+using Weesite.Web.Admin;
 using Weesite.Web.Email;
 using Weesite.Web.Visitors;
 
 namespace Weesite.Web.Tests;
 
-/// <summary>The digest's mails, one recipient at a time (F-0231, VIS-02, AGT-03).</summary>
+/// <summary>The moderators' digest (F-0231, VIS-02, AGT-03): who gets what, one recipient at a time, and failures.</summary>
 internal sealed partial class CommentTests
 {
-    private const string Moderators = "first@example.com, refused@example.com, third@example.com";
-
     [Test]
     public async Task A_recipient_the_server_refuses_for_good_doesnt_make_the_others_get_it_again()
     {
@@ -216,86 +214,77 @@ internal sealed partial class CommentTests
         await Assert.That(counting.Lists).IsEqualTo(listsBefore);
     }
 
-    private static DigestRun Digests(WebApplicationFactory<Program> site, IEmailSender mail, TimeProvider clock, IDigestStateStore? states = null) =>
-        new(site.Services.GetServices<IDigest>(), states ?? new MemoryDigestStateStore(), mail, site.Services.GetRequiredService<ContentCatalogProvider>(), clock);
-
-    /// <summary>A digest sender with the state it keeps, for a second replica to share.</summary>
-    private sealed class DigestRun(IEnumerable<IDigest> digests, IDigestStateStore states, IEmailSender mail, ContentCatalogProvider content, TimeProvider clock) : IDisposable
+    [Test]
+    public async Task A_digest_lists_at_most_fifty_comments_and_counts_the_rest()
     {
-        private readonly DigestSender _sender = new(digests, states, mail, content, clock, NullLogger<DigestSender>.Instance);
+        var now = DateTimeOffset.UtcNow;
+        var waiting = Enumerable.Range(0, CommentsDigest.MaxListed + 7)
+            .Select(i => new Comment(Comment.NewId(now.AddSeconds(i)), PostPath, "Ada", $"Comment number {i}.", null, CommentStatus.Pending, now.AddSeconds(i), null, null, "x"))
+            .ToList();
+        await using var root = new SiteFactory();
+        var site = root.Services.GetRequiredService<ContentCatalogProvider>().Current.Site;
 
-        public IDigestStateStore States => states;
+        var mail = CommentsDigest.Build(site, "boss@example.com", waiting, new Dictionary<string, ContentItem>(), link: null);
 
-        public Task<int> RunOnceAsync(CancellationToken cancellationToken) => _sender.RunOnceAsync(cancellationToken);
-
-        public void Dispose() => _sender.Dispose();
+        await Assert.That(mail.Subject).IsEqualTo($"{CommentsDigest.MaxListed + 7} comments wait for moderation on Example Site");
+        await Assert.That(mail.Text).Contains($"Comment number {CommentsDigest.MaxListed - 1}.").And.DoesNotContain($"Comment number {CommentsDigest.MaxListed}.");
+        await Assert.That(mail.Text).Contains("7 more aren't listed here.");
+        await Assert.That(mail.Html).Contains("7 more aren&#39;t listed here.");
     }
 
-    /// <summary>Sends, or fails for the recipients given a failure.</summary>
-    private sealed class ScriptedSender : IEmailSender
+    [Test]
+    public async Task Without_a_base_url_the_digest_leaves_its_link_out_whatever_host_the_comment_came_to()
     {
-        private readonly Dictionary<string, Func<Exception?>> _failures = new(StringComparer.OrdinalIgnoreCase);
+        var clock = new TestClock();
+        await using var root = new SiteFactory();
+        await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", "boss@example.com"));
+        using var client = site.CreateClient();
+        client.DefaultRequestHeaders.Host = "elsewhere.example";
+        await Assert.That(await client.GetStringAsync(new Uri("/robots.txt", UriKind.Relative))).Contains("http://elsewhere.example/sitemap.xml");
+        await SendAsync(client, site, "Ada", "Sent to another host name.");
+        clock.Advance(DigestSender.Settle + TimeSpan.FromMinutes(1));
 
-        public List<EmailMessage> Sent { get; } = [];
+        var mail = new RecordingSender();
+        using var sender = new DigestSender(site.Services.GetServices<IDigest>(), new MemoryDigestStateStore(), mail, site.Services.GetRequiredService<ContentCatalogProvider>(), clock, NullLogger<DigestSender>.Instance);
+        await Assert.That(await sender.RunOnceAsync(CancellationToken.None)).IsEqualTo(1);
 
-        public List<string> Tried { get; } = [];
-
-        public bool IsConfigured => true;
-
-        public Func<Exception?> this[string to]
-        {
-            set => _failures[to] = value;
-        }
-
-        /// <summary>Gets what a send waits for first, by recipient: a replica that stalls.</summary>
-        public Dictionary<string, Task> Holds { get; } = new(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>Gets what completes once a send waits for its hold.</summary>
-        public TaskCompletionSource Holding { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        /// <summary>Gets or sets what runs after each mail went.</summary>
-        public Action? AfterSent { get; set; }
-
-        public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            Tried.Add(message.To);
-            if (Holds.GetValueOrDefault(message.To) is { } hold)
-            {
-                Holding.TrySetResult();
-                await hold;
-            }
-
-            if (_failures.GetValueOrDefault(message.To)?.Invoke() is { } failure)
-            {
-                throw failure;
-            }
-
-            Sent.Add(message);
-            AfterSent?.Invoke();
-        }
+        var sent = mail.Sent.Single();
+        await Assert.That(sent.Text).Contains("Sent to another host name.").And.DoesNotContain("elsewhere.example").And.DoesNotContain("/admin/comments");
+        await Assert.That(sent.Html).DoesNotContain("elsewhere.example").And.DoesNotContain("<a href");
     }
 
-    /// <summary>The memory store, counting how often the whole table is listed.</summary>
-    private sealed class CountingCommentStore : ICommentStore
+    [Test]
+    public async Task The_digest_goes_to_each_moderator_with_what_waits_for_them()
     {
-        private readonly MemoryCommentStore _inner = new();
-        private int _lists;
+        using var copy = new SiteCopy();
+        var own = Path.Combine(copy.Root, "content", "posts", "notes-on-dialing-in-espresso.md");
+        await File.WriteAllTextAsync(own, (await File.ReadAllTextAsync(own)).Replace("author: example-author", "author: " + EditorRights.AuthorId("writer@example.com"), StringComparison.Ordinal));
+        await using var root = new SiteFactory(copy.Root);
+        var clock = new TestClock();
+        await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", "boss@example.com").UseSetting("Site:BaseUrl", "https://site.example"));
+        using var client = site.CreateClient();
+        await site.Services.GetRequiredService<IEditorStore>().SetAsync(new Editor("writer@example.com", EditorRole.Author, "boss@example.com", clock.GetUtcNow()), CancellationToken.None);
 
-        public int Lists => Volatile.Read(ref _lists);
+        await SendAsync(client, site, "Ada", "On the sample post, if x < y?");
+        await SendAsync(client, site, "Bob", "On the writer's post", post: "notes-on-dialing-in-espresso");
+        clock.Advance(DigestSender.Settle + TimeSpan.FromMinutes(1));
 
-        public Task<Comment?> SaveAsync(Comment comment, CancellationToken cancellationToken) => _inner.SaveAsync(comment, cancellationToken);
+        var mail = new RecordingSender();
+        using var sender = new DigestSender(site.Services.GetServices<IDigest>(), new MemoryDigestStateStore(), mail, site.Services.GetRequiredService<ContentCatalogProvider>(), clock, NullLogger<DigestSender>.Instance);
+        var sent = await sender.RunOnceAsync(CancellationToken.None);
 
-        public Task<Comment?> GetAsync(string post, string id, CancellationToken cancellationToken) => _inner.GetAsync(post, id, cancellationToken);
+        await Assert.That(sent).IsEqualTo(2);
+        var boss = mail.Sent.Single(m => m.To == "boss@example.com");
+        var writer = mail.Sent.Single(m => m.To == "writer@example.com");
+        await Assert.That(boss.Subject).IsEqualTo("2 comments wait for moderation on Example Site");
+        await Assert.That(boss.Text).Contains("On the sample post").And.Contains("On the writer's post").And.Contains("https://site.example/admin/comments");
+        await Assert.That(boss.Html).Contains("if x &lt; y?").And.DoesNotContain("x < y");
+        await Assert.That(writer.Subject).IsEqualTo("1 comment waits for moderation on Example Site");
+        await Assert.That(writer.Text).Contains("On the writer's post").And.DoesNotContain("On the sample post");
 
-        public Task<bool> DeleteAsync(string post, string id, CancellationToken cancellationToken, string? version = null) => _inner.DeleteAsync(post, id, cancellationToken, version);
-
-        public Task<IReadOnlyList<Comment>> ListAsync(CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref _lists);
-            return _inner.ListAsync(cancellationToken);
-        }
-
-        public Task<string> VersionAsync(CancellationToken cancellationToken) => _inner.VersionAsync(cancellationToken);
+        // Within the hour, nothing more.
+        await SendAsync(client, site, "Cy", "A later one");
+        clock.Advance(TimeSpan.FromMinutes(5));
+        await Assert.That(await sender.RunOnceAsync(CancellationToken.None)).IsEqualTo(0);
     }
 }

@@ -23,9 +23,9 @@ internal sealed class OAuthSite : IAsyncDisposable
     private readonly SiteFactory _site;
     private readonly WebApplicationFactory<Program> _factory;
 
-    public OAuthSite(IReadOnlyDictionary<string, string>? documents = null, EditorRole role = EditorRole.Admin, string? contentPath = null)
+    public OAuthSite(IReadOnlyDictionary<string, string>? documents = null, EditorRole role = EditorRole.Admin, string? contentPath = null, bool unlimited = false)
     {
-        _site = new SiteFactory(contentPath);
+        _site = new SiteFactory(contentPath, unlimited);
         _factory = _site.WithTestSignIn().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<TimeProvider>(Clock);
