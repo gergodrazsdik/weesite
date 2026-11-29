@@ -37,8 +37,6 @@ public sealed record RenderedMarkdown(string Html, string PlainText, IReadOnlyLi
 /// <param name="highlighter">Highlights fenced code.</param>
 public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 {
-    private static readonly string[] AllowedSchemes = ["http", "https", "mailto"];
-
     private readonly MarkdownPipeline _pipeline = Pipeline;
     private readonly CodeHighlighter _highlighter = highlighter;
 
@@ -211,12 +209,12 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                     heading.Level = Math.Min(6, heading.Level + shift);
                     break;
                 case LinkInline link:
-                    Check(link, ChecksMedia(media) ? lookups : null, Problem, NoAlt);
+                    LinkPolicy.Check(link, ChecksMedia(media) ? lookups : null, Problem, NoAlt);
                     break;
                 case Table table:
                     AlignByClass(table);
                     break;
-                case AutolinkInline autolink when !IsSafe(autolink.Url):
+                case AutolinkInline autolink when !LinkPolicy.IsSafe(autolink.Url):
                     Problem(autolink, $"link {autolink.Url} shows as text: only http, https and mailto links, and paths on this site, are allowed");
                     unsafeAutolinks.Add(autolink);
                     break;
@@ -416,119 +414,9 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
             .Where(language => language.Length > 0 && !CodeHighlighter.IsPlain(language) && !_highlighter.Supports(language))
             .Distinct(StringComparer.OrdinalIgnoreCase)];
 
-    // A link or image the site won't show as written (F-0145): another scheme becomes text, and an
-    // image needs alt text, a file that's in Media and no other site (the CSP allows only its own).
-    private static void Check(LinkInline link, MediaLookups? media, Action<MarkdownObject, string> problem, Action<MarkdownObject, string> noAlt)
-    {
-        if (!IsSafe(link.Url))
-        {
-            problem(link, $"{(link.IsImage ? "image" : "link")} {link.Url} shows as text: only http, https and mailto links, and paths on this site, are allowed");
-            link.Url = "";
-            link.SetData(Unsafe, true);
-            return;
-        }
-
-        var url = link.Url?.Trim() ?? "";
-
-        // On the site, an image comes only from Media: any other address would have each reader's
-        // browser request that page, signed in as they are (T-0122). That holds for a full address
-        // too, which may be the site's own (T-0177): an image's path is one file under /media/,
-        // whatever the host. Other sites' Media are a warning below.
-        if (link.IsImage && url.Length > 0 && !IsMediaPath(url))
-        {
-            problem(link, $"image {url} shows as its alt text: images on the site come from Media");
-            link.Url = "";
-            link.SetData(Unsafe, true);
-            return;
-        }
-
-        if (link.IsImage && string.IsNullOrWhiteSpace(AltText(link)))
-        {
-            noAlt(link, $"image {link.Url} has no alt text");
-        }
-
-        if (url.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal) && media is not null
-            && !(MediaAddress.NameOfLink(url) is { } name && media.Has(name)))
-        {
-            problem(link, $"{(link.IsImage ? "image" : "file")} {url} isn't in Media");
-        }
-        else if (!link.IsImage && url.Length > 0 && url[0] is not ('/' or '#' or '?') && !Uri.TryCreate(url, UriKind.Absolute, out _))
-        {
-            // Kept as written, but it resolves under the item's own address, and differently in
-            // feeds and on the home page.
-            problem(link, $"link {url} is relative: start a path on this site with /, such as /blog/a-post");
-        }
-        else if (link.IsImage && Uri.TryCreate(url, UriKind.Absolute, out var absolute) && absolute.Scheme is "http" or "https")
-        {
-            problem(link, $"image {url} is on another site and won't show: the site shows only images from its Media");
-        }
-    }
-
-    // Marks a link or image whose address was dropped: it renders as its text.
-    private static readonly object Unsafe = new();
-
-    // Whether an image address loads one file under /media/: a path on the site, or the path of a
-    // full address (http, https or "//host"), read as browsers read it: slashes or backslashes after
-    // the scheme, the host up to the next one. The file is one plain segment, so a browser can't
-    // resolve it anywhere else ("..", an escaped dot or slash).
-    internal static bool IsMediaPath(string url)
-    {
-        var path = url;
-        if (!url.StartsWith('/', StringComparison.Ordinal) || url.StartsWith("//", StringComparison.Ordinal) || url.StartsWith("/\\", StringComparison.Ordinal))
-        {
-            var colon = url.IndexOf(':', StringComparison.Ordinal);
-            var slash = url.IndexOfAny(['/', '\\']);
-            var scheme = colon > 0 && (slash < 0 || colon < slash) ? url[..colon] : null;
-            if (scheme is not null && !scheme.Equals("http", StringComparison.OrdinalIgnoreCase) && !scheme.Equals("https", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-
-            if (scheme is null && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
-            var authority = url[(scheme is null ? 0 : colon + 1)..].TrimStart('/', '\\');
-            var end = authority.IndexOfAny(['/', '\\', '?', '#']);
-            path = end < 0 || authority[end] is '?' or '#' ? "/" : authority[end..];
-        }
-
-        return MediaAddress.NameOfLink(path) is not null;
-    }
-
     // A fence's first word that's a file name, not a language: filename="…" or title="…".
     private static bool IsFileName(string info) =>
         info.StartsWith("filename=", StringComparison.Ordinal) || info.StartsWith("title=", StringComparison.Ordinal);
-
-    private static string AltText(LinkInline image) =>
-        string.Concat(image.Descendants<LiteralInline>().Select(l => l.Content.ToString()));
-
-    private static bool IsSafe(string? url)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return true;
-        }
-
-        // Paths, fragments and queries on this site; "//host" keeps the page's http(s) scheme.
-        var trimmed = url.Trim();
-        if (trimmed[0] is '/' or '#' or '?')
-        {
-            return true;
-        }
-
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var absolute))
-        {
-            return AllowedSchemes.Contains(absolute.Scheme, StringComparer.OrdinalIgnoreCase);
-        }
-
-        // Relative paths such as "notes" or "../x" have no scheme; anything with a colon before
-        // the first slash would be a scheme the check above didn't accept.
-        var colon = trimmed.IndexOf(':', StringComparison.Ordinal);
-        var slash = trimmed.IndexOf('/', StringComparison.Ordinal);
-        return colon < 0 || (slash >= 0 && slash < colon);
-    }
 
     /// <summary>
     /// Writes images from <c>/media/</c> with their size, a <c>srcset</c> of the WebP variants,
@@ -548,11 +436,11 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
             // which its accessible name says (T-0113). The text is English until the site is
             // translated (T-0060).
             // A dropped address (F-0145): a link shows its text, an image its alt text.
-            if (link.GetData(Unsafe) is true)
+            if (link.GetData(LinkPolicy.Unsafe) is true)
             {
                 if (link.IsImage)
                 {
-                    renderer.WriteEscape(AltText(link));
+                    renderer.WriteEscape(LinkPolicy.AltText(link));
                 }
                 else
                 {
@@ -562,7 +450,7 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                 return;
             }
 
-            if (!link.IsImage && link.Url is { } url && url.StartsWith(Prefix, StringComparison.Ordinal) && !OpensInline(url))
+            if (!link.IsImage && link.Url is { } url && url.StartsWith(Prefix, StringComparison.Ordinal) && !LinkPolicy.OpensInline(url))
             {
                 renderer.Write("<a href=\"").WriteEscapeUrl(url).Write("\" class=\"file-link\" target=\"_blank\" rel=\"noopener\"");
                 if (!string.IsNullOrEmpty(link.Title))
@@ -603,19 +491,8 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 
             renderer.Write(" width=\"").Write(info.Width.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write('"');
             renderer.Write(" height=\"").Write(info.Height.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write('"');
-            renderer.Write(" alt=\"").WriteEscape(AltText(link)).Write('"');
+            renderer.Write(" alt=\"").WriteEscape(LinkPolicy.AltText(link)).Write('"');
             renderer.Write(" loading=\"lazy\" decoding=\"async\" />");
-        }
-
-        // The types the media endpoint serves inline; everything else is an attachment.
-        private static bool OpensInline(string url)
-        {
-            var path = url.AsSpan();
-            var end = path.IndexOfAny('?', '#');
-            var extension = System.IO.Path.GetExtension(end < 0 ? path : path[..end]);
-            return extension.Equals(".png", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".jpeg", StringComparison.OrdinalIgnoreCase) || extension.Equals(".webp", StringComparison.OrdinalIgnoreCase)
-                || extension.Equals(".gif", StringComparison.OrdinalIgnoreCase) || extension.Equals(".avif", StringComparison.OrdinalIgnoreCase);
         }
     }
 
