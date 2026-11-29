@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Weesite.Content;
 
 namespace Weesite.Search;
@@ -27,6 +25,7 @@ public sealed class SearchIndexProvider(
     public const int DefaultEmbedLimit = 200;
 
     private readonly Lock _lock = new();
+    private readonly ILogger _logger = logger ?? NullLogger<SearchIndexProvider>.Instance;
     private readonly int _embedLimit = configuration?.GetValue<int?>("Search:EmbedLimit") ?? DefaultEmbedLimit;
     private bool _reindexRequested;
     private ContentCatalog? _catalog;
@@ -53,9 +52,8 @@ public sealed class SearchIndexProvider(
     private Task _build = Task.CompletedTask;
     private bool _disposed;
 
-    // What the store holds (as last loaded or saved), by item, and every known vector by passage hash.
-    private Dictionary<string, IReadOnlyDictionary<string, float[]>> _stored = [with(StringComparer.Ordinal)];
-    private Dictionary<string, float[]> _known = [with(StringComparer.Ordinal)];
+    // What the store holds, by item, and every known vector by passage hash.
+    private readonly VectorCache _vectors = new();
 
     /// <summary>Gets a value indicating whether an index has been built (readiness, T-0054).</summary>
     public bool IsBuilt { get; private set; }
@@ -156,18 +154,14 @@ public sealed class SearchIndexProvider(
             // A storage timeout is a failure like any other, also at startup, where it would
             // otherwise stop the app from starting (F-0208, F-0230).
             // Without stored vectors the build embeds everything: slower, not broken.
-            if (logger is not null)
-            {
-                SearchLog.LoadFailed(logger, ex);
-            }
+            SearchLog.LoadFailed(_logger, ex);
 
             return;
         }
 
         lock (_lock)
         {
-            _stored = new Dictionary<string, IReadOnlyDictionary<string, float[]>>(items, StringComparer.Ordinal);
-            _known = Known(_stored);
+            _vectors.Load(items);
             _vectorsChanged = true;
         }
     }
@@ -214,7 +208,7 @@ public sealed class SearchIndexProvider(
                 }
 
                 _vectorsChanged = false;
-                known = _known;
+                known = _vectors.Known;
             }
 
             // While the model loads, the index is built on keywords, so the replica can report
@@ -232,16 +226,13 @@ public sealed class SearchIndexProvider(
                     ? SearchIndex.Build(catalog, new NoEmbedder())
                     : SearchIndex.Build(catalog, embedder, hash => known.GetValueOrDefault(hash), _embedLimit);
                 var elapsed = (long)System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-                if (logger is not null)
+                if (keywordsOnly)
                 {
-                    if (keywordsOnly)
-                    {
-                        SearchLog.BuiltOnKeywords(logger, index.ChunkCount, elapsed);
-                    }
-                    else
-                    {
-                        SearchLog.Built(logger, index.ChunkCount, embedder.ModelId, index.EmbeddedCount, elapsed);
-                    }
+                    SearchLog.BuiltOnKeywords(_logger, index.ChunkCount, elapsed);
+                }
+                else
+                {
+                    SearchLog.Built(_logger, index.ChunkCount, embedder.ModelId, index.EmbeddedCount, elapsed);
                 }
 
                 lock (_lock)
@@ -283,10 +274,7 @@ public sealed class SearchIndexProvider(
             {
                 // One chunk the model can't embed, or SQLite failing: the previous index stays, and
                 // the app starts on keywords when there's none yet (F-0247).
-                if (logger is not null)
-                {
-                    SearchLog.BuildFailed(logger, ex);
-                }
+                SearchLog.BuildFailed(_logger, ex);
 
                 if (!Failed(catalog))
                 {
@@ -369,10 +357,7 @@ public sealed class SearchIndexProvider(
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            if (logger is not null)
-            {
-                SearchLog.BuildFailed(logger, ex);
-            }
+            SearchLog.BuildFailed(_logger, ex);
 
             lock (_lock)
             {
@@ -388,39 +373,14 @@ public sealed class SearchIndexProvider(
     }
 
     // Under the lock: keeps the new vectors for later builds and saves the items whose chunks
-    // changed in the background. Items no longer in the catalog stay stored: a replica that hasn't
-    // reloaded yet mustn't delete what another just saved; the re-index job removes them.
+    // changed in the background.
     private void Remember(IReadOnlyDictionary<string, IReadOnlyDictionary<string, float[]>> items)
     {
-        var changed = items.Where(i => !_stored.TryGetValue(i.Key, out var old) || !SameChunks(old, i.Value)).ToList();
-        if (changed.Count == 0)
-        {
-            return;
-        }
-
-        foreach (var (key, vectors) in changed)
-        {
-            _stored[key] = vectors;
-        }
-
-        _known = Known(_stored);
-        if (store is not null)
+        var changed = _vectors.Remember(items);
+        if (changed.Count > 0 && store is not null)
         {
             Saving = SaveAsync(store, changed);
         }
-    }
-
-    // Every vector of the stored items, by passage hash. Rebuilt from them on each change, so a
-    // passage that was edited away doesn't keep its vector until a restart (F-0064).
-    private static Dictionary<string, float[]> Known(Dictionary<string, IReadOnlyDictionary<string, float[]>> stored)
-    {
-        var known = new Dictionary<string, float[]>(StringComparer.Ordinal);
-        foreach (var vector in stored.Values.SelectMany(i => i))
-        {
-            known[vector.Key] = vector.Value;
-        }
-
-        return known;
     }
 
     /// <summary>Gets how many vectors the provider keeps for builds (tests).</summary>
@@ -430,7 +390,7 @@ public sealed class SearchIndexProvider(
         {
             lock (_lock)
             {
-                return _known.Count;
+                return _vectors.Count;
             }
         }
     }
@@ -449,10 +409,7 @@ public sealed class SearchIndexProvider(
         {
             // Nothing cancels it, so a cancellation is a storage timeout (F-0230).
             // The vectors stay in memory; the next build that misses them embeds them again.
-            if (logger is not null)
-            {
-                SearchLog.SaveFailed(logger, items.Count, ex);
-            }
+            SearchLog.SaveFailed(_logger, items.Count, ex);
         }
     }
 
@@ -460,10 +417,7 @@ public sealed class SearchIndexProvider(
     // on every rebuild while the job works (the request itself skips one already waiting).
     private void AskForReindex(int missing)
     {
-        if (logger is not null)
-        {
-            SearchLog.Missing(logger, missing, _embedLimit);
-        }
+        SearchLog.Missing(_logger, missing, _embedLimit);
 
         if (reindex is null || _reindexRequested)
         {
@@ -480,285 +434,8 @@ public sealed class SearchIndexProvider(
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Nothing cancels it, so a cancellation is a timeout (F-0230).
-                if (logger is not null)
-                {
-                    SearchLog.RequestFailed(logger, ex);
-                }
+                SearchLog.RequestFailed(_logger, ex);
             }
         });
     }
-
-    private static bool SameChunks(IReadOnlyDictionary<string, float[]> a, IReadOnlyDictionary<string, float[]> b) =>
-        a.Count == b.Count && a.Keys.All(b.ContainsKey);
-}
-
-/// <summary>
-/// The embedding model's load, begun as soon as the configuration is read: the app begins it at
-/// the start of <c>Program</c>, while Key Vault waits for its first token (ADR 0012), and search
-/// registers it. What it has to say is logged once a logger exists (<see cref="Report"/>).
-/// </summary>
-public sealed class EmbedderStart
-{
-    private readonly Action<ILogger> _report;
-    private int _reported;
-
-    private EmbedderStart(IEmbedder embedder, Action<ILogger> report) => (Embedder, _report) = (embedder, report);
-
-    /// <summary>Gets the embedder: loading in the background, or none when there's no model.</summary>
-    public IEmbedder Embedder { get; }
-
-    /// <summary>
-    /// Begins loading the model <c>Search:EmbeddingModel</c> names (ADR 0008: bge-small-en-v1.5
-    /// unless set), from <c>Search:ModelPath</c> or the app's <c>Models</c> folder.
-    /// </summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The load, begun.</returns>
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000", Justification = "The embedder goes to the service container through AddSearch's factory, and the container disposes it.")]
-    public static EmbedderStart Begin(IConfiguration configuration)
-    {
-        ArgumentNullException.ThrowIfNull(configuration);
-        var name = configuration["Search:EmbeddingModel"];
-        if (EmbeddingModel.Find(name) is not { } model)
-        {
-            return new(new NoEmbedder(), logger => SearchLog.UnknownModel(logger, name!, string.Join(", ", EmbeddingModel.All.Select(m => m.Name))));
-        }
-
-        var configured = configuration["Search:ModelPath"];
-        var directory = string.IsNullOrWhiteSpace(configured)
-            ? Path.Combine(AppContext.BaseDirectory, "Models", model.Name)
-            : configured;
-        if (!OnnxEmbedder.IsAvailable(directory, model))
-        {
-            return new(new NoEmbedder(), logger => SearchLog.NoModel(logger, directory));
-        }
-
-        // Loaded in the background (F-0107). A model that won't load leaves search on keywords
-        // rather than the site down; what happened is logged once there's a logger.
-        TimeSpan elapsed = default;
-        Exception? failure = null;
-        var loading = new LoadingEmbedder(() =>
-        {
-            try
-            {
-                var started = System.Diagnostics.Stopwatch.GetTimestamp();
-                var embedder = new OnnxEmbedder(directory, model);
-                elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(started);
-                return embedder;
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // Not only ONNX Runtime's own errors: a tokenizer file that fails to read
-                // would otherwise make every member of the embedder throw (F-0247).
-                failure = ex;
-                return new NoEmbedder();
-            }
-        });
-
-        return new(loading, logger => loading.WhenLoaded.ContinueWith(
-            _ =>
-            {
-                if (failure is not null)
-                {
-                    SearchLog.ModelFailed(logger, directory, failure);
-                }
-                else
-                {
-                    SearchLog.ModelLoaded(logger, model.Name, (long)elapsed.TotalMilliseconds);
-                }
-            },
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default));
-    }
-
-    /// <summary>Logs, once, what the load found, and how it went when it has finished.</summary>
-    /// <param name="logger">The logger.</param>
-    public void Report(ILogger logger)
-    {
-        if (Interlocked.Exchange(ref _reported, 1) == 0)
-        {
-            _report(logger);
-        }
-    }
-}
-
-/// <summary>Registers search.</summary>
-public static class SearchServiceCollectionExtensions
-{
-    /// <summary>
-    /// Adds the search index; <see cref="AddSearchWarmup"/> builds it at startup.
-    /// </summary>
-    /// <param name="services">The services.</param>
-    /// <param name="start">The model's load, when the app started it before building the host (ADR 0012); otherwise it starts when the embedder is first asked for.</param>
-    /// <returns>The services.</returns>
-    public static IServiceCollection AddSearch(this IServiceCollection services, EmbedderStart? start = null)
-    {
-        services.AddSingleton<IEmbedder>(provider =>
-        {
-            var begun = start ?? EmbedderStart.Begin(provider.GetRequiredService<IConfiguration>());
-            var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("Weesite.Search");
-
-            // Once the host has started (at once if it has): Application Insights loses what's
-            // logged before then (F-0264).
-            if (provider.GetService<IHostApplicationLifetime>() is { } lifetime)
-            {
-                lifetime.ApplicationStarted.Register(() => begun.Report(logger));
-            }
-            else
-            {
-                begun.Report(logger);
-            }
-
-            return begun.Embedder;
-        });
-        services.TryAddSingleton<IVectorStore, MemoryVectorStore>();
-        services.AddSingleton<SearchIndexProvider>();
-        services.AddSingleton<Reindexer>();
-        services.AddSingleton<HybridSearch>();
-        return services;
-    }
-
-    /// <summary>
-    /// Adds the warm-up that builds the index at startup: the web app's, not the re-index job's,
-    /// which builds what it needs itself (T-0212). Call after the content's loader is added: the
-    /// index is built once the content has loaded (hosted services start in registration order).
-    /// </summary>
-    /// <param name="services">The services, after <see cref="AddSearch"/>.</param>
-    /// <returns>The same services.</returns>
-    public static IServiceCollection AddSearchWarmup(this IServiceCollection services) =>
-        services.AddHostedService<SearchWarmup>();
-}
-
-/// <summary>Log messages of search.</summary>
-internal static partial class SearchLog
-{
-    /// <summary>Logs that the embedding model is missing.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="directory">Where the model was expected.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "No embedding model in {Directory}; search uses keywords only (run `just model`)")]
-    public static partial void NoModel(ILogger logger, string directory);
-
-    /// <summary>Logs that <c>Search:EmbeddingModel</c> names no model Weesite knows.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="name">The configured name.</param>
-    /// <param name="models">The names it could be.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "Search:EmbeddingModel is {Name}, which isn't one of {Models}; search uses keywords only")]
-    public static partial void UnknownModel(ILogger logger, string name, string models);
-
-    /// <summary>Logs that the embedding model failed to load.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="directory">The model's directory.</param>
-    /// <param name="exception">What went wrong.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The embedding model in {Directory} failed to load; search uses keywords only")]
-    public static partial void ModelFailed(ILogger logger, string directory, Exception exception);
-
-    /// <summary>Logs that the embedding model loaded (F-0107).</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="name">The model.</param>
-    /// <param name="milliseconds">How long it took.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Embedding model {Name} loaded in {Milliseconds} ms")]
-    public static partial void ModelLoaded(ILogger logger, string name, long milliseconds);
-
-    /// <summary>Logs a build on keywords alone, made while the embedding model loads (ADR 0012).</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="chunks">The number of chunks.</param>
-    /// <param name="milliseconds">How long it took.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Search index built on keywords while the embedding model loads: {Chunks} chunks, {Milliseconds} ms")]
-    public static partial void BuiltOnKeywords(ILogger logger, int chunks, long milliseconds);
-
-    /// <summary>Logs a finished index build.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="chunks">The number of chunks.</param>
-    /// <param name="model">The embedding model's ID.</param>
-    /// <param name="embedded">How many chunks were embedded rather than found stored.</param>
-    /// <param name="milliseconds">How long it took.</param>
-    [LoggerMessage(Level = LogLevel.Information, Message = "Search index built: {Chunks} chunks, embeddings {Model} ({Embedded} embedded, the rest stored), {Milliseconds} ms")]
-    public static partial void Built(ILogger logger, int chunks, string model, int embedded, long milliseconds);
-
-    /// <summary>Logs that chunks were left without vectors.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="missing">How many.</param>
-    /// <param name="limit">The embed limit.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "{Missing} chunks have no stored vector and exceed the embed limit ({Limit}): they're found by keywords only until the re-index job runs")]
-    public static partial void Missing(ILogger logger, int missing, int limit);
-
-    /// <summary>Logs that asking for a re-index failed.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">What went wrong.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "Asking for a re-index failed; use Re-embed all in the admin")]
-    public static partial void RequestFailed(ILogger logger, Exception exception);
-
-    /// <summary>Logs that building the search index failed (F-0247).</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">What went wrong.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "Building the search index failed; the previous index stays (keywords only when there's none) until the content changes")]
-    public static partial void BuildFailed(ILogger logger, Exception exception);
-
-    /// <summary>Logs that reading the stored vectors failed.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="exception">What went wrong.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the stored vectors failed; the search index embeds every chunk")]
-    public static partial void LoadFailed(ILogger logger, Exception exception);
-
-    /// <summary>Logs that storing new vectors failed.</summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="items">How many items were to be saved.</param>
-    /// <param name="exception">What went wrong.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Storing the vectors of {Items} items failed; they're embedded again next time")]
-    public static partial void SaveFailed(ILogger logger, int items, Exception exception);
-}
-
-/// <summary>
-/// Builds the index at startup, and again in the background after each content reload, so no
-/// search waits for it (ADR 0005).
-/// </summary>
-internal sealed partial class SearchWarmup(SearchIndexProvider search, ContentCatalogProvider content, ILogger<SearchWarmup> logger) : IHostedService
-{
-    /// <inheritdoc />
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await search.LoadVectorsAsync(cancellationToken);
-            await search.RefreshAsync();
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException && !cancellationToken.IsCancellationRequested)
-        {
-            // Search failing mustn't stop the site from starting (F-0247); the first search
-            // tries again.
-            LogStartFailed(ex);
-        }
-
-        content.Changed += Rebuild;
-    }
-
-    /// <inheritdoc />
-    public Task StopAsync(CancellationToken cancellationToken)
-    {
-        content.Changed -= Rebuild;
-        return Task.CompletedTask;
-    }
-
-    // The vectors first, so the build after a reload uses what the re-index job stored; a build a
-    // request started meanwhile is followed by one with them (F-0111).
-    private void Rebuild(object? sender, EventArgs e) =>
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await search.LoadVectorsAsync(CancellationToken.None);
-                await search.RefreshAsync();
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // Nothing cancels it, so a cancellation is a timeout, logged like any failure (F-0230).
-                LogRebuildFailed(ex);
-            }
-        });
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Rebuilding the search index after a content reload failed")]
-    private partial void LogRebuildFailed(Exception exception);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Building the search index at startup failed; the site starts without it")]
-    private partial void LogStartFailed(Exception exception);
 }
