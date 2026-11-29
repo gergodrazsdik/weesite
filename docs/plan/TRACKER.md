@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0306, Q-0013, MT-0001.
+Next free IDs: T-0230, F-0307, Q-0013, MT-0001.
 
 ## Now
 
@@ -104,6 +104,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] `editor-form`, with `ws-tag-input` in a file of its own: the tag input a Lit component (`admin/ws-tag-input.js`, imported by `editor-form.js`, redrawing on its field's `input` event), the saved-elsewhere notice rendered with Lit; the counters, publish time, slug, card and unsaved note stay plain DOM, as each sets one property of a server-rendered element; 0 `createElement` (was 9), 20 listeners (22), 15 hand-made updates (41) — 2026-11-29, branch `feat/lit-editor-form`
   - [x] `ws-menu-editor` and `ws-theme-editor`: in Lit, in the light DOM, rendering from state (the menu's row order, numbers and positions, buttons, preview and status line; the theme's pickers, samples, contrast rows and summary), with the server's fields kept so the form posts the same; new logic in `menu-rows.js` and a new `theme-colours.js`, with `node --test` tests. Menu: 0 `createElement` (was 5), 0 `innerHTML` (2), 8 listeners (12), 12 hand-made updates (26); theme: 0 `createElement` (9), 1 listener (4), 4 hand-made updates (16); screenshots pixel-identical — 2026-11-29, branch `feat/lit-menu-theme`
   - [ ] `analytics.js`'s report as a component
+- [x] T-0229 Follow-ups from the Lit conversions (maintainer, 2026-11-29): one `fill` from `texts.js` (the theme, menu and media picker copies, and `comment-text.js`'s, see F-0306; every `{N}` filled, as .NET's `string.Format` does), the code dialog's language search in `admin/md-languages.js` with unit tests, and no unread `data-pairs` on the theme editor — 2026-11-29, branch `refactor/frontend-follow-ups`
 
 ## Findings
 
@@ -161,6 +162,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [-] F-0303 The table visitor store refuses a count after 5 colliding tries even below the limit, as flood protection; the memory store never does. By design, and memory can't reproduce contention; the contract checks only that the limit isn't passed (T-0218) — 2026-11-29, branch `test/store-contracts-2`
 - [-] F-0304 The Blob vector store drops vectors whose length differs from the first's; the memory store keeps them. One model always gives one length, so no caller reaches it (T-0218) — 2026-11-29, branch `test/store-contracts-2`
 - [ ] F-0305 The JavaScript coverage misses what a browser test does in a context of its own after its last page load: the counts go with the page when the test disposes the context, before any hook. `comments-moderation.js` reads 25–54 % between runs for that reason; a shared base for such tests, taking the counts at disposal, would fix it (T-0218)
+- [x] F-0306 A commenter's name with a `$` sequence in it, such as `$&`, showed wrong in the comments' reply, quote and "commenting as" texts: `comment-text.js`'s `fill` passed the value to `replace` as a string, which reads `$` patterns; it uses `texts.js`'s now (T-0229) — 2026-11-29, branch `refactor/frontend-follow-ups`
 
 ## Open questions
 
