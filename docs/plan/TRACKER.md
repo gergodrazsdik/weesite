@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0287, Q-0013, MT-0001.
+Next free IDs: T-0229, F-0295, Q-0013, MT-0001.
 
 ## Now
 
@@ -86,8 +86,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [ ] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; JavaScript and the crate not measured):
   - [ ] `just coverage`: every suite's Cobertura report merged, lines and branches by area
   - [ ] The seed command (0 %), against Azurite
-  - [ ] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones
-  - [ ] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures, `ImportStaging`
+  - [x] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones; done for the editors, the audit log, the OAuth store, comments, contact messages, the digests' state, and the import and upload staging (112 cases, `ContractStorage`: one Azurite per class), replacing ten ad hoc tests; left: reactions, page views, the visitor counters, the vector store; F-0287–F-0294 found on the way — 2026-11-29, branch `test/store-contracts`
+  - [x] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures (nothing wrong found), `ImportStaging` (in the contract tests) — 2026-11-29, branch `test/store-contracts`
   - [ ] JavaScript: unit tests in T-0223; coverage from the browser tests still open (Q-0010)
 - [x] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops; done: measured at 4 to 64 (web and browser tests, 20 runs, no failures; lower limits slower), TUnit's default of twice the processors kept; one `Eventually` helper for the five polling loops; F-0285 found on the way — 2026-11-29, branch `test/runs`
 - [x] T-0220 C# guidance (Q-0011): a short C# section in `AGENTS.md` (C# 15 compiles here; outcomes as closed records, switch expressions without a `_` arm; unions only for types Weesite doesn't own; `field` and extension blocks in new code; check new syntax with a build), and the styles the code nearly follows raised from suggestion to warning in `.editorconfig` (collection expressions, primary constructors, deconstruction: 52 places); done: the C# section in `AGENTS.md`, IDE0028, IDE0300–IDE0305, IDE0290 and IDE0042 at warning, 34 files brought in line — 2026-11-29, branch `docs/csharp-guidance`
@@ -140,6 +140,14 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0284 Two admin rules lost to a later one as specific: the colour theme's fields showed their hex values in the sans font, though `.theme-field` asks for monospace (`.form`'s inputs won), and the invitation dialog's help text took `.form .help` instead of the dialogs' own (T-0214's reorder) — 2026-11-29, branch `refactor/admin-css-order`
 - [ ] F-0285 Rootless Podman can give two Testcontainers containers started at once the same random host port ("rootlessport … address already in use"): seen once in `LostAnswerTests` during a full local run (2026-11-29). If it recurs: retry the container start, or bind fixed ports
 - [x] F-0286 `just tool-updates` failed: T-0217 moved `EmailTests.cs` into `Email/`, and the Mailpit pin in `scripts/tool-updates.py` (and the skill's table) still read the old path — 2026-11-29, branch `ci/tool-updates`
+- [x] F-0287 The memory audit log listed the latest entries in the order written, the table by time: two requests finishing out of order listed differently (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [x] F-0288 The memory editor store kept the spaces around an address; the table store trims them (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [x] F-0289 The memory import staging never deleted uploaded backups; Blob Storage deletes those a day old at the next upload (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [x] F-0290 The memory OAuth and message stores put a second code, upload address or message with the same key over the first; the table stores refuse it (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [-] F-0291 The table audit log's latest entries reach back 12 months, the memory one's without limit: the table query's bound, and the month view and export reach further (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [-] F-0292 The table comment store moves the version on deleting a comment already gone, the memory store doesn't: deliberate (F-0232), one extra reload (T-0218) — 2026-11-29, branch `test/store-contracts`
+- [ ] F-0293 The Blob import and upload stagings date uploads by Blob Storage's clock (`LastModified`) and compare them with the app's: the same in production, apart under a moved test clock; a time written in the blob's metadata would fix it (T-0218)
+- [-] F-0294 Differences no caller sees: the table digest state drops `OwedAfter` when nothing is owed; the memory OAuth store returns a client's `FromDocument` as saved, the table always false (T-0218) — 2026-11-29, branch `test/store-contracts`
 
 ## Open questions
 
