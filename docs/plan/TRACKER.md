@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0296, Q-0013, MT-0001.
+Next free IDs: T-0229, F-0300, Q-0013, MT-0001.
 
 ## Now
 
@@ -80,7 +80,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s moderation loaded only for moderators
   - [x] The article scripts inside `PostArticle` and `PageArticle`; `.notice.success` on the public site too (was `.ok`); `comments.js`'s moderation in `comments-moderation.js`, imported only for moderators (`ModuleMap` maps a dynamic `import()` without preloading it) — 2026-11-29, branch `refactor/frontend-tidies`
   - [x] `admin.css` ordered by section: checked by every element's computed style on 36 admin views before and after, not only the screenshots; F-0284 found on the way — 2026-11-29, branch `refactor/admin-css-order`
-- [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
+- [x] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`; done now rather than as each changes (maintainer, 2026-11-29): `EditorTools` in partial files by kind of tool (items, media, previews), `SearchIndexProvider`'s five types in files of their own with a `VectorCache` and `NullLogger` by default, `MarkdownRenderer`'s link rules in a `LinkPolicy`, `CommentDesk`'s moderation in a partial file, the crate's C interface in `ffi.rs` (it was in `lib.rs`); F-0296–F-0299 found on the way — 2026-11-29, branch `refactor/large-files`
 - [x] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects — 2026-11-29, branch `test/support`
 - [x] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now); done: 14 MCP editor tests on `SharedOAuthSite` and 7 public MCP tests on `SharedSite` — 2026-11-29, branch `test/by-feature`
 - [~] T-0218 Coverage where it's worth it (2026-11-28: 92.3 % of lines and about 85 % of branches over all suites; 2026-11-29 with `just coverage`: 92.9 % and at least 85.3 %; JavaScript and the crate not measured):
@@ -149,6 +149,10 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [ ] F-0293 The Blob import and upload stagings date uploads by Blob Storage's clock (`LastModified`) and compare them with the app's: the same in production, apart under a moved test clock; a time written in the blob's metadata would fix it (T-0218)
 - [-] F-0294 Differences no caller sees: the table digest state drops `OwedAfter` when nothing is owed; the memory OAuth store returns a client's `FromDocument` as saved, the table always false (T-0218) — 2026-11-29, branch `test/store-contracts`
 - [ ] F-0295 The seed workflow brings back what an editor deleted on test: a missing blob counts as new, so a deleted post, page or image is seeded again; `docs/deploy.md` and `seed.yml` promise only that files changed in the editor are kept (T-0218)
+- [ ] F-0296 `EditorTools.TrySaveAsync` ends its statement switch with `default: throw new McpException(…)`, where the C# rules ask for `UnreachableException`, so a new save outcome would compile (T-0215)
+- [ ] F-0297 `EditorTools.GetItemAsync` repeats `OpenAsync`'s open-and-check inline, and the editor tools write both `Seo.ContentUrls.PathOf` and `ContentUrls.PathOf` (T-0215)
+- [ ] F-0298 `BlobVectorStore` and `CodeHighlighter` still take an optional logger and check it for null at each use, where `SearchIndexProvider` now defaults to `NullLogger` (T-0215)
+- [ ] F-0299 The image renderer's comment on file links (T-0105, T-0113) sits above the wrong branch; the autolink problem text repeats `LinkPolicy.Check`'s wording instead of sharing it; `CultureInfo` written in full beside its using (T-0215)
 
 ## Open questions
 
