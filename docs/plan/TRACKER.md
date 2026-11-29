@@ -30,12 +30,12 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-11-23: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-24 (T-0176): no rebuild yet (the pinned digest is still the current one) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
 - [ ] T-0134 Turn off dynamic client registration (`/oauth/register`) in July 2027 (maintainer, 2026-11-15): the MCP specification of 2026-07-28 deprecated it in favour of Client ID Metadata Documents, which Weesite supports; check first which connected apps still register themselves (Connected apps, "registered itself"), and drop `registration_endpoint` from the metadata ([ADR 0007](../adr/0007-mcp-for-editors.md#amendment-2026-11-15-openiddict-looked-at-again-dynamic-registration-deprecated))
-- [ ] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each (checked 2026-11-27)
+- [ ] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each (checked 2026-11-29)
   - [x] Checkov 3.4.6, the lock regenerated (only Checkov moved); it still pins asteval 1.0.6, and grype finds only the known ecdsa advisory (T-0132); `just infra` passes — 2026-11-27, branch `ci/checkov-3.4.6`
   - [ ] Checkov 3.4.7 from 2026-11-30 (3.4.11 from 2026-12-02): regenerate the lock, and check its asteval pin and ecdsa (T-0132)
   - [x] Azurite 3.38.0 (fixes for file handles and dropped connections, Put Blob From URL, Blob 2026-10-06; the API version check stays off), with its digest and the AppHost's emulator tag — 2026-11-27, branch `ci/azurite-3.38.0`
   - [x] markdownlint-cli2 0.24.2 (dependency updates, markdownlint among them; `just lint-core` passes) — 2026-11-27, branch `ci/markdownlint-0.24.2`
-  - [ ] zizmor 1.33.1 from 2026-11-29, with a zizmor-action release that knows it (F-0178)
+  - [x] zizmor 1.33.1 with zizmor-action 0.9.2, the first that knows it, taken before the wait was over at the maintainer's word (zizmor 5 hours short, the action 2 days): 1.33 adds `--strict-collection` to the action, 1.33.1 fixes a `services:` clause written as an expression, which the workflows don't use; no findings offline, as before (1 ignored, 10 suppressed) — 2026-11-29, branch `ci/zizmor-1.33`
   - [ ] OpenTofu 1.13.10 from 2026-11-30, with `TOFU_SHA256` from its checked SHA256SUMS
 
 ## Tasks
