@@ -336,6 +336,23 @@
                         }
                     </section>
                 }
+                @if (PendingRevisions.Count > 0)
+                {
+                    @* The changes that wait have saves of their own (T-0232): to compare and restore them too. *@
+                    <section aria-labelledby="pending-revisions-heading">
+                        <h2 id="pending-revisions-heading" class="side-label">@T["PendingRevisions"]</h2>
+                        <ol class="versions" role="list">
+                            @foreach (var revision in PendingRevisions.Take(5))
+                            {
+                                <RevisionRow Revision="revision" ItemPath="@(Form.Path ?? "")" Label="@Stamp(revision.SavedAt)" Changes="true" />
+                            }
+                        </ol>
+                        @if (PendingRevisions.Count > 5)
+                        {
+                            <a class="all-versions" href="/admin/versions?path=@Uri.EscapeDataString(Form.Path ?? "")&of=changes">@T["AllVersions", PendingRevisions.Count]</a>
+                        }
+                    </section>
+                }
                 @if (!string.IsNullOrEmpty(Form.Path))
                 {
                     <p class="delete-item"><a href="/admin/delete?path=@Uri.EscapeDataString(Form.Path)">@T["DeletePermanently"]…</a></p>
@@ -366,6 +383,10 @@
     /// <summary>Gets or sets an earlier version to load into the form.</summary>
     [SupplyParameterFromQuery(Name = "version")]
     public string? Version { get; set; }
+
+    /// <summary>Gets or sets whose version it is: <c>changes</c> for the pending changes' (T-0232), else the item's.</summary>
+    [SupplyParameterFromQuery(Name = "of")]
+    public string? Of { get; set; }
 
     /// <summary>Gets or sets what happened to the pending changes elsewhere: <c>discarded</c>, or <c>unchanged</c> when discarding them found newer ones (ADR 0013).</summary>
     [SupplyParameterFromQuery(Name = "changes")]
@@ -452,6 +473,9 @@
 
     private IReadOnlyList<Revision> Revisions { get; set; } = [];
 
+    // The pending changes' own saves, while there are some (T-0232).
+    private IReadOnlyList<Revision> PendingRevisions { get; set; } = [];
+
     // Whether a save met someone else's newer one (F-0091 L8).
     private bool Conflict { get; set; }
 
@@ -506,6 +530,7 @@
         if (!string.IsNullOrEmpty(Form?.Path))
         {
             Revisions = await Editor.RevisionsAsync(Form.Path, cancel);
+            PendingRevisions = HasPending ? await Editor.PendingRevisionsAsync(Form.Path, cancel) : [];
         }
     }
 
@@ -549,7 +574,7 @@
 
         Form = EditorForm.From(opened.Draft, opened.Path, opened.ETag, Content.Current.Site.Zone);
         Remember(opened);
-        if (Version is not null && await Editor.OpenRevisionAsync(opened.Path, Version, cancel) is { } earlier)
+        if (Version is not null && await Editor.OpenRevisionAsync(opened.Path, Version, Of == "changes", cancel) is { } earlier)
         {
             // An earlier version in the form, at the current ETag: saving it restores it.
             Form = EditorForm.From(earlier with { AuthorId = opened.Draft.AuthorId }, opened.Path, opened.ETag, Content.Current.Site.Zone);

@@ -10,13 +10,14 @@
 @inject VersionRetention Retention
 
 @* Every earlier version of a post or page, newest first (T-0108): the editor shows the latest five
-and links here for the rest. Each one can be compared with the current text or restored. *@
-<PageTitle>@T["VersionsTitle", Title]</PageTitle>
+and links here for the rest. Each one can be compared with the current text or restored. With
+of=changes, the saves of its pending changes instead (T-0232). *@
+<PageTitle>@Heading</PageTitle>
 
 @if (ItemPath is not null)
 {
     <div class="admin-head">
-        <AdminTitle Text="@T["VersionsTitle", Title]">@T["VersionsIntro", Retention.Keep, Retention.Days]</AdminTitle>
+        <AdminTitle Text="@Heading">@(OfChanges ? T["PendingVersionsIntro"] : T["VersionsIntro", Retention.Keep, Retention.Days])</AdminTitle>
         <a class="btn" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath)">@T["BackToEditor"]</a>
     </div>
 
@@ -42,9 +43,9 @@ and links here for the rest. Each one can be compared with the current text or r
                             }
                             else
                             {
-                                <a href="/admin/diff?path=@Uri.EscapeDataString(ItemPath)&version=@Uri.EscapeDataString(revision.VersionId)" aria-label="@T["DiffWith", label]">@T["Diff"]</a>
+                                <a href="@($"/admin/diff?path={Uri.EscapeDataString(ItemPath)}&version={Uri.EscapeDataString(revision.VersionId)}{Of}")" aria-label="@T["DiffWith", label]">@T["Diff"]</a>
                                 <span aria-hidden="true"> · </span>
-                                <a href="/admin/edit?path=@Uri.EscapeDataString(ItemPath)&version=@Uri.EscapeDataString(revision.VersionId)" aria-label="@T["RestoreVersion", label]">@T["Restore"]</a>
+                                <a href="@($"/admin/edit?path={Uri.EscapeDataString(ItemPath)}&version={Uri.EscapeDataString(revision.VersionId)}{Of}")" aria-label="@T["RestoreVersion", label]">@T["Restore"]</a>
                             }
                         </td>
                     </tr>
@@ -59,8 +60,18 @@ and links here for the rest. Each one can be compared with the current text or r
     [SupplyParameterFromQuery(Name = "path")]
     public string? ItemPath { get; set; }
 
+    /// <summary>Gets or sets whose versions: <c>changes</c> for the pending changes' (T-0232), else the item's.</summary>
+    [SupplyParameterFromQuery(Name = "of")]
+    public string? OfParameter { get; set; }
+
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
+
+    private bool OfChanges => OfParameter == "changes";
+
+    private string Of => OfChanges ? "&of=changes" : "";
+
+    private string Heading => OfChanges ? T["PendingVersionsTitle", Title] : T["VersionsTitle", Title];
 
     private IReadOnlyList<Revision> Revisions { get; set; } = [];
 
@@ -86,7 +97,7 @@ and links here for the rest. Each one can be compared with the current text or r
         }
 
         Title = current.Draft.Title;
-        Revisions = await Editor.RevisionsAsync(ItemPath, cancel);
+        Revisions = OfChanges ? await Editor.PendingRevisionsAsync(ItemPath, cancel) : await Editor.RevisionsAsync(ItemPath, cancel);
     }
 
     private string Stamp(DateTimeOffset at) =>

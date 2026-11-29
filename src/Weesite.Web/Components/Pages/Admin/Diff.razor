@@ -10,7 +10,8 @@
 
 @* One version against another (T-0083), the current text unless another is chosen (F-0141):
 removed lines, then added ones, in place; links step to the save before and the one after (F-0140).
-With pending=1, a public item's pending changes against its public copy (ADR 0013). *@
+With pending=1, a public item's pending changes against its public copy (ADR 0013); with of=changes,
+the versions of those changes, against their latest save unless another is chosen (T-0232). *@
 <PageTitle>@T["DiffTitle"]</PageTitle>
 
 @if (Lines is not null || TooLong)
@@ -20,7 +21,7 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
         <a class="btn" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)">@T["BackToEditor"]</a>
         @if (!PendingMode)
         {
-            <a class="btn primary" href="/admin/edit?path=@Uri.EscapeDataString(ItemPath!)&version=@Uri.EscapeDataString(Version!)">@T["RestoreThisVersion"]</a>
+            <a class="btn primary" href="@($"/admin/edit?path={Uri.EscapeDataString(ItemPath!)}&version={Uri.EscapeDataString(Version!)}{(OfChanges ? "&of=changes" : "")}")">@T["RestoreThisVersion"]</a>
         }
     </div>
     <p class="admin-intro">@T["DiffIntro", Title, FromLabel, ToLabel]</p>
@@ -29,6 +30,10 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
     {
         <form class="diff-pick" method="get" action="/admin/diff">
             <input type="hidden" name="path" value="@ItemPath" />
+            @if (OfChanges)
+            {
+                <input type="hidden" name="of" value="changes" />
+            }
             @if (ChangesOnly)
             {
                 <input type="hidden" name="changes" value="only" />
@@ -140,6 +145,12 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
 
     private bool PendingMode => Pending == "1";
 
+    /// <summary>Gets or sets whose versions: <c>changes</c> for the pending changes' (T-0232), else the item's.</summary>
+    [SupplyParameterFromQuery(Name = "of")]
+    public string? Of { get; set; }
+
+    private bool OfChanges => Of == "changes";
+
     private IEnumerable<DiffLine?> Shown => ChangesOnly ? LineDiff.Around(Lines!, Context) : Lines!;
 
     private string ShowLink(bool changesOnly) => PendingMode
@@ -147,7 +158,7 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
         : Link(Version!, To, changesOnly);
 
     private string Link(string from, string? to, bool changesOnly) =>
-        $"/admin/diff?path={Uri.EscapeDataString(ItemPath!)}&version={Uri.EscapeDataString(from)}{(to is null ? "" : "&to=" + Uri.EscapeDataString(to))}{(changesOnly ? "&changes=only" : "")}";
+        $"/admin/diff?path={Uri.EscapeDataString(ItemPath!)}&version={Uri.EscapeDataString(from)}{(to is null ? "" : "&to=" + Uri.EscapeDataString(to))}{(OfChanges ? "&of=changes" : "")}{(changesOnly ? "&changes=only" : "")}";
 
     private IReadOnlyList<Revision> Revisions { get; set; } = [];
 
@@ -209,14 +220,27 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
         }
 
         To = string.IsNullOrEmpty(To) ? null : To;
-        Revisions = await Editor.RevisionsAsync(ItemPath, cancel);
+        // The pending changes' versions, against their latest save (T-0232); gone meanwhile, the editor has the item.
+        var latest = current.Draft;
+        if (OfChanges)
+        {
+            if (await Editor.OpenForEditingAsync(ItemPath, cancel) is not { Pending: true } changes)
+            {
+                Navigation.NavigateTo("/admin/edit?path=" + Uri.EscapeDataString(ItemPath));
+                return;
+            }
+
+            latest = changes.Draft;
+        }
+
+        Revisions = OfChanges ? await Editor.PendingRevisionsAsync(ItemPath, cancel) : await Editor.RevisionsAsync(ItemPath, cancel);
         if (Revisions.FirstOrDefault(r => r.IsCurrent) is { } now && now.VersionId == To)
         {
             To = null;
         }
 
-        if (await Editor.OpenRevisionAsync(ItemPath, Version!, cancel) is not { } earlier
-            || (To is not null ? await Editor.OpenRevisionAsync(ItemPath, To, cancel) : current.Draft) is not { } later)
+        if (await Editor.OpenRevisionAsync(ItemPath, Version!, OfChanges, cancel) is not { } earlier
+            || (To is not null ? await Editor.OpenRevisionAsync(ItemPath, To, OfChanges, cancel) : latest) is not { } later)
         {
             Navigation.NotFound();
             return;
@@ -230,7 +254,7 @@ With pending=1, a public item's pending changes against its public copy (ADR 001
         var from = Revisions.ToList().FindIndex(r => r.VersionId == Version);
         var to = To is null ? Revisions.ToList().FindIndex(r => r.IsCurrent) : Revisions.ToList().FindIndex(r => r.VersionId == To);
         FromLabel = from >= 0 ? Stamp(Revisions[from].SavedAt) : Version!;
-        ToLabel = To is null ? T["DiffCurrentText"] : to >= 0 ? Stamp(Revisions[to].SavedAt) : To;
+        ToLabel = To is null ? (OfChanges ? T["DiffLatestChanges"] : T["DiffCurrentText"]) : to >= 0 ? Stamp(Revisions[to].SavedAt) : To;
         if (from >= 0 && from + 1 < Revisions.Count)
         {
             Earlier = Link(Revisions[from + 1].VersionId, Revisions[from].IsCurrent ? null : Revisions[from].VersionId, ChangesOnly);

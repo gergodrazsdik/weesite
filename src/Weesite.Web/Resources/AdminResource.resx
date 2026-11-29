@@ -2786,4 +2786,16 @@
   <data name="DiffPendingChanges" xml:space="preserve">
     <value>the changes not public yet</value>
   </data>
+  <data name="PendingRevisions" xml:space="preserve">
+    <value>Unpublished saves</value>
+  </data>
+  <data name="PendingVersionsTitle" xml:space="preserve">
+    <value>Unpublished saves of {0}</value>
+  </data>
+  <data name="PendingVersionsIntro" xml:space="preserve">
+    <value>The saves of the changes that aren't public yet, newest first. Compare one with the latest, or restore it into the editor and save. They go when the changes are published or discarded.</value>
+  </data>
+  <data name="DiffLatestChanges" xml:space="preserve">
+    <value>the latest unpublished save</value>
+  </data>
 </root>

@@ -551,6 +551,38 @@ public sealed class ContentEditor(
     public Task<IReadOnlyList<Revision>> RevisionsAsync(string path, CancellationToken cancellationToken) =>
         ContentPaths.IsValid(path) ? store.ListRevisionsAsync(path, cancellationToken) : Task.FromResult<IReadOnlyList<Revision>>([]);
 
+    /// <summary>
+    /// Lists the versions of an item's pending changes (ADR 0013, T-0232): the saves since they were
+    /// started, newest first. Empty when it has none, or the store keeps no versions.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="cancellationToken">Stops the listing.</param>
+    /// <returns>Newest first.</returns>
+    public Task<IReadOnlyList<Revision>> PendingRevisionsAsync(string path, CancellationToken cancellationToken) =>
+        ContentPaths.IsValid(path) ? store.ListRevisionsAsync(ContentPaths.PendingOf(path), cancellationToken) : Task.FromResult<IReadOnlyList<Revision>>([]);
+
+    /// <summary>Opens an earlier version of an item, or of its pending changes, as a draft, to restore by saving it.</summary>
+    /// <param name="path">The item's path.</param>
+    /// <param name="versionId">The version.</param>
+    /// <param name="pending">Whether it's a version of the pending changes (<see cref="PendingRevisionsAsync"/>).</param>
+    /// <param name="cancellationToken">Stops the read.</param>
+    /// <returns>That version's fields, or null.</returns>
+    public async Task<ContentDraft?> OpenRevisionAsync(string path, string versionId, bool pending, CancellationToken cancellationToken)
+    {
+        if (!pending)
+        {
+            return await OpenRevisionAsync(path, versionId, cancellationToken);
+        }
+
+        // Only the versions listed now: those of the current pending copy (T-0122).
+        return ContentPaths.IsValid(path)
+            && (await PendingRevisionsAsync(path, cancellationToken)).Any(r => r.VersionId == versionId)
+            && await store.ReadRevisionAsync(ContentPaths.PendingOf(path), versionId, cancellationToken) is { } text
+            && ContentDraft.Read(path, text).Item is { } item
+            ? ContentDraft.From(item)
+            : null;
+    }
+
     /// <summary>Opens an earlier version of an item as a draft, to restore by saving it.</summary>
     /// <param name="path">Its path.</param>
     /// <param name="versionId">The version.</param>

@@ -146,6 +146,48 @@ internal sealed class VersionsTests
         await Assert.That(oldest).DoesNotContain("diff-steps");
     }
 
+    [Test]
+    public async Task Pending_changes_list_their_own_saves_to_compare_and_restore()
+    {
+        // T-0232: while a published item's changes wait, their saves are listed beside its history.
+        // It writes: a copy of the site, not the seed itself.
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = WithVersions(site, 3);
+        using var admin = Client(factory, EditorRole.Admin);
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Title = "Hello, pending" }, opened.ETag, 1, null, Weesite.Content.SaveMode.Pending, CancellationToken.None);
+
+        var page = await admin.GetStringAsync(new Uri(Post, UriKind.Relative));
+        var all = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/versions?path=posts%2Fhello-world.md&of=changes", UriKind.Relative)));
+        var diff = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/diff?path=posts%2Fhello-world.md&version=v1&of=changes", UriKind.Relative)));
+        var restore = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md&version=v1&of=changes", UriKind.Relative)));
+
+        await Assert.That(page).Contains(">Unpublished saves</h2>");
+        await Assert.That(page).Contains("href=\"/admin/diff?path=posts%2Fhello-world.md&amp;version=v1&amp;of=changes\"");
+        await Assert.That(page).Contains("href=\"/admin/edit?path=posts%2Fhello-world.md&amp;version=v1&amp;of=changes\"");
+        await Assert.That(all).Contains("<h1>Unpublished saves of Hello, world</h1>");
+        await Assert.That(all).Contains("/admin/diff?path=posts%2Fhello-world.md&version=v1&of=changes");
+        await Assert.That(diff).Contains("against the latest unpublished save");
+        await Assert.That(restore).Contains("value=\"Hello, pending\"");
+    }
+
+    [Test]
+    public async Task Without_pending_changes_there_are_no_unpublished_saves()
+    {
+        await using var site = new SiteFactory();
+        await using var factory = WithVersions(site, 3);
+        using var admin = Client(factory, EditorRole.Admin);
+
+        var page = await admin.GetStringAsync(new Uri(Post, UriKind.Relative));
+        using var diff = await admin.GetAsync(new Uri("/admin/diff?path=posts%2Fhello-world.md&version=v1&of=changes", UriKind.Relative));
+
+        await Assert.That(page).DoesNotContain("Unpublished saves");
+        await Assert.That(diff.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(diff.Headers.Location?.PathAndQuery).IsEqualTo("/admin/edit?path=posts%2Fhello-world.md");
+    }
+
     private static int Count(string text, string part) => (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 
     // The file store keeps no versions; this one reports some for every post, the newest current.

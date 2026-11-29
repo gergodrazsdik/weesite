@@ -1,7 +1,8 @@
 @using Weesite.Content.Sources
 @inject IStringLocalizer<AdminResource> T
 
-@* One earlier version in the editor's list: its time, and diff and restore links. *@
+@* One earlier version in the editor's list: its time, and diff and restore links; of the pending
+changes' saves when Changes is set (T-0232). *@
 <li>
     <span>@Label</span>
     @if (Revision.IsCurrent)
@@ -11,8 +12,8 @@
     else
     {
         <span>
-            <a href="/admin/diff?path=@Uri.EscapeDataString(ItemPath)&version=@Uri.EscapeDataString(Revision.VersionId)" aria-label="@T["DiffWith", Label]">@T["Diff"]</a> ·
-            <a href="/admin/edit?path=@Uri.EscapeDataString(ItemPath)&version=@Uri.EscapeDataString(Revision.VersionId)" aria-label="@T["RestoreVersion", Label]">@T["Restore"]</a>
+            <a href="@($"/admin/diff?path={Uri.EscapeDataString(ItemPath)}&version={Uri.EscapeDataString(Revision.VersionId)}{Of}")" aria-label="@T["DiffWith", Label]">@T["Diff"]</a> ·
+            <a href="@($"/admin/edit?path={Uri.EscapeDataString(ItemPath)}&version={Uri.EscapeDataString(Revision.VersionId)}{Of}")" aria-label="@T["RestoreVersion", Label]">@T["Restore"]</a>
         </span>
     }
 </li>
@@ -29,4 +30,10 @@
     /// <summary>Gets or sets the version's time as shown.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = "";
+
+    /// <summary>Gets or sets whether it's a version of the item's pending changes (T-0232).</summary>
+    [Parameter]
+    public bool Changes { get; set; }
+
+    private string Of => Changes ? "&of=changes" : "";
 }
