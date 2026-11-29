@@ -1,0 +1,240 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol.Client;
+using ModelContextProtocol.Protocol;
+using Weesite.Content;
+using Weesite.Web.Admin;
+using Weesite.Web.Agents;
+
+namespace Weesite.Web.Tests;
+
+/// <summary>
+/// The editor MCP tools and a public item's pending changes (ADR 0013, T-0201): an app's saves of a
+/// public item wait in its pending copy, which publish_changes publishes and discard_changes drops.
+/// Every test writes, so each starts its own site.
+/// </summary>
+internal sealed class McpPendingChangesTests
+{
+    private const string Path = "posts/hello-world.md";
+    private const string Address = "/blog/hello-world";
+    private const string Addition = "An addition, not public yet.";
+    private static readonly string[] NotesTag = ["notes"];
+
+    [Test]
+    public async Task An_apps_saves_of_a_public_item_wait_until_publish_changes_publishes_them()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true);
+        using var visitor = site.Client(role: null);
+        var opened = await GetAsync(mcp, Path);
+
+        var updated = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition));
+        var listed = Json(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["query"] = "hello" })).GetProperty("items").EnumerateArray().Single(i => i.GetProperty("path").GetString() == Path);
+        var reopened = await GetAsync(mcp, Path);
+        var edited = Json(await EditAsync(mcp, reopened.Version, Addition, Addition + " Edited."));
+        var tagged = Json(await mcp.CallToolAsync("set_tags", new Dictionary<string, object?> { ["path"] = Path, ["add"] = NotesTag }));
+
+        // Each save waits, and its version is the changes': the next save takes it.
+        await Assert.That(updated.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(updated.GetProperty("status").GetString()).IsEqualTo("published");
+        await Assert.That(updated.GetProperty("url").GetString()).IsEqualTo("http://localhost" + Address);
+        await Assert.That(updated.GetProperty("note").GetString()).IsEqualTo(EditorTools.PendingNote);
+        await Assert.That(updated.GetProperty("version").GetString()).IsNotEqualTo(opened.Version);
+        await Assert.That(listed.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(reopened.Pending).IsTrue();
+        await Assert.That(reopened.Version).IsEqualTo(updated.GetProperty("version").GetString());
+        await Assert.That(reopened.Markdown).Contains(Addition);
+        await Assert.That(edited.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(tagged.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        var page = await visitor.GetStringAsync(new Uri(Address, UriKind.Relative));
+        await Assert.That(page).Contains("This is the sample site").And.DoesNotContain(Addition);
+        await Assert.That(await File.ReadAllTextAsync(System.IO.Path.Combine(copy.Root, "content", "posts", "hello-world.md"))).DoesNotContain(Addition);
+
+        // Published at an older version of the changes, it's a conflict; at theirs, they go public.
+        var stale = await mcp.CallToolAsync("publish_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = reopened.Version });
+        var version = tagged.GetProperty("version").GetString();
+        var published = Json(await mcp.CallToolAsync("publish_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version }));
+        var again = await mcp.CallToolAsync("publish_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = published.GetProperty("version").GetString() });
+
+        await Assert.That(stale.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(stale)).Contains("Someone saved this item since the version you have");
+        await Assert.That(published.GetProperty("pendingChanges").GetBoolean()).IsFalse();
+        await Assert.That(published.GetProperty("status").GetString()).IsEqualTo("published");
+        await Assert.That(await visitor.GetStringAsync(new Uri(Address, UriKind.Relative))).Contains(Addition + " Edited.");
+        await Assert.That((await GetAsync(mcp, Path)).Pending).IsFalse();
+        await Assert.That(again.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(again)).Contains("This item has no pending changes");
+        await Assert.That(File.Exists(System.IO.Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsFalse();
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(20, CancellationToken.None);
+        await Assert.That(audit.Count(e => e.Action == "mcp-changes-saved" && e.Target == Path + " (via Test app)")).IsEqualTo(3);
+        await Assert.That(audit.Count(e => e.Action == "mcp-changes-published")).IsEqualTo(1);
+        await Assert.That(audit.Any(e => e.Action is "mcp-item-saved" or "mcp-item-edited" or "mcp-tags-saved")).IsFalse();
+        await Assert.That(AuditText.Action("mcp-changes-published")).IsEqualTo("Published changes (through an app)");
+    }
+
+    [Test]
+    public async Task Edit_item_rebases_on_newer_changes()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, choice: "edit");
+        var opened = await GetAsync(mcp, Path);
+        var first = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition));
+        var version = first.GetProperty("version").GetString()!;
+
+        var second = Json(await EditAsync(mcp, version, Addition, Addition + " Second."));
+        var rebased = Json(await EditAsync(mcp, version, "summary: The first post of the sample site.", "summary: The first post, changed."));
+
+        await Assert.That(second.GetProperty("rebased").GetBoolean()).IsFalse();
+        await Assert.That(rebased.GetProperty("rebased").GetBoolean()).IsTrue();
+        await Assert.That(rebased.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        var changes = await GetAsync(mcp, Path);
+        await Assert.That(changes.Markdown).Contains(Addition + " Second.").And.Contains("The first post, changed.");
+        await Assert.That(site.Services.GetRequiredService<ContentCatalogProvider>().Current.FindPost("hello-world")!.Summary).IsEqualTo("The first post of the sample site.");
+    }
+
+    [Test]
+    public async Task Discard_changes_keeps_the_public_version_and_needs_edits_allowed()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, choice: "edit");
+        await using var drafts = await McpEditorTests.ConnectAsync(site);
+        var opened = await GetAsync(mcp, Path);
+        var version = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition)).GetProperty("version").GetString();
+
+        var refused = await drafts.CallToolAsync("discard_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version });
+        var stale = await mcp.CallToolAsync("discard_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = opened.Version });
+        var discarded = Json(await mcp.CallToolAsync("discard_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version }));
+        var none = await mcp.CallToolAsync("discard_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version });
+
+        await Assert.That(refused.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(refused)).Contains("This app may write drafts only");
+        await Assert.That(stale.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(stale)).Contains("Someone saved this item since the version you have");
+        await Assert.That(discarded.GetProperty("pendingChanges").GetBoolean()).IsFalse();
+        await Assert.That(discarded.GetProperty("version").GetString()).IsEqualTo(opened.Version);
+        await Assert.That(none.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(none)).Contains("This item has no pending changes");
+        var reopened = await GetAsync(mcp, Path);
+        await Assert.That(reopened.Pending).IsFalse();
+        await Assert.That(reopened.Markdown).DoesNotContain(Addition);
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(20, CancellationToken.None);
+        await Assert.That(audit.Count(e => e.Action == "mcp-changes-discarded" && e.Target == Path + " (via Test app)")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Unpublishing_takes_the_changes_as_the_drafts_text()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true);
+        var opened = await GetAsync(mcp, Path);
+        var version = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition)).GetProperty("version").GetString();
+
+        // At the public version the changes would be left behind: a conflict.
+        var stale = await StatusAsync(mcp, opened.Version, "draft");
+        var unpublished = Json(await StatusAsync(mcp, version, "draft"));
+
+        await Assert.That(stale.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(stale)).Contains("Someone saved this item since the version you have");
+        await Assert.That(unpublished.GetProperty("status").GetString()).IsEqualTo("draft");
+        await Assert.That(unpublished.GetProperty("pendingChanges").GetBoolean()).IsFalse();
+        var stored = await File.ReadAllTextAsync(System.IO.Path.Combine(copy.Root, "content", "posts", "hello-world.md"));
+        await Assert.That(stored).Contains(Addition).And.Contains("status: draft");
+        await Assert.That(File.Exists(System.IO.Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsFalse();
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(20, CancellationToken.None);
+        await Assert.That(audit.Count(e => e.Action == "mcp-status-draft")).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task Set_status_published_on_a_public_item_leaves_its_changes_pending()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true);
+        using var visitor = site.Client(role: null);
+        var opened = await GetAsync(mcp, Path);
+        var version = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition)).GetProperty("version").GetString();
+
+        var published = Json(await StatusAsync(mcp, version, "published"));
+
+        await Assert.That(published.GetProperty("unchanged").GetBoolean()).IsTrue();
+        await Assert.That(published.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(published.GetProperty("version").GetString()).IsEqualTo(version);
+        await Assert.That(await visitor.GetStringAsync(new Uri(Address, UriKind.Relative))).DoesNotContain(Addition);
+    }
+
+    [Test]
+    public async Task Publishing_changes_over_a_public_version_changed_since_is_refused()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true);
+        var opened = await GetAsync(mcp, Path);
+        var version = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition)).GetProperty("version").GetString()!;
+
+        // An editor saves and publishes a fix in /admin meanwhile, at the public version.
+        var editor = site.Services.GetRequiredService<ContentEditor>();
+        var current = (await editor.OpenAsync(Path, CancellationToken.None))!;
+        var fixedNow = await editor.SaveAsync(Path, current.Draft with { Summary = "A fix made public meanwhile." }, current.ETag, 1, null, SaveMode.Publish, CancellationToken.None);
+        var refused = await mcp.CallToolAsync("publish_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version });
+
+        await Assert.That(fixedNow).IsTypeOf<ContentSaved>();
+        await Assert.That(refused.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(refused)).Contains("The public version of this item changed since its pending changes were started");
+        await Assert.That(site.Services.GetRequiredService<ContentCatalogProvider>().Current.FindPost("hello-world")!.Summary).IsEqualTo("A fix made public meanwhile.");
+        await Assert.That((await GetAsync(mcp, Path)).Version).IsEqualTo(version);
+    }
+
+    [Test]
+    public async Task Previews_show_a_public_items_changes()
+    {
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, choice: "edit");
+        using var anyone = site.Client(role: null);
+        var before = Json(await mcp.CallToolAsync("create_preview_link", new Dictionary<string, object?> { ["path"] = Path }));
+        var opened = await GetAsync(mcp, Path);
+        await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition);
+
+        var preview = Json(await mcp.CallToolAsync("preview_item", new Dictionary<string, object?> { ["path"] = Path }));
+        var link = Json(await mcp.CallToolAsync("create_preview_link", new Dictionary<string, object?> { ["path"] = Path }));
+        var url = new Uri(link.GetProperty("url").GetString()!);
+        using var page = await anyone.GetAsync(url);
+        var html = await page.Content.ReadAsStringAsync();
+
+        await Assert.That(before.GetProperty("url").GetString()).IsEqualTo("http://localhost" + Address);
+        await Assert.That(preview.GetProperty("html").GetString()).Contains(Addition);
+        await Assert.That(preview.TryGetProperty("previewUrl", out var previewUrl) && previewUrl.ValueKind != JsonValueKind.Null).IsFalse();
+        await Assert.That(url.AbsolutePath).StartsWith(PreviewLinks.Prefix + "/");
+        await Assert.That(link.GetProperty("note").GetString()).Contains("pending changes");
+        await Assert.That(page.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(html).Contains(Addition).And.Contains("Preview of changes not published yet");
+    }
+
+    private static JsonElement Json(CallToolResult result) =>
+        result.IsError == true ? throw new InvalidOperationException(McpEditorTests.Text(result)) : JsonElement.Parse(McpEditorTests.Text(result));
+
+    private static async Task<(string Version, string Markdown, bool Pending)> GetAsync(McpClient mcp, string path)
+    {
+        var json = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = path }));
+        return (json.GetProperty("version").GetString()!, json.GetProperty("markdown").GetString()!, json.GetProperty("pendingChanges").GetBoolean());
+    }
+
+    private static async Task<CallToolResult> UpdateAsync(McpClient mcp, string version, string markdown) =>
+        await mcp.CallToolAsync("update_item", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version, ["markdown"] = markdown });
+
+    private static async Task<CallToolResult> EditAsync(McpClient mcp, string version, string oldText, string newText) =>
+        await mcp.CallToolAsync("edit_item", new Dictionary<string, object?>
+        {
+            ["path"] = Path,
+            ["version"] = version,
+            ["edits"] = new[] { new Dictionary<string, object?> { ["old_text"] = oldText, ["new_text"] = newText } },
+        });
+
+    private static async Task<CallToolResult> StatusAsync(McpClient mcp, string? version, string status) =>
+        await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = Path, ["version"] = version, ["status"] = status });
+}

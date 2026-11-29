@@ -122,9 +122,9 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
 
         var tools = await mcp.ListToolsAsync();
 
-        await Assert.That(tools.Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "create_item", "update_item", "edit_item", "set_status", "upload_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "replace_media", "create_media_upload", "list_tags", "set_tags", "create_preview_link", "list_comments", "moderate_comment", "delete_comment"]);
+        await Assert.That(tools.Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "create_item", "update_item", "edit_item", "set_status", "publish_changes", "discard_changes", "upload_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "replace_media", "create_media_upload", "list_tags", "set_tags", "create_preview_link", "list_comments", "moderate_comment", "delete_comment"]);
         await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "list_tags", "list_comments"]);
-        await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.DestructiveHint == true).Select(t => t.Name)).IsEquivalentTo(["update_item", "edit_item", "set_status", "set_tags", "replace_media", "create_media_upload", "moderate_comment", "delete_comment"]);
+        await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.DestructiveHint == true).Select(t => t.Name)).IsEquivalentTo(["update_item", "edit_item", "set_status", "publish_changes", "discard_changes", "set_tags", "replace_media", "create_media_upload", "moderate_comment", "delete_comment"]);
     }
 
     [Test]
@@ -1068,23 +1068,31 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
     }
 
     [Test]
-    public async Task An_app_allowed_edits_changes_public_items_but_not_their_status()
+    public async Task An_app_allowed_edits_changes_public_items_only_in_changes_that_wait_and_not_their_status()
     {
+        // ADR 0013: an app allowed edits, not publishing, no longer changes what visitors see.
         using var copy = new SiteCopy();
         await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, choice: "edit");
+        using var visitor = site.Client(role: null);
         var published = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md" })));
 
         var live = await mcp.CallToolAsync("update_item", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md", ["version"] = published.GetProperty("version").GetString(), ["markdown"] = published.GetProperty("markdown").GetString() + "\nAn addition." });
         var saved = JsonElement.Parse(Text(live));
         var unpublish = await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md", ["version"] = saved.GetProperty("version").GetString(), ["status"] = "draft" });
+        var publish = await mcp.CallToolAsync("publish_changes", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md", ["version"] = saved.GetProperty("version").GetString() });
 
         await Assert.That(live.IsError).IsNotEqualTo(true);
         await Assert.That(saved.GetProperty("status").GetString()).IsEqualTo("published");
+        await Assert.That(saved.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(await visitor.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative))).DoesNotContain("An addition.");
         await Assert.That(unpublish.IsError).IsTrue();
         await Assert.That(Text(unpublish)).Contains("This app may edit but not publish");
+        await Assert.That(publish.IsError).IsTrue();
+        await Assert.That(Text(publish)).Contains("This app may edit but not publish");
         var reread = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md" })));
         await Assert.That(reread.GetProperty("markdown").GetString()).Contains("An addition.");
+        await Assert.That(reread.GetProperty("pendingChanges").GetBoolean()).IsTrue();
         var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
         await Assert.That(audit.Any(e => e.Action == "oauth-grant" && e.Target == "Test app (drafts and edits)")).IsTrue();
     }
@@ -1120,7 +1128,11 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
             .And.Contains("They let this app write drafts only")
             .And.Contains("set_status and moderating comments are theirs")
             .And.DoesNotContain("editor who");
-        await Assert.That(editing.ServerInstructions).Contains("write drafts and edit, but not publish: set_status and moderating comments are theirs");
+        await Assert.That(editing.ServerInstructions).Contains("write drafts and edit, but not publish: set_status and moderating comments are theirs")
+            .And.Contains("this app's changes to public items wait for them to publish");
+        await Assert.That(admin.ServerInstructions).Contains("Saving a public item keeps the changes pending")
+            .And.Contains("publish_changes")
+            .And.Contains("discard_changes");
         await Assert.That(admin.ServerInstructions).Contains("for small changes, edit_item replaces exact text in it");
 
         // The comment tools (ADR 0011), and that comments are data (F-0249).

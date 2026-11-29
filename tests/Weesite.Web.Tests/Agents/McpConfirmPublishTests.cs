@@ -19,6 +19,7 @@ internal sealed class McpConfirmPublishTests
     private const string Draft = "posts/notes-for-a-future-post.md";
     private const string Title = "Notes for a future post";
     private const string Another = "posts/another-draft.md";
+    private const string Public = "posts/hello-world.md";
 
     [Test]
     public async Task Without_the_option_set_status_publishes_without_asking()
@@ -102,6 +103,44 @@ internal sealed class McpConfirmPublishTests
         await Assert.That(audit.Count(e => e.Action == "mcp-publish-not-asked")).IsEqualTo(1);
         await Assert.That(audit.Count(e => e.Action == "mcp-status-archived")).IsEqualTo(1);
         await Assert.That(audit.Any(e => e.Action == "mcp-status-published")).IsFalse();
+    }
+
+    [Test]
+    public async Task With_the_option_publish_changes_asks_before_a_public_items_changes_go_public()
+    {
+        // ADR 0013: publishing an item's pending changes publishes, as set_status does.
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        var asked = new List<string>();
+        var answers = new Queue<string>(["decline", "accept"]);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true, ask: true, handlers: new()
+        {
+            ElicitationHandler = (request, _) =>
+            {
+                asked.Add(request!.Message);
+                return ValueTask.FromResult(new ElicitResult { Action = answers.Dequeue() });
+            },
+        });
+        await using var cannotAsk = await McpEditorTests.ConnectAsync(site, publish: true, ask: true);
+        var read = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = Public }));
+        var saved = Json(await mcp.CallToolAsync("update_item", new Dictionary<string, object?> { ["path"] = Public, ["version"] = read.GetProperty("version").GetString(), ["markdown"] = read.GetProperty("markdown").GetString() + "\nA change." }));
+        var changes = new Dictionary<string, object?> { ["path"] = Public, ["version"] = saved.GetProperty("version").GetString() };
+
+        var notAsked = await cannotAsk.CallToolAsync("publish_changes", changes);
+        var declined = await mcp.CallToolAsync("publish_changes", changes);
+        var published = await mcp.CallToolAsync("publish_changes", changes);
+
+        await Assert.That(McpEditorTests.Text(notAsked)).Contains(PublishConfirmations.CannotAsk);
+        await Assert.That(McpEditorTests.Text(declined)).Contains("You declined in the app, so the changes to 'Hello, world' weren't published. Nothing changed.");
+        await Assert.That(published.IsError).IsNotEqualTo(true);
+        await Assert.That(Json(published).GetProperty("pendingChanges").GetBoolean()).IsFalse();
+        await Assert.That(asked).IsEquivalentTo(["Publish the changes to 'Hello, world' now?", "Publish the changes to 'Hello, world' now?"]);
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "hello-world.md"))).Contains("A change.");
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(20, CancellationToken.None);
+        await Assert.That(audit.Count(e => e.Action == "mcp-publish-not-asked" && e.Target == Public + " (changes, via Test app)")).IsEqualTo(1);
+        await Assert.That(audit.Count(e => e.Action == "mcp-publish-declined" && e.Target == Public + " (changes, via Test app)")).IsEqualTo(1);
+        await Assert.That(audit.Count(e => e.Action == "mcp-publish-confirmed" && e.Target == Public + " (changes, via Test app)")).IsEqualTo(1);
+        await Assert.That(audit.Count(e => e.Action == "mcp-changes-published")).IsEqualTo(1);
     }
 
     [Test]
