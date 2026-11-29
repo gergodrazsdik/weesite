@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0284, Q-0013.
+Next free IDs: T-0229, F-0285, Q-0013.
 
 ## Now
 
@@ -72,9 +72,9 @@ Next free IDs: T-0229, F-0284, Q-0013.
 - [x] T-0211 The slices' cycles broken: an `IDaySalts` for `ClientHashes` (the page-view store implements it), one retention constant for reactions and page views (`VisitorRetention.Months`), `OAuthTokens` returning its own `ConnectedApp` instead of `ConnectedApps.App`, preview addresses in `PreviewUrls` instead of the `Preview` component — 2026-11-28, branch `refactor/slice-cycles`
 - [x] T-0212 Registrations: `AddAdmin(inMemory)` and `AddWeesiteMcp`/`MapWeesiteMcp` out of `Program.cs` (`AddEditorSignIn` stops registering media and email), and the content and search hosted services added by `Program.cs` alone (`AddContentLoading`, `AddSearchWarmup`) instead of removed again by the commands; `KeepOnlyTelemetryHostedServices` removed, and tests check the commands' hosts and that the content loads first — 2026-11-28, branch `refactor/registrations`
 - [x] T-0213 Admin tidies: `FormNotice` for the 45 hand-written notices (F-0278), `AuditActions` constants with a test that each has a phrase, one query string helper instead of four (`QueryUrl`); F-0283 found on the way — 2026-11-29, branch `refactor/admin-tidies`
-- [~] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s moderation loaded only for moderators
+- [x] T-0214 Frontend tidies: the article scripts inside `PostArticle` and `PageArticle`, one notice vocabulary in `site.css` and `admin.css`, `admin.css` ordered by section (compare `just screens`), `comments.js`'s moderation loaded only for moderators
   - [x] The article scripts inside `PostArticle` and `PageArticle`; `.notice.success` on the public site too (was `.ok`); `comments.js`'s moderation in `comments-moderation.js`, imported only for moderators (`ModuleMap` maps a dynamic `import()` without preloading it) — 2026-11-29, branch `refactor/frontend-tidies`
-  - [ ] `admin.css` ordered by section (compare `just screens`)
+  - [x] `admin.css` ordered by section: checked by every element's computed style on 36 admin views before and after, not only the screenshots; F-0284 found on the way — 2026-11-29, branch `refactor/admin-css-order`
 - [ ] T-0215 Large files split by moving code, each when it's next changed: `EditorTools` (17 tools), `SearchIndexProvider` (5 types; a `VectorCache`, `NullLogger` by default), `MarkdownRenderer` (a `LinkPolicy`), `CommentDesk` (moderation), the crate's `ffi.rs`
 - [ ] T-0216 Test support in one place: `site.Client(role)` (23 copies), form posts (4), one email fake and one log sink (4 each), `TestClock`, `OAuthSite` and `SiteCopy` out of the feature test files, `TestAuthHandler` and the seed copy shared by both web test projects
 - [ ] T-0217 Tests by feature: Web.Tests in folders like `src/Weesite.Web`, the comment tests (8 files named after review rounds) split by area, EndToEnd's `EditorTests` by admin area, the read-only MCP tests on one site per class (55 app starts for 52 tests now)
@@ -132,6 +132,7 @@ Next free IDs: T-0229, F-0284, Q-0013.
 - [x] F-0281 The admin's scripts were never cached: the admin's headers put `no-store` on every `/admin` response, its static scripts under `/admin/` too, and `no-store` outweighs their year-long caching, so each admin page downloaded them again (found working on T-0225) — 2026-11-28, branch `feat/import-map`
 - [x] F-0282 A Dependabot security update failed, and a medium alert opened, on esbuild in `src/Weesite.Web/wwwroot/lib/@lit/reactive-element/package.json`: GitHub's dependency graph read the vendored manifests' devDependencies as the site's (T-0226). `just vendor` writes an `exports.json` (name, version, exports) instead, which the import map reads, and a test keeps package manifests out of the web root (maintainer, 2026-11-28) — 2026-11-28, branch `fix/vendored-manifests`
 - [x] F-0283 Six app actions had no words on the Audit log page and showed their codes made into words ("Publish not asked (through an app)"): `edit_item`'s edits, `set_tags`, preview links and the three answers to ask-before-publishing (T-0213) — 2026-11-29, branch `refactor/admin-tidies`
+- [x] F-0284 Two admin rules lost to a later one as specific: the colour theme's fields showed their hex values in the sans font, though `.theme-field` asks for monospace (`.form`'s inputs won), and the invitation dialog's help text took `.form .help` instead of the dialogs' own (T-0214's reorder) — 2026-11-29, branch `refactor/admin-css-order`
 
 ## Open questions
 
