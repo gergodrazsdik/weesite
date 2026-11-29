@@ -12,7 +12,9 @@ Helpers live in one place each (T-0216):
 
 - `Shared/`, linked into every test project: `RepoPaths` (the repository's root, `seed/` and `artifacts/`) and the Azurite container.
 - `Shared/Web/`, linked into both web test projects: the test sign-in (`TestAuthHandler`, `AddTestSignIn`) and `SiteCopy`, a copy of the sample site to save into.
-- `Weesite.Web.Tests/Support/`: the app (`SiteFactory`, `SharedSite`), `OAuthSite` for the editor endpoint and its sign-in, requests as an editor and form posts (`TestRequests`: `Client`, `AdminClient`, `PostFormAsync`, imported in every file), reading forms (`Forms`), `RecordingSender`, `LogLines`, `TestClock`, `Eventually` (waits for a condition the app's background work makes true) and the fakes the app needs (`HashEmbedder`, `MmdbWriter`).
+- `Weesite.Web.Tests/Support/`: the app (`SiteFactory`, `SharedSite`), `OAuthSite` for the editor endpoint and its sign-in, requests as an editor and form posts (`TestRequests`: `Client`, `AdminClient`, `PostFormAsync`, imported in every file), reading forms (`Forms`), `RecordingSender`, `LogLines`, `TestClock`, `WaitingClock` (a fake clock that says when a background loop starts waiting on it), `Eventually` (waits for a condition the app's background work makes true), `ContractStorage` (Azurite for the store contract tests) and the fakes the app needs (`HashEmbedder`, `MmdbWriter`).
+
+Stores with a memory and a Table or Blob implementation have contract tests (T-0218): an abstract `<Store>Contract` class beside the store's other tests holds the cases, and two subclasses with `[InheritsTests]` run them, one against memory and one against Azurite (`[Category("containers")]`, one `ContractStorage` per class, emptied before each test, `[NotInParallel]` within the class). A case says what callers rely on; where the memory store can't do the same, that's a finding, as it's the real store's test double. A behaviour only one implementation has (rows from older versions, two replicas on one account) is a test of that subclass.
 
 | Layer | Tooling |
 |---|---|

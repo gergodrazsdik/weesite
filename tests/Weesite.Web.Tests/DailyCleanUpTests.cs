@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Time.Testing;
 
 namespace Weesite.Web.Tests;
 
@@ -51,29 +50,6 @@ internal sealed class DailyCleanUpTests
         await cleanUp.StopAsync(CancellationToken.None);
         await Assert.That(cleanUp.Runs).IsEqualTo(2);
         await Assert.That(log.All).Count().IsEqualTo(1);
-    }
-
-    // A fake clock that says when something starts waiting on it (a timer is made).
-    private sealed class WaitingClock : TimeProvider
-    {
-        public FakeTimeProvider Fake { get; } = new(new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
-
-        public SemaphoreSlim Waiting { get; } = new(0);
-
-        public override TimeZoneInfo LocalTimeZone => Fake.LocalTimeZone;
-
-        public override long TimestampFrequency => Fake.TimestampFrequency;
-
-        public override DateTimeOffset GetUtcNow() => Fake.GetUtcNow();
-
-        public override long GetTimestamp() => Fake.GetTimestamp();
-
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            var timer = Fake.CreateTimer(callback, state, dueTime, period);
-            Waiting.Release();
-            return timer;
-        }
     }
 
     private sealed class CountingCleanUp(TimeProvider time, ILogger logger) : DailyCleanUp(time, logger)
