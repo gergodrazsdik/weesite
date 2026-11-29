@@ -33,6 +33,7 @@ if git diff --name-only "$base" "$head" -- . \
   ':(exclude).github/ISSUE_TEMPLATE/' ':(exclude).github/PULL_REQUEST_TEMPLATE.md' ':(exclude).github/CODEOWNERS' \
   ':(exclude).github/rulesets/' ':(exclude).github/dependabot.yml' ':(exclude).github/actionlint.yaml' \
   ':(exclude).github/actions/setup-infra-tools/' \
+  ':(exclude).github/workflows/codeql.yml' \
   ':(exclude).github/workflows/dependency-review.yml' ':(exclude).github/workflows/drift.yml' \
   ':(exclude).github/workflows/geoip.yml' ':(exclude).github/workflows/infra-apply.yml' \
   ':(exclude).github/workflows/infra-plan.yml' ':(exclude).github/workflows/infra-static.yml' \
