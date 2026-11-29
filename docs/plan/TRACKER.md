@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0238, F-0310, Q-0014, MT-0001.
+Next free IDs: T-0238, F-0310, Q-0014, MT-0002.
 
 ## Now
 
@@ -37,6 +37,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] markdownlint-cli2 0.24.2 (dependency updates, markdownlint among them; `just lint-core` passes) — 2026-11-27, branch `ci/markdownlint-0.24.2`
   - [x] zizmor 1.33.1 with zizmor-action 0.9.2, the first that knows it, taken before the wait was over at the maintainer's word (zizmor 5 hours short, the action 2 days): 1.33 adds `--strict-collection` to the action, 1.33.1 fixes a `services:` clause written as an expression, which the workflows don't use; no findings offline, as before (1 ignored, 10 suppressed) — 2026-11-29, branch `ci/zizmor-1.33`
   - [ ] OpenTofu 1.13.10 from 2026-11-30, with `TOFU_SHA256` from its checked SHA256SUMS
+- [ ] MT-0001 Take ASP.NET Core's fix for `ReadFormAsync` returning null (F-0309) once it ships: [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), open on 2026-11-29. It comes with the runtime base image (T-0133) if it's backported to 11.0, otherwise with .NET 12; check the PR at each base image update
 
 ## Tasks
 
@@ -188,7 +189,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0307 The JavaScript coverage changed from run to run (`comments.js`, 2 lines) and read wrong both ways: a page loaded again, such as on a reload, reported its functions without block ranges, as Chromium's RenderDocument restarts coverage in a new frame after the scripts compiled; a coverage run now launches Chromium without RenderDocument, and the summary warns about functions that ran without block ranges; two runs 91.2 %, the same lines in every file — 2026-11-29, branch `test/js-coverage-blocks`
 - [x] F-0306 A commenter's name with a `$` sequence in it, such as `$&`, showed wrong in the comments' reply, quote and "commenting as" texts: `comment-text.js`'s `fill` passed the value to `replace` as a string, which reads `$` patterns; it uses `texts.js`'s now (T-0229) — 2026-11-29, branch `refactor/frontend-follow-ups`
 - [x] F-0308 After a save, Ctrl+S in the editor didn't save again, in browser tests: not the app. The test waited for the "Saved." notice, which is in the page as the server sends it, and pressed Ctrl+S before the page's module scripts had run, so no handler took it (a person can't be that fast; the browser's own Save would open, as in F-0176). Tests that press a key right after a load now wait for something a script does: the notice's focus, which `editor-form.js` gives it just before it handles Ctrl+S — 2026-11-29, branch `test/ctrl-s-after-save`
-- [ ] F-0309 A `NullReferenceException` inside ASP.NET Core's `FormFeature.ReadFormAsync`, from the antiforgery check (the stack shows runtime async's `TransparentAwait`), answered a form post once in a full browser run (2026-11-29): `EditorShellTests.A_form_posts_once_while_its_answer_is_on_the_way`, which holds the theme page's post back a second through a Playwright route; it passed alone twice after. Not Weesite's code: find out whether it's .NET 11's runtime async or the held request, and whether it can happen to a slow real request
+- [x] F-0309 A `NullReferenceException` inside ASP.NET Core's `FormFeature.ReadFormAsync`, from the antiforgery check, answered a form post once in a full browser run (2026-11-29): `EditorShellTests.A_form_posts_once_while_its_answer_is_on_the_way`, which holds the theme page's post back a second through a Playwright route. **Explained:** ASP.NET Core's race [dotnet/aspnetcore#69744](https://github.com/dotnet/aspnetcore/issues/69744) (in .NET 10 too, so not runtime async). `ReadFormAsync` stores the read's task in a field and returns the field; when the body arrives on another thread in between, the read's end sets `Form`, which clears the field, and the caller awaits null. A real slow post can hit it as well, rarely (the fix's stress test: about 7 in 6.7 million reads): a 500 before any endpoint runs, so nothing is half written and posting again works. No workaround here: each one buffers every form's body first. The fix, [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), is open: MT-0001 — 2026-11-29, branch `docs/f-0309-form-race`
 
 ## Open questions
 
