@@ -1,6 +1,6 @@
 # Agent instructions: tests/
 
-TUnit tests ([README](README.md)): Content, Search, Web (integration through `WebApplicationFactory`) and Web.EndToEnd (TUnit.Playwright). The rules in the root [AGENTS.md](../AGENTS.md) apply; these add to them.
+TUnit tests ([README](README.md)): Content, Search, Web (integration through `WebApplicationFactory`) and Web.EndToEnd (TUnit.Playwright); and `scripts/`, the browser scripts' unit tests (`node --test`). The rules in the root [AGENTS.md](../AGENTS.md) apply; these add to them.
 
 - `dotnet test` runs as its own call, never piped or from a recipe inside the Claude sandbox (it needs Unix sockets): `dotnet test --solution Weesite.Tests.slnf` for everything but the browser, `dotnet test --project tests/Weesite.Web.EndToEnd` for the browser tests, alone, and `-- --treenode-filter "/*/*/<Class>/*"` for one class.
 - Use the helpers in `Weesite.Web.Tests/Support/` and `Shared/Web/` (`Client`, `AdminClient`, `PostFormAsync`, `RecordingSender`, `LogLines`, `TestClock`, `SiteCopy`, `OAuthSite`) instead of a copy in the test file (T-0216). Read-only web tests share one app (`SharedSite`, or `SharedOAuthSite` for the editor MCP endpoint); a test that writes, moves the clock or needs other settings starts its own. A new test file goes in the folder of the `src/Weesite.Web` code it tests (T-0217). Browser tests that send forms set `Visitor:ProofMaxNumber` to the EndToEnd `SiteFactory.EasyProof`, so the proof of work can't hold them up (F-0243).

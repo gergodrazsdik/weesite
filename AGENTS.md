@@ -80,7 +80,8 @@ Use `just` (`just --list` describes every recipe). The ones agents run:
 | Recipe | What it does |
 |---|---|
 | `just lint` | Everything below: `lint-core`, `infra` and `highlighter`. In the Claude sandbox, `lint-core` and `highlighter` there and `infra` outside (CLAUDE.md). |
-| `just lint-core` | Repository linters (the `lint` workflow): Markdown, YAML, actionlint, zizmor, pinact, shellcheck, script syntax, minify, typos, editorconfig, gitleaks, hadolint. |
+| `just lint-core` | Repository linters (the `lint` workflow): Markdown, YAML, actionlint, zizmor, pinact, shellcheck, script syntax, minify, typos, editorconfig, gitleaks, hadolint, and the script tests (`test-js`). |
+| `just test-js` | Unit tests for the browser scripts' pure modules (`tests/scripts/`, `node --test`, no packages); part of `lint-core`. |
 | `just infra` | Static infrastructure checks (the `infra-static` workflow): `tofu fmt` and `validate`, TFLint, Checkov, the policy tests and check. |
 | `just highlighter` | The code highlighter (`native/highlight`): rustfmt, clippy, its Rust tests, and its grammars against `docs/grammars.md`'s list. |
 | `just build` / `just test` | Build the solution (`-m:1`, sandbox-safe) / run the TUnit tests. |
@@ -116,7 +117,7 @@ More in [infra/AGENTS.md](infra/AGENTS.md) and [.github/AGENTS.md](.github/AGENT
 
 ## Testing
 
-- All tests use TUnit; browser tests use TUnit.Playwright with role- and label-based locators and no sleeps.
+- The .NET tests use TUnit; browser tests use TUnit.Playwright with role- and label-based locators and no sleeps. The scripts' pure modules have unit tests with `node --test` (`tests/scripts/`).
 - Add or update tests with every behaviour change.
 - After any UI change, run `just screens` and look at the screenshots in `artifacts/screens/` before calling the change done.
 
