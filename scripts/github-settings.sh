@@ -144,21 +144,13 @@ apply() {
     "secret_scanning": {"status": "enabled"},
     "secret_scanning_push_protection": {"status": "enabled"}}}'
 
-  echo "- CodeQL default setup (actions, csharp)"
-  # GitHub refuses a language it hasn't detected. A new fork's workflows stay off until they're
-  # enabled on its Actions tab, and until then `actions` isn't detected.
-  detected=$(gh api "$api/code-scanning/default-setup" --jq '.languages')
-  languages=$(jq -c --argjson have "$detected" '[.[] | select(. as $l | $have | index($l))]' <<<'["actions", "csharp"]')
-  if [[ $languages != '["actions","csharp"]' ]]; then
-    echo "  warning: GitHub detects only $languages of [\"actions\",\"csharp\"]; enable the workflows on the repository's Actions tab, then run this again" >&2
-  fi
-  if [[ $languages != '[]' ]]; then
-    put PATCH "$api/code-scanning/default-setup" \
-      "{\"state\": \"configured\", \"languages\": $languages, \"query_suite\": \"default\"}"
-    # GitHub fills in the languages a little after it answers: wait, so the check below agrees.
+  echo "- CodeQL default setup off (the codeql workflow scans: .github/workflows/codeql.yml)"
+  # GitHub refuses an advanced setup's results while default setup is on.
+  if [[ $(gh api "$api/code-scanning/default-setup" --jq .state) != not-configured ]]; then
+    put PATCH "$api/code-scanning/default-setup" '{"state": "not-configured"}'
+    # GitHub may answer before the change has taken effect: wait, so the check below agrees.
     for _ in $(seq 1 24); do
-      gh api "$api/code-scanning/default-setup" --jq .languages |
-        jq -e --argjson want "$languages" '($want - .) == []' >/dev/null && break
+      [[ $(gh api "$api/code-scanning/default-setup" --jq .state) == not-configured ]] && break
       sleep 5
     done
   fi
@@ -235,11 +227,9 @@ check() {
   got=$(gh api "$api/automated-security-fixes" --jq .enabled)
   report "Dependabot security updates" "$got" "enabled=$got"
 
-  # More languages than these is fine: GitHub may scan everything it detects.
-  got=$(gh api "$api/code-scanning/default-setup" --jq '"\(.state) \(.languages | join(","))"')
-  ok=$(gh api "$api/code-scanning/default-setup" |
-    jq '.state == "configured" and (["actions", "csharp"] - .languages) == []')
-  report "CodeQL default setup (actions, csharp)" "$ok" "$got"
+  got=$(gh api "$api/code-scanning/default-setup" --jq .state)
+  report "CodeQL default setup off (the codeql workflow scans)" \
+    "$([[ $got == not-configured ]] && echo true || echo false)" "state=$got"
 
   got=$(gh api "$api/actions/permissions/workflow" --jq '"\(.default_workflow_permissions) \(.can_approve_pull_request_reviews)"')
   report "Actions token read-only, no PR approvals" "$([[ $got == "read false" ]] && echo true || echo false)" "$got"
