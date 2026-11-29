@@ -46,6 +46,12 @@ internal sealed partial class AdminScriptTextsTests(SharedSite shared)
             "pass", "fail", "summary-pass", "summary-fail",
         ]);
         yield return () => ("/admin/menu", "ws-menu-editor", ["move-up", "move-down", "drag", "position", "remove", "remove-named", "remove-item", "removed"]);
+        // The analytics page (T-0228): the update line and the loading section on the page, the per-day
+        // dialog and the tabs in the report the script loads into it.
+        yield return () => ("/admin/analytics", "p class=\"analytics-refresh\"", ["updated", "paused", "pause", "resume", "refresh-failed"]);
+        yield return () => ("/admin/analytics", "section class=\"analytics loading\"", ["report", "failed"]);
+        yield return () => ("/admin/analytics/report?days=7", "details class=\"as-table\"", ["dialog-title", "close"]);
+        yield return () => ("/admin/analytics/report?days=7", "div class=\"report-lists\"", ["tabs"]);
         yield return () => ("/admin/posts", "div class=\"admin\"", ["confirm-cancel"]);
         yield return () => ("/admin/media", "p id=\"copy-status\"", Copy);
         yield return () => ("/admin/reset", "p class=\"copy-status\"", Copy);

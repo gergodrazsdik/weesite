@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0230, F-0307, Q-0013, MT-0001.
+Next free IDs: T-0231, F-0307, Q-0013, MT-0001.
 
 ## Now
 
@@ -105,6 +105,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] `ws-menu-editor` and `ws-theme-editor`: in Lit, in the light DOM, rendering from state (the menu's row order, numbers and positions, buttons, preview and status line; the theme's pickers, samples, contrast rows and summary), with the server's fields kept so the form posts the same; new logic in `menu-rows.js` and a new `theme-colours.js`, with `node --test` tests. Menu: 0 `createElement` (was 5), 0 `innerHTML` (2), 8 listeners (12), 12 hand-made updates (26); theme: 0 `createElement` (9), 1 listener (4), 4 hand-made updates (16); screenshots pixel-identical — 2026-11-29, branch `feat/lit-menu-theme`
   - [x] `analytics.js`'s report: lit-html renders what the script adds from the page's state (the report in place of the skeleton, the per-day button and its dialog with the server's table moved in, the tabs, the update line's time, pause and status, the load-failed note), without a component element; the report stays the server's HTML, so it works without JavaScript; the dialog through `admin/dialog-controller.js`; the clock and tab keys in `analytics-state.js` with `node --test` tests; same markup, ids and ARIA, compared state by state; 0 `createElement` (was 11), 2 listeners (7) — 2026-11-29, branch `feat/lit-analytics`
 - [x] T-0229 Follow-ups from the Lit conversions (maintainer, 2026-11-29): one `fill` from `texts.js` (the theme, menu and media picker copies, and `comment-text.js`'s, see F-0306; every `{N}` filled, as .NET's `string.Format` does), the code dialog's language search in `admin/md-languages.js` with unit tests, and no unread `data-pairs` on the theme editor — 2026-11-29, branch `refactor/frontend-follow-ups`
+- [x] T-0230 The analytics page's script texts in `AdminScriptTextsTests` (after T-0228): the update line's and the loading section's on the page, the per-day dialog's and the tabs' in the report — 2026-11-29, branch `test/analytics-texts`
 
 ## Findings
 
