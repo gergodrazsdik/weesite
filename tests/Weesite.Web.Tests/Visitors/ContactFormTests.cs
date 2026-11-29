@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Azure.Data.Tables;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -586,91 +585,6 @@ internal sealed partial class ContactFormTests
         await Assert.That(second).Contains("Sender 50").And.Contains("Sender 54").And.DoesNotContain("Sender 49");
         await Assert.That(past).Contains("Sender 54").And.DoesNotContain("Sender 49");
         await Assert.That(second).Contains("<span class=\"visually-hidden\">, </span>27<span class=\"visually-hidden\"> unread</span>");
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task The_table_store_reads_a_page_of_messages_across_months()
-    {
-        // F-0225: a page reads the keys of all and only its own messages whole, newest first.
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var store = new TableMessageStore(new TableServiceClient(azurite.GetConnectionString()));
-        var now = new DateTimeOffset(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
-        var sent = Enumerable.Range(0, 7)
-            .Select(i => now.AddDays(-12 * i))
-            .Select((at, i) => new ContactMessage(ContactMessage.NewId(at), $"Sender {i}", "s@example.org", $"Message {i}.", at, Read: i % 3 == 0, Unverified: false))
-            .ToList();
-        foreach (var message in sent.AsEnumerable().Reverse())
-        {
-            await store.AddAsync(message, CancellationToken.None);
-        }
-
-        var page = await store.ListAsync(2, 3, CancellationToken.None);
-        var all = await store.ListAsync(0, 50, CancellationToken.None);
-        var beyond = await store.ListAsync(10, 3, CancellationToken.None);
-
-        await Assert.That(page.Messages.Select(m => m.Name)).IsEquivalentTo(["Sender 2", "Sender 3", "Sender 4"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(page.Messages[1]).IsEqualTo(sent[3]);
-        await Assert.That(page.Total).IsEqualTo(7);
-        await Assert.That(page.Unread).IsEqualTo(4);
-        await Assert.That(all.Messages).IsEquivalentTo(sent, TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(beyond.Messages).IsEmpty();
-        await Assert.That(await store.CountUnreadAsync(CancellationToken.None)).IsEqualTo(4);
-
-        // The kept unread count follows this replica's changes.
-        await store.MarkReadAsync(sent[1].Id, CancellationToken.None);
-        await Assert.That(await store.CountUnreadAsync(CancellationToken.None)).IsEqualTo(3);
-        await Assert.That(await store.DeleteReadAsync(CancellationToken.None)).IsEqualTo(4);
-        await Assert.That((await store.ListAsync(0, 50, CancellationToken.None)).Total).IsEqualTo(3);
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task The_table_stores_keep_messages_and_digest_state()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var tables = new TableServiceClient(azurite.GetConnectionString());
-        var store = new TableMessageStore(tables);
-        var states = new TableDigestStateStore(tables);
-        var limits = new TableVisitorStore(tables);
-        var now = new DateTimeOffset(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
-        var lastMonth = now.AddMonths(-1);
-        var old = new ContactMessage(ContactMessage.NewId(lastMonth), "Old", "o@example.org", "Old.", lastMonth, Read: true, Unverified: false);
-        var fresh = new ContactMessage(ContactMessage.NewId(now), "New", "n@example.org", "New\nlines.", now, Read: false, Unverified: true);
-        await store.AddAsync(old, CancellationToken.None);
-        await store.AddAsync(fresh, CancellationToken.None);
-
-        var page = await store.ListAsync(0, 10, CancellationToken.None);
-        await Assert.That(page.Messages.Select(m => m.Name)).IsEquivalentTo(["New", "Old"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(page.Messages[0]).IsEqualTo(fresh);
-        await Assert.That(await store.CountUnreadAsync(CancellationToken.None)).IsEqualTo(1);
-        await Assert.That((await store.ReceivedAsync(lastMonth, now, CancellationToken.None)).Select(m => m.Name)).IsEquivalentTo(["New"]);
-        await Assert.That(await store.MarkReadAsync(fresh.Id, CancellationToken.None)).IsTrue();
-        await Assert.That(await store.MarkReadAsync(fresh.Id, CancellationToken.None)).IsFalse();
-        await Assert.That(await store.DeleteOlderThanAsync(now.AddDays(-1), CancellationToken.None)).IsEqualTo(1);
-        await Assert.That(await store.DeleteReadAsync(CancellationToken.None)).IsEqualTo(1);
-        await Assert.That(await store.DeleteAsync(fresh.Id, CancellationToken.None)).IsFalse();
-        await Assert.That(await store.GetAsync("not-an-id", CancellationToken.None)).IsNull();
-
-        // Two replicas read the same version: only the first write wins.
-        await Assert.That(await states.GetAsync("messages", CancellationToken.None)).IsNull();
-        var first = await states.TrySetAsync("messages", new DigestState(now, now, null), CancellationToken.None);
-        var second = await states.TrySetAsync("messages", new DigestState(now, now, null), CancellationToken.None);
-        var read = await states.GetAsync("messages", CancellationToken.None);
-        var next = await states.TrySetAsync("messages", new DigestState(now.AddHours(1), now.AddHours(1), read!.Version), CancellationToken.None);
-        var stale = await states.TrySetAsync("messages", new DigestState(now, now, read.Version), CancellationToken.None);
-
-        await Assert.That(first).IsNotNull();
-        await Assert.That(second).IsNull();
-        await Assert.That(read.Until).IsEqualTo(now);
-        await Assert.That(next).IsNotNull();
-        await Assert.That(stale).IsNull();
-
-        // The counters' clean-up leaves the state alone.
-        await limits.CleanUpAsync(DateOnly.FromDateTime(now.UtcDateTime.AddDays(10)), CancellationToken.None);
-        await Assert.That(await states.GetAsync("messages", CancellationToken.None)).IsNotNull();
     }
 
     // Forms sent at once: the minimum time has a test of its own.

@@ -326,29 +326,6 @@ internal sealed partial class ImportTests
     }
 
     [Test]
-    [Category("containers")]
-    public async Task Blob_staging_keeps_a_zip_until_it_is_deleted()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var staging = new BlobImportStaging(new Azure.Storage.Blobs.BlobServiceClient(azurite.GetConnectionString()), TimeProvider.System);
-        var zip = Zip(("weesite-backup.json", Manifest));
-
-        var id = await staging.SaveAsync(new MemoryStream(zip), CancellationToken.None);
-        await using (var stream = await staging.OpenAsync(id, CancellationToken.None))
-        {
-            using var copy = new MemoryStream();
-            await stream!.CopyToAsync(copy);
-            await Assert.That(stream.CanSeek).IsTrue();
-            await Assert.That(copy.ToArray()).IsEquivalentTo(zip);
-        }
-
-        await staging.DeleteAsync(id, CancellationToken.None);
-        await Assert.That(await staging.OpenAsync(id, CancellationToken.None)).IsNull();
-        await Assert.That(await staging.OpenAsync("../not-an-id", CancellationToken.None)).IsNull();
-    }
-
-    [Test]
     public async Task Imported_settings_show_what_they_change_and_are_written_only_when_ticked()
     {
         // T-0177: after a reset the site has no site.json, and a backup's used to be written

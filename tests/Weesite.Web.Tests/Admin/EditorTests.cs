@@ -1,5 +1,4 @@
 using System.Net;
-using Azure.Data.Tables;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
@@ -10,7 +9,7 @@ using Weesite.Web.Email;
 
 namespace Weesite.Web.Tests;
 
-/// <summary>The allowlist: the change rules, the editors and audit pages, and the Table Storage stores.</summary>
+/// <summary>The allowlist: the change rules and the editors and audit pages; the stores have contract tests of their own (EditorStoreTests, AuditLogTests).</summary>
 [ClassDataSource<SharedSite>(Shared = SharedType.PerTestSession)]
 internal sealed partial class EditorTests(SharedSite shared)
 {
@@ -231,57 +230,6 @@ internal sealed partial class EditorTests(SharedSite shared)
         using var response = await client.PostAsync(new Uri("/admin/editors", UriKind.Relative), form);
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task Table_stores_keep_editors_and_audit_entries()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var tables = new TableServiceClient(azurite.GetConnectionString());
-        var store = new TableEditorStore(tables);
-        var audit = new TableAuditLog(tables, TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<TableAuditLog>.Instance);
-
-        await store.SetAsync(new Editor("Writer#1@example.com", EditorRole.Author, "boss@example.com", DateTimeOffset.UtcNow), CancellationToken.None);
-        await store.SetAsync(new Editor("writer#1@EXAMPLE.com", EditorRole.Admin, "boss@example.com", DateTimeOffset.UtcNow), CancellationToken.None);
-        // F-0248: an entry records what has happened, so a closed tab (a cancelled request) doesn't stop it.
-        using var closed = new CancellationTokenSource();
-        await closed.CancelAsync();
-        await audit.WriteAsync(new AuditEntry(DateTimeOffset.UtcNow.AddMinutes(-1), "boss@example.com", "first"), closed.Token);
-        await audit.WriteAsync(new AuditEntry(DateTimeOffset.UtcNow, "boss@example.com", "second"), CancellationToken.None);
-
-        var editors = await store.ListAsync(CancellationToken.None);
-        await Assert.That(editors.Count).IsEqualTo(1);
-        await Assert.That(editors[0].Role).IsEqualTo(EditorRole.Admin);
-        await Assert.That((await audit.LatestAsync(10, CancellationToken.None)).Select(e => e.Action))
-            .IsEquivalentTo(["second", "first"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(await store.RemoveAsync("WRITER#1@example.com", CancellationToken.None)).IsTrue();
-        await Assert.That(await store.RemoveAsync("writer#1@example.com", CancellationToken.None)).IsFalse();
-
-        // Ended sessions sit beside the editors without being listed as one.
-        var ended = new DateTimeOffset(2026, 11, 14, 12, 0, 0, TimeSpan.Zero);
-        await Assert.That(await store.FindSessionsEndedAsync("writer#1@example.com", CancellationToken.None)).IsNull();
-        await store.EndSessionsAsync("Writer#1@example.com", ended, CancellationToken.None);
-        await Assert.That(await store.FindSessionsEndedAsync("WRITER#1@example.com", CancellationToken.None)).IsEqualTo(ended);
-        await Assert.That(await store.ListAsync(CancellationToken.None)).IsEmpty();
-
-        // A range across months, newest first, without what's outside it.
-        var march = new DateTimeOffset(2025, 3, 31, 23, 0, 0, TimeSpan.Zero);
-        await audit.WriteAsync(new AuditEntry(march, "boss@example.com", "march"), CancellationToken.None);
-        await audit.WriteAsync(new AuditEntry(march.AddHours(2), "boss@example.com", "april"), CancellationToken.None);
-        await audit.WriteAsync(new AuditEntry(march.AddDays(31), "boss@example.com", "may"), CancellationToken.None);
-        var range = new List<string>();
-        await foreach (var entry in audit.ReadAsync(march.AddHours(-1), march.AddDays(30), CancellationToken.None))
-        {
-            range.Add(entry.Action);
-        }
-
-        await Assert.That(range).IsEquivalentTo(["april", "march"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-
-        // The reset's "Audit log" (T-0167): every entry, across months.
-        await Assert.That(await audit.ClearAsync(CancellationToken.None)).IsEqualTo(5);
-        await Assert.That(await audit.LatestAsync(10, CancellationToken.None)).IsEmpty();
     }
 
     // Records what it sends, or fails like a server that can't be reached.
