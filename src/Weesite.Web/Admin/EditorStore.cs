@@ -69,7 +69,8 @@ internal sealed class MemoryEditorStore : IEditorStore
     public Task SetAsync(Editor editor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(editor);
-        _editors[ConfiguredAdmins.Normalize(editor.Email)] = editor;
+        // Without the spaces around the address, as the table store keeps it.
+        _editors[ConfiguredAdmins.Normalize(editor.Email)] = editor with { Email = editor.Email.Trim() };
         return Task.CompletedTask;
     }
 

@@ -287,7 +287,13 @@ internal sealed class MemoryOAuthStore(TimeProvider time) : IOAuthStore
     public Task SaveUploadAsync(MediaUploadTicket ticket, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(ticket);
-        _uploads[ticket.Hash] = ticket;
+
+        // Added, never put over another, as the table store does.
+        if (!_uploads.TryAdd(ticket.Hash, ticket))
+        {
+            throw new InvalidOperationException("An upload address with this hash exists.");
+        }
+
         return Task.CompletedTask;
     }
 
@@ -354,7 +360,13 @@ internal sealed class MemoryOAuthStore(TimeProvider time) : IOAuthStore
     public Task SaveCodeAsync(AuthorizationCode code, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(code);
-        _codes[code.Hash] = code;
+
+        // Added, never put over another, as the table store does.
+        if (!_codes.TryAdd(code.Hash, code))
+        {
+            throw new InvalidOperationException("A code with this hash exists.");
+        }
+
         return Task.CompletedTask;
     }
 

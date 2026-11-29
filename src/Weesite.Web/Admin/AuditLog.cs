@@ -54,7 +54,9 @@ internal sealed class MemoryAuditLog : IAuditLog
 
     /// <inheritdoc />
     public Task<IReadOnlyList<AuditEntry>> LatestAsync(int count, CancellationToken cancellationToken) =>
-        Task.FromResult<IReadOnlyList<AuditEntry>>([.. _entries.Reverse().Take(count)]);
+        // By time, as the table's row keys sort, not as written: two requests can finish out of
+        // order. Entries at the same time keep the last written first.
+        Task.FromResult<IReadOnlyList<AuditEntry>>([.. _entries.Reverse().OrderByDescending(e => e.At).Take(count)]);
 
     /// <inheritdoc />
     public IAsyncEnumerable<AuditEntry> ReadAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken) =>

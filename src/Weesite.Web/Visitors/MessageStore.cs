@@ -123,7 +123,11 @@ internal sealed class MemoryMessageStore : IMessageStore
         ArgumentNullException.ThrowIfNull(message);
         lock (_lock)
         {
-            _messages[message.Id] = message;
+            // Added, never put over another, as the table store does.
+            if (!_messages.TryAdd(message.Id, message))
+            {
+                throw new InvalidOperationException("A message with this ID exists.");
+            }
         }
 
         return Task.CompletedTask;

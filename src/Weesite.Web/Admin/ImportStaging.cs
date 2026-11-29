@@ -110,24 +110,33 @@ internal sealed class BlobImportStaging(BlobServiceClient blobs, TimeProvider ti
     }
 }
 
-/// <summary>Staged imports in memory: content from files (tests).</summary>
-internal sealed class MemoryImportStaging : IImportStaging
+/// <summary>Staged imports in memory: content from files (tests); ones older than a day are deleted on the next upload, as in Blob Storage.</summary>
+/// <param name="time">The clock, for the uploads' ages.</param>
+internal sealed class MemoryImportStaging(TimeProvider time) : IImportStaging
 {
-    private readonly ConcurrentDictionary<string, byte[]> _zips = new();
+    private readonly ConcurrentDictionary<string, (byte[] Zip, DateTimeOffset At)> _zips = new();
 
     /// <inheritdoc />
     public async Task<string> SaveAsync(Stream content, CancellationToken cancellationToken)
     {
+        foreach (var (id, (_, at)) in _zips)
+        {
+            if (at < time.GetUtcNow().AddDays(-1))
+            {
+                _zips.TryRemove(id, out _);
+            }
+        }
+
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
-        var id = ImportIds.New();
-        _zips[id] = buffer.ToArray();
-        return id;
+        var saved = ImportIds.New();
+        _zips[saved] = (buffer.ToArray(), time.GetUtcNow());
+        return saved;
     }
 
     /// <inheritdoc />
     public Task<Stream?> OpenAsync(string id, CancellationToken cancellationToken) =>
-        Task.FromResult<Stream?>(_zips.TryGetValue(id, out var zip) ? new MemoryStream(zip, writable: false) : null);
+        Task.FromResult<Stream?>(_zips.TryGetValue(id, out var staged) ? new MemoryStream(staged.Zip, writable: false) : null);
 
     /// <inheritdoc />
     public Task DeleteAsync(string id, CancellationToken cancellationToken)
