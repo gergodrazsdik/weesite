@@ -78,7 +78,7 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         var imports = JsonElement.Parse(map.Json).GetProperty("imports");
 
         await Assert.That(map.PreloadsOf("comments.js")).IsEquivalentTo(
-            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/status.js").GetString(), imports.GetProperty("/stored.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
+            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/status.js").GetString(), imports.GetProperty("/stored.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/texts.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         // The editor in Lit (T-0228): its modules, the dialog controller and Lit, each once.
         string[] editor = ["/admin/dialog-controller.js", "/admin/md-autosave.js", "/admin/md-code-dialog.js", "/admin/md-edits.js", "/admin/md-toolbar.js", "/admin/scroll-sync.js", "/stored.js", "/texts.js", "lit", "lit-html", "lit/directives/live.js"];
@@ -89,11 +89,11 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         }
 
         await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).Contains(imports.GetProperty("lit").GetString()!)
-            .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/menu-rows.js").GetString()!);
+            .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/menu-rows.js").GetString()!).And.Contains(imports.GetProperty("/texts.js").GetString()!);
         await Assert.That(map.PreloadsOf("admin/ws-theme-editor.js")).Contains(imports.GetProperty("lit").GetString()!)
-            .And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!).And.Contains(imports.GetProperty("/admin/theme-colours.js").GetString()!);
+            .And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!).And.Contains(imports.GetProperty("/admin/theme-colours.js").GetString()!).And.Contains(imports.GetProperty("/texts.js").GetString()!);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
-            .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
+            .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!).And.Contains(imports.GetProperty("/texts.js").GetString()!);
         // The editor's form imports its tag input, a Lit component (T-0228).
         await Assert.That(map.PreloadsOf("admin/editor-form.js")).Contains(imports.GetProperty("/admin/ws-tag-input.js").GetString()!)
             .And.Contains(imports.GetProperty("lit").GetString()!).And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!);

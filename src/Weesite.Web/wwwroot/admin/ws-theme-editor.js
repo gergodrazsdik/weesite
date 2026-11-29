@@ -14,10 +14,9 @@
 import { LitElement, html, nothing, render } from "lit";
 import { live } from "lit/directives/live.js";
 import { colourOf, contrast, minimumText, pickerColour, ratioText } from "./theme-colours.js";
+import { fill } from "../texts.js";
 
 const MODES = ["light", "dark"];
-
-const format = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
 // A text with {0}, {1} standing for parts, as the parts to render: "Body text with {0} and {1}."
 // around a link and a code.
@@ -78,7 +77,7 @@ class WsThemeEditor extends LitElement {
 
   // A text from the element's data attributes, its {0}, {1} filled with the values.
   text(name, ...values) {
-    return format(this.dataset[name], ...values);
+    return fill(this.dataset[name], ...values);
   }
 
   // A colour typed in a field: its picker follows while it's a colour, or the default when it's emptied.

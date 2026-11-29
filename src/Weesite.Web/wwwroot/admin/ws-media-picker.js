@@ -22,6 +22,7 @@ import { LitElement, html, nothing, render } from "lit";
 import { live } from "lit/directives/live.js";
 import { DialogController } from "./dialog-controller.js";
 import { acceptDrops, preview } from "./files.js";
+import { fill as format } from "../texts.js";
 
 // How many stored files the dialog shows before Show more (T-0131).
 const PAGE = 48;
@@ -48,8 +49,6 @@ const shownNames = (items) => {
     }),
   );
 };
-
-const format = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
 class WsMediaPicker extends LitElement {
   static properties = {

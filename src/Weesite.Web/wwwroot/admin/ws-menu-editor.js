@@ -13,8 +13,7 @@
 // puts them in the state's order, as it renders the nodes it's given.
 import { LitElement, html, nothing, render } from "lit";
 import { addressField, dropIndex, hasItem, moved, nextItem, previewLabels } from "./menu-rows.js";
-
-const format = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
+import { fill } from "../texts.js";
 
 // A row's fields as values, for menu-rows.js.
 const valuesOf = ({ fields }) => ({
@@ -72,7 +71,7 @@ class WsMenuEditor extends LitElement {
 
   // A text from the element's data attributes, its {0}, {1} filled with the values.
   text(name, ...values) {
-    return format(this.dataset[name], ...values);
+    return fill(this.dataset[name], ...values);
   }
 
   // A row: its elements, found once, and what was typed in its address before a target was chosen.

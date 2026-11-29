@@ -3,8 +3,9 @@
 // Pure functions, no DOM, so `node --test` checks them (tests/scripts/); comments.js and
 // comment-parts.js build the page from them.
 
-// A text from the element's data attributes with {0}, {1}… filled in.
-export const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, value ?? ""), template ?? "");
+// A text from the element's data attributes with {0}, {1}… filled in: texts.js's, which the
+// comments import from here.
+export { fill } from "./texts.js";
 
 // The most a quote may take of the comment box: a third of its limit, so a reply fits (F-0250).
 export const quoteMax = (box) => Math.floor((box.maxLength > 0 ? box.maxLength : 1000) / 3);
