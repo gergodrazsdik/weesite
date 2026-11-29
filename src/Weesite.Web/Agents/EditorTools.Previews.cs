@@ -57,39 +57,65 @@ internal sealed partial class EditorTools
 
     /// <summary>Lists an item's stored versions.</summary>
     /// <param name="path">Its path.</param>
+    /// <param name="changes">Whether to list the saves of its pending changes instead (T-0233).</param>
     /// <param name="cancellationToken">Cancels the listing.</param>
     /// <returns>Newest first.</returns>
     [McpServerTool(Name = "list_versions", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("List a post's or page's stored versions, newest first: each version's ID, when it was saved (UTC) and whether it's the current one. Every save, in /admin or by an app, keeps one. Use get_version_diff to see what changed.")]
+    [Description("List a post's or page's stored versions, newest first: each version's ID, when it was saved (UTC) and whether it's the current one. Every save, in /admin or by an app, keeps one. Use get_version_diff to see what changed. These are the published versions; with changes: true, the saves of the changes that wait to be published instead.")]
     public async Task<IReadOnlyList<EditorVersion>> ListVersionsAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
-        CancellationToken cancellationToken)
+        [Description("True for the saves of the item's changes that wait to be published, rather than its published versions.")] bool changes = false,
+        CancellationToken cancellationToken = default)
     {
         var stored = await OpenAsync(path, cancellationToken);
-        return [.. (await editor.RevisionsAsync(stored.Path, cancellationToken)).Select(r =>
+        var versions = changes ? await editor.PendingRevisionsAsync(stored.Path, cancellationToken) : await editor.RevisionsAsync(stored.Path, cancellationToken);
+        return [.. versions.Select(r =>
             new EditorVersion(r.VersionId, r.SavedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture), r.IsCurrent))];
     }
 
     /// <summary>Compares two versions of an item.</summary>
     /// <param name="path">Its path.</param>
-    /// <param name="from">The older version.</param>
+    /// <param name="from">The older version, or <c>published</c> for the published version against the pending changes.</param>
     /// <param name="to">The newer version; the current one when left out.</param>
+    /// <param name="changes">Whether the versions are of its pending changes (T-0233).</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The changed lines with three around each.</returns>
     [McpServerTool(Name = "get_version_diff", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Show what changed in a post or page between two versions from list_versions: the changed lines of the whole file (front matter and text) with three unchanged lines around each, as a unified diff: '+ ' added, '- ' removed, '  ' unchanged, '…' for lines left out. Leave out 'to' to compare with the current version.")]
+    [Description("Show what changed in a post or page between two versions from list_versions: the changed lines of the whole file (front matter and text) with three unchanged lines around each, as a unified diff: '+ ' added, '- ' removed, '  ' unchanged, '…' for lines left out. Leave out 'to' to compare with the current version. For an item whose changes wait to be published, from: \"published\" compares the published version with those changes, and changes: true takes the IDs of their saves (list_versions with changes: true), compared with their latest unless 'to' says otherwise.")]
     public async Task<string> GetVersionDiffAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
-        [Description("The older version's ID, from list_versions.")] string from,
+        [Description("The older version's ID, from list_versions; or \"published\" for the published version, against the changes that wait.")] string from,
         [Description("The newer version's ID; leave it out for the current version.")] string? to = null,
+        [Description("True when the IDs are of the saves of the changes that wait (list_versions with changes: true).")] bool changes = false,
         CancellationToken cancellationToken = default)
     {
         var stored = await OpenAsync(path, cancellationToken);
-        var before = await editor.OpenRevisionAsync(stored.Path, from, cancellationToken)
-            ?? throw new McpException($"No version {from} of {path}: take an ID from list_versions.");
-        var after = string.IsNullOrWhiteSpace(to)
-            ? stored.Draft
-            : await editor.OpenRevisionAsync(stored.Path, to, cancellationToken) ?? throw new McpException($"No version {to} of {path}: take an ID from list_versions.");
+        ContentDraft before;
+        ContentDraft after;
+        if (from == "published")
+        {
+            // The published version against the changes that wait (T-0233).
+            var waiting = await OpenForEditingAsync(path, cancellationToken);
+            if (!waiting.Pending)
+            {
+                throw new McpException($"{path} has no changes waiting to be published: there's nothing to compare the published version with.");
+            }
+
+            (before, after) = (stored.Draft, waiting.Draft);
+        }
+        else
+        {
+            // The changes' saves compare with their latest save; the published versions with the item.
+            var latest = changes
+                ? (await OpenForEditingAsync(path, cancellationToken)) is { Pending: true } waiting ? waiting.Draft : throw new McpException($"{path} has no changes waiting to be published.")
+                : stored.Draft;
+            before = await editor.OpenRevisionAsync(stored.Path, from, changes, cancellationToken)
+                ?? throw new McpException($"No version {from} of {path}: take an ID from list_versions{(changes ? " with changes: true" : "")}.");
+            after = string.IsNullOrWhiteSpace(to)
+                ? latest
+                : await editor.OpenRevisionAsync(stored.Path, to, changes, cancellationToken) ?? throw new McpException($"No version {to} of {path}: take an ID from list_versions{(changes ? " with changes: true" : "")}.");
+        }
+
         var lines = LineDiff.Compare(before.ToMarkdown(), after.ToMarkdown())
             ?? throw new McpException($"The versions are longer than {LineDiff.MaxLines} lines, too long to compare here; compare them on the item's versions page.");
         return lines.All(l => l.Kind == DiffKind.Same) ? "The two versions are the same." : LineDiff.Text(LineDiff.Around(lines, 3));

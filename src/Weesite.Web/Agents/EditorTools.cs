@@ -74,6 +74,9 @@ internal sealed partial class EditorTools(
         "This app may edit but not publish: it can't change any item's status or publish an item's pending changes. Publish, schedule, unpublish or archive in /admin, or connect the app again and allow publishing.";
 
     // A public item's changes, saved but not public (ADR 0013).
+    internal const string PublishedNote =
+        "This is the published version, as visitors see it; changes to it wait to be published. Save those at the version get_item gives without published: true, not at this one. get_version_diff with from: \"published\" shows what they change.";
+
     internal const string PendingNote =
         "The item is public, so these changes wait: visitors see the public version until the changes are published (publish_changes, for an app allowed to publish, or in /admin) or discarded (discard_changes). get_item reads them; create_preview_link shows them.";
 

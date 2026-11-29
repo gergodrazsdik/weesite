@@ -162,14 +162,25 @@ internal sealed partial class EditorTools
 
     /// <summary>Gets a post or page as stored.</summary>
     /// <param name="path">Its path, from list_items.</param>
+    /// <param name="published">Whether to get the published version rather than the changes that wait (T-0233).</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The file and its version.</returns>
     [McpServerTool(Name = "get_item", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Get a post or page as stored: its front matter (title, slug, status, dates, tags, summary, image) and Markdown text, with the version to give back when saving it. Takes the path from list_items. For a public item with changes that wait to be published, it gives those changes (pendingChanges: true) and their version; visitors still see the public version.")]
+    [Description("Get a post or page as stored: its front matter (title, slug, status, dates, tags, summary, image) and Markdown text, with the version to give back when saving it. Takes the path from list_items. For a public item with changes that wait to be published, it gives those changes (pendingChanges: true) and their version; visitors still see the public version, which published: true gives, to read or compare.")]
     public async Task<EditorDocument> GetItemAsync(
         [Description("The item's path from list_items, such as posts/hello-world.md.")] string path,
-        CancellationToken cancellationToken)
+        [Description("True for the published version of an item whose changes wait, as visitors see it; only to read it: save the changes at the version get_item gives without it.")] bool published = false,
+        CancellationToken cancellationToken = default)
     {
+        // The published version, to read beside the changes (T-0233): its version isn't one to
+        // save at while they wait, as a save goes into them.
+        if (published)
+        {
+            var stored = await OpenAsync(path, cancellationToken);
+            var waiting = content.Current.PendingOf(stored.Path) is not null;
+            return new EditorDocument(stored.Path, stored.ETag, stored.Draft.ToMarkdown(), waiting, waiting ? PublishedNote : null);
+        }
+
         // What the editor opens: a public item's pending changes, when it has some (ADR 0013).
         var opened = await OpenForEditingAsync(path, cancellationToken);
         return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown(), opened.Pending, opened.Pending ? PendingNote : null);

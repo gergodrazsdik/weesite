@@ -22,6 +22,35 @@ internal sealed class McpPendingChangesTests
     private static readonly string[] NotesTag = ["notes"];
 
     [Test]
+    public async Task An_app_reads_the_published_version_and_compares_the_changes_with_it()
+    {
+        // T-0233: while changes wait, the published version is there to read and compare.
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, choice: "edit");
+        var opened = await GetAsync(mcp, Path);
+        var none = await mcp.CallToolAsync("get_version_diff", new Dictionary<string, object?> { ["path"] = Path, ["from"] = "published" });
+        await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition);
+
+        var published = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = Path, ["published"] = true }));
+        var diff = McpEditorTests.Text(await mcp.CallToolAsync("get_version_diff", new Dictionary<string, object?> { ["path"] = Path, ["from"] = "published" }));
+        var saves = Json(await mcp.CallToolAsync("list_versions", new Dictionary<string, object?> { ["path"] = Path, ["changes"] = true }));
+        var unknown = await mcp.CallToolAsync("get_version_diff", new Dictionary<string, object?> { ["path"] = Path, ["from"] = "v1", ["changes"] = true });
+
+        await Assert.That(none.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(none)).Contains("has no changes waiting to be published");
+        await Assert.That(published.GetProperty("markdown").GetString()).DoesNotContain(Addition);
+        await Assert.That(published.GetProperty("version").GetString()).IsEqualTo(opened.Version);
+        await Assert.That(published.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(published.GetProperty("note").GetString()).IsEqualTo(EditorTools.PublishedNote);
+        await Assert.That(diff).Contains("+ " + Addition);
+        // The test site's file store keeps no versions; Azure's lists the changes' saves.
+        await Assert.That(saves.GetArrayLength()).IsEqualTo(0);
+        await Assert.That(unknown.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(unknown)).Contains("take an ID from list_versions with changes: true");
+    }
+
+    [Test]
     public async Task An_apps_saves_of_a_public_item_wait_until_publish_changes_publishes_them()
     {
         using var copy = new SiteCopy();

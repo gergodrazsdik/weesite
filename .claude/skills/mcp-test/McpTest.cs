@@ -593,6 +593,25 @@ internal sealed class Runner(Options options)
                 && Value(text, "markdown")?.Contains($"\nslug: {Slug}-renamed\n", StringComparison.Ordinal) == true;
             return (ok, ok ? "the renamed slug, at the changes' version" : First(text), status);
         });
+        // T-0233: the published version beside the changes, the changes against it, and their saves.
+        await StepAsync(G, "get_item published: true gives the published Slug", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "get_item", new JsonObject { ["path"] = path, ["published"] = true }, _access);
+            var ok = !isError && Value(text, "markdown")?.Contains($"\nslug: {Slug}\n", StringComparison.Ordinal) == true && Value(text, "version") != version;
+            return (ok, ok ? "the published slug, at its own version" : First(text), status);
+        });
+        await StepAsync(G, "get_version_diff from published shows the renamed Slug", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "get_version_diff", new JsonObject { ["path"] = path, ["from"] = "published" }, _access);
+            var ok = !isError && text.Contains($"+ slug: {Slug}-renamed", StringComparison.Ordinal) && text.Contains($"- slug: {Slug}", StringComparison.Ordinal);
+            return (ok, ok ? "- the published slug, + the renamed one" : First(text), status);
+        });
+        await StepAsync(G, "list_versions changes: true lists the changes' saves", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "list_versions", new JsonObject { ["path"] = path, ["changes"] = true }, _access);
+            var saves = isError ? 0 : JsonNode.Parse(text)?.AsArray().Count ?? 0;
+            return (!isError && saves >= 1, $"{saves} saves", status);
+        });
         await StepAsync(G, "publish_changes at an old version is refused", async () =>
         {
             var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = path, ["version"] = "\"0x8D000000000000\"" }, _access);
