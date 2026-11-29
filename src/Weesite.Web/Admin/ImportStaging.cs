@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using Azure;
 using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
 
 namespace Weesite.Web.Admin;
 
@@ -49,22 +51,32 @@ internal static class ImportIds
 /// <summary>Staged imports in the private <c>imports</c> Blob container; ones older than a day are deleted on the next upload.</summary>
 internal sealed class BlobImportStaging(BlobServiceClient blobs, TimeProvider time) : IImportStaging
 {
+    // When the app wrote an upload, by its own clock (F-0293); uploads from before have only LastModified.
+    private const string WrittenKey = "written";
+
     private BlobContainerClient Container => blobs.GetBlobContainerClient("imports");
 
     /// <inheritdoc />
     public async Task<string> SaveAsync(Stream content, CancellationToken cancellationToken)
     {
         await Container.CreateIfNotExistsAsync(cancellationToken: cancellationToken);
-        await foreach (var old in Container.GetBlobsAsync(cancellationToken: cancellationToken))
+        await foreach (var old in Container.GetBlobsAsync(BlobTraits.Metadata, BlobStates.None, prefix: null, cancellationToken))
         {
-            if (old.Properties.LastModified < time.GetUtcNow().AddDays(-1))
+            if (StagedBlobs.WrittenAt(old, WrittenKey) < time.GetUtcNow().AddDays(-1))
             {
                 await Container.DeleteBlobIfExistsAsync(old.Name, cancellationToken: cancellationToken);
             }
         }
 
         var id = ImportIds.New();
-        await Container.GetBlobClient($"{id}.zip").UploadAsync(content, overwrite: false, cancellationToken);
+        await Container.GetBlobClient($"{id}.zip").UploadAsync(
+            content,
+            new BlobUploadOptions
+            {
+                Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All },
+                Metadata = new Dictionary<string, string> { [WrittenKey] = StagedBlobs.Stamp(time) },
+            },
+            cancellationToken);
         return id;
     }
 

@@ -168,7 +168,8 @@ internal sealed partial class EditorTools(
             case ContentInvalid invalid:
                 throw new McpException(invalid.Message);
             default:
-                throw new McpException("The item wasn't saved.");
+                // SaveOutcome is closed: a new case must be handled above, not reach here (F-0296).
+                throw new System.Diagnostics.UnreachableException($"An unknown save outcome for {path ?? "a new item"}.");
         }
     }
 
@@ -180,7 +181,7 @@ internal sealed partial class EditorTools(
         if (catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == saved.Path) is { } item)
         {
             // A special page Site settings don't place is published but has no address, not "/" (F-0233).
-            return Seo.ContentUrls.PathOf(item) is { Length: > 0 } path
+            return ContentUrls.PathOf(item) is { Length: > 0 } path
                 ? new EditorSaved(saved.Path, saved.ETag, StatusOf(item), urls.Absolute(request, path), null, saved.Unchanged)
                 : new EditorSaved(saved.Path, saved.ETag, StatusOf(item), null, urls.Absolute(request, PreviewUrls.Of(item)), saved.Unchanged, NotPlaced);
         }

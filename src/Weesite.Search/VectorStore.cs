@@ -7,6 +7,7 @@ using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Weesite.Content;
 
 namespace Weesite.Search;
@@ -105,6 +106,9 @@ public sealed partial class BlobVectorStore(BlobServiceClient blobs, ILogger<Blo
     /// <summary>The private Blob container the vectors are in; a site reset deletes it (T-0207).</summary>
     public const string ContainerName = "index";
 
+    // None given, nothing logged (F-0298): no check at each use.
+    private readonly ILogger _logger = logger ?? NullLogger<BlobVectorStore>.Instance;
+
     // Downloads at once while loading: a reload reads only the files that changed, but the first
     // load reads them all.
     private const int Downloads = 8;
@@ -152,10 +156,7 @@ public sealed partial class BlobVectorStore(BlobServiceClient blobs, ILogger<Blo
             catch (Exception ex) when (ex is JsonException or FormatException)
             {
                 _read.TryRemove(blob.Name, out _);
-                if (logger is not null)
-                {
-                    LogUnreadable(logger, blob.Name, ex);
-                }
+                LogUnreadable(_logger, blob.Name, ex);
             }
         });
 

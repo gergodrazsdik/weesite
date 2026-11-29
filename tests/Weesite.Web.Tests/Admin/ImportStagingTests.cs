@@ -56,7 +56,10 @@ internal abstract class ImportStagingContract
     public async Task Uploads_a_day_old_go_at_the_next_upload()
     {
         // An admin who uploads a backup and never applies it leaves it behind: it doesn't stay.
+        // The app's clock a month behind Blob Storage's: an upload's age counts by the app's clock,
+        // as the day it's compared with does (F-0293).
         var clock = new TestClock();
+        clock.Advance(TimeSpan.FromDays(-30));
         var staging = await CreateAsync(clock);
         using var old = new MemoryStream(Zip);
         using var recent = new MemoryStream(Zip);

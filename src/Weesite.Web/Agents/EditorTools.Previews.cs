@@ -4,6 +4,7 @@ using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using Weesite.Content;
 using Weesite.Web.Admin;
+using Weesite.Web.Seo;
 
 namespace Weesite.Web.Agents;
 
@@ -37,7 +38,7 @@ internal sealed partial class EditorTools
             throw new McpException("This item is archived: it has no preview. Bring it back as a draft in /admin first.");
         }
 
-        if (!catalog.Unpublished.Contains(item) && Seo.ContentUrls.PathOf(item) is { Length: > 0 } address)
+        if (!catalog.Unpublished.Contains(item) && ContentUrls.PathOf(item) is { Length: > 0 } address)
         {
             return new EditorPreviewLink(urls.Absolute(request, address), null, "The item is public: this is its address.");
         }

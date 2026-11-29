@@ -55,12 +55,16 @@ internal static class UploadTargetIds
 /// Staged uploads in the private <c>uploads</c> Blob container, which the app creates: one blob per
 /// target, written only if it doesn't exist, emptied and marked once used, and deleted by the sweep.
 /// </summary>
-internal sealed class BlobUploadStaging(BlobServiceClient blobs) : IUploadStaging
+internal sealed class BlobUploadStaging(BlobServiceClient blobs, TimeProvider time) : IUploadStaging
 {
     /// <summary>The container's name.</summary>
     public const string ContainerName = "uploads";
 
     private const string UsedKey = "used";
+
+    // When the app wrote a blob, by its own clock (F-0293): the sweep's times are the app's, and Blob
+    // Storage's LastModified is its own clock's. Blobs from before have only LastModified.
+    private const string WrittenKey = "written";
 
     private int _created;
 
@@ -80,7 +84,7 @@ internal sealed class BlobUploadStaging(BlobServiceClient blobs) : IUploadStagin
             // If-None-Match: * makes the write once, whichever replica takes it.
             await Container.GetBlobClient(targetId).UploadAsync(
                 BinaryData.FromBytes(data),
-                new BlobUploadOptions { Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All } },
+                new BlobUploadOptions { Conditions = new BlobRequestConditions { IfNoneMatch = ETag.All }, Metadata = Written() },
                 cancellationToken);
             return true;
         }
@@ -116,7 +120,7 @@ internal sealed class BlobUploadStaging(BlobServiceClient blobs) : IUploadStagin
         {
             await Container.GetBlobClient(targetId).UploadAsync(
                 BinaryData.Empty,
-                new BlobUploadOptions { Metadata = new Dictionary<string, string> { [UsedKey] = "true" } },
+                new BlobUploadOptions { Metadata = new Dictionary<string, string>(Written()) { [UsedKey] = "true" } },
                 cancellationToken);
         }
     }
@@ -129,14 +133,16 @@ internal sealed class BlobUploadStaging(BlobServiceClient blobs) : IUploadStagin
             return;
         }
 
-        await foreach (var blob in Container.GetBlobsAsync(cancellationToken: cancellationToken))
+        await foreach (var blob in Container.GetBlobsAsync(BlobTraits.Metadata, BlobStates.None, prefix: null, cancellationToken))
         {
-            if (blob.Properties.LastModified < before)
+            if (StagedBlobs.WrittenAt(blob, WrittenKey) < before)
             {
                 await Container.DeleteBlobIfExistsAsync(blob.Name, cancellationToken: cancellationToken);
             }
         }
     }
+
+    private Dictionary<string, string> Written() => new() { [WrittenKey] = StagedBlobs.Stamp(time) };
 
     private async Task CreateAsync(CancellationToken cancellationToken)
     {

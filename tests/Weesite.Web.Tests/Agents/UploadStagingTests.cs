@@ -64,14 +64,16 @@ internal abstract class UploadStagingContract
     [Test]
     public async Task The_sweep_deletes_what_was_staged_before_the_time_it_is_given()
     {
+        // The app's clock a month ahead of Blob Storage's: what was written counts by the app's
+        // clock, as the sweep's times do (F-0293).
         var clock = new TestClock();
+        clock.Advance(TimeSpan.FromDays(30));
         var staging = await CreateAsync(clock);
         var used = new string('u', 43);
         await staging.TryWriteAsync(Target, Notes, CancellationToken.None);
         await staging.TryWriteAsync(used, Notes, CancellationToken.None);
         await staging.MarkUsedAsync(used, CancellationToken.None);
 
-        // Blob Storage dates a write by its own clock: the sweep's times are near the real one.
         await staging.SweepAsync(clock.GetUtcNow().AddMinutes(-5), CancellationToken.None);
         var keptNew = await staging.ReadAsync(Target, CancellationToken.None);
         var keptUsed = await staging.ReadAsync(used, CancellationToken.None);
@@ -105,7 +107,7 @@ internal sealed class BlobUploadStagingTests(ContractStorage storage) : UploadSt
     protected override async Task<IUploadStaging> CreateAsync(TimeProvider clock)
     {
         await storage.EmptyAsync();
-        return new BlobUploadStaging(storage.Blobs);
+        return new BlobUploadStaging(storage.Blobs, clock);
     }
 
     [Test]
@@ -113,7 +115,7 @@ internal sealed class BlobUploadStagingTests(ContractStorage storage) : UploadSt
     {
         // T-0202: the retry may reach another replica than the transfer.
         var one = await CreateAsync(TimeProvider.System);
-        var other = new BlobUploadStaging(storage.Blobs);
+        var other = new BlobUploadStaging(storage.Blobs, TimeProvider.System);
 
         var written = await one.TryWriteAsync(Target, Notes, CancellationToken.None);
         var refused = await other.TryWriteAsync(Target, [1, 2, 3], CancellationToken.None);

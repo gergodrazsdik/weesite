@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Net;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Weesite.Content.Markdown;
 
@@ -17,6 +18,9 @@ namespace Weesite.Content.Markdown;
 /// <param name="logger">Where a block the library fails on is logged, once each; none by default.</param>
 public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILogger? logger = null)
 {
+    // None given, nothing logged (F-0298): no check at each use.
+    private readonly ILogger _logger = logger ?? NullLogger.Instance;
+
     /// <summary>
     /// Lines longer than this stay plain, and so does the rest of their block: highlighting time
     /// grows with a line's length, and such lines are minified or generated code (T-0122).
@@ -113,10 +117,7 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
             // like that, so the same block doesn't fail and log again at every render (F-0271).
             var plain = WebUtility.HtmlEncode(code);
             shared.Cache.Keep(name, code, plain);
-            if (logger is not null)
-            {
-                LogBlockFailed(logger, name, code.Length, ex.Message);
-            }
+            LogBlockFailed(_logger, name, code.Length, ex.Message);
 
             return plain;
         }

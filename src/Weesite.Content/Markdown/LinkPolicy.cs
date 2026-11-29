@@ -16,13 +16,18 @@ internal static class LinkPolicy
     // Marks a link or image whose address was dropped: it renders as its text.
     internal static readonly object Unsafe = new();
 
+    // The problem a link with a scheme the site doesn't allow gets: links, images and autolinks
+    // alike (F-0299).
+    internal static string ShowsAsText(string kind, string? url) =>
+        $"{kind} {url} shows as text: only http, https and mailto links, and paths on this site, are allowed";
+
     // A link or image the site won't show as written (F-0145): another scheme becomes text, and an
     // image needs alt text, a file that's in Media and no other site (the CSP allows only its own).
     internal static void Check(LinkInline link, MediaLookups? media, Action<MarkdownObject, string> problem, Action<MarkdownObject, string> noAlt)
     {
         if (!IsSafe(link.Url))
         {
-            problem(link, $"{(link.IsImage ? "image" : "link")} {link.Url} shows as text: only http, https and mailto links, and paths on this site, are allowed");
+            problem(link, ShowsAsText(link.IsImage ? "image" : "link", link.Url));
             link.Url = "";
             link.SetData(Unsafe, true);
             return;

@@ -159,12 +159,7 @@ internal sealed partial class EditorTools
         [Description("The item's path from list_items, such as posts/hello-world.md.")] string path,
         CancellationToken cancellationToken)
     {
-        var opened = await editor.OpenAsync(path, cancellationToken);
-        if (opened is null || !EditorRights.CanEdit(User(), opened.Draft.Kind, opened.Draft.AuthorId, isNew: false))
-        {
-            throw new McpException($"No post or page you may edit at {path}.");
-        }
-
+        var opened = await OpenAsync(path, cancellationToken);
         return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown());
     }
 

@@ -215,7 +215,7 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                     AlignByClass(table);
                     break;
                 case AutolinkInline autolink when !LinkPolicy.IsSafe(autolink.Url):
-                    Problem(autolink, $"link {autolink.Url} shows as text: only http, https and mailto links, and paths on this site, are allowed");
+                    Problem(autolink, LinkPolicy.ShowsAsText("link", autolink.Url));
                     unsafeAutolinks.Add(autolink);
                     break;
             }
@@ -431,10 +431,6 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 
         protected override void Write(HtmlRenderer renderer, LinkInline link)
         {
-            // A link to a stored file that downloads rather than opens (not a web image) gets a
-            // class, which the stylesheet gives a download icon (T-0105), and opens in a new tab,
-            // which its accessible name says (T-0113). The text is English until the site is
-            // translated (T-0060).
             // A dropped address (F-0145): a link shows its text, an image its alt text.
             if (link.GetData(LinkPolicy.Unsafe) is true)
             {
@@ -450,6 +446,10 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                 return;
             }
 
+            // A link to a stored file that downloads rather than opens (not a web image) gets a
+            // class, which the stylesheet gives a download icon (T-0105), and opens in a new tab,
+            // which its accessible name says (T-0113). The text is English until the site is
+            // translated (T-0060).
             if (!link.IsImage && link.Url is { } url && url.StartsWith(Prefix, StringComparison.Ordinal) && !LinkPolicy.OpensInline(url))
             {
                 renderer.Write("<a href=\"").WriteEscapeUrl(url).Write("\" class=\"file-link\" target=\"_blank\" rel=\"noopener\"");
@@ -482,15 +482,15 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                 renderer.Write(" srcset=\"");
                 foreach (var (width, name) in info.Variants)
                 {
-                    renderer.WriteEscapeUrl(Prefix + name).Write(' ').Write(width.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write("w, ");
+                    renderer.WriteEscapeUrl(Prefix + name).Write(' ').Write(width.ToString(CultureInfo.InvariantCulture)).Write("w, ");
                 }
 
-                renderer.WriteEscapeUrl(link.Url).Write(' ').Write(info.Width.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write("w\"");
+                renderer.WriteEscapeUrl(link.Url).Write(' ').Write(info.Width.ToString(CultureInfo.InvariantCulture)).Write("w\"");
                 renderer.Write(" sizes=\"").Write(Sizes).Write('"');
             }
 
-            renderer.Write(" width=\"").Write(info.Width.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write('"');
-            renderer.Write(" height=\"").Write(info.Height.ToString(System.Globalization.CultureInfo.InvariantCulture)).Write('"');
+            renderer.Write(" width=\"").Write(info.Width.ToString(CultureInfo.InvariantCulture)).Write('"');
+            renderer.Write(" height=\"").Write(info.Height.ToString(CultureInfo.InvariantCulture)).Write('"');
             renderer.Write(" alt=\"").WriteEscape(LinkPolicy.AltText(link)).Write('"');
             renderer.Write(" loading=\"lazy\" decoding=\"async\" />");
         }
