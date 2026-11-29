@@ -148,21 +148,21 @@ internal sealed class SearchQualityTests
             var must = query.Relevant;
             var wanted = scores.Where(s => must.Contains(s.Item.NameForTests())).ToList();
             var noise = scores.Where(s => !query.Allows(s.Item.NameForTests())).OrderByDescending(s => s.Score).ToList();
-            var worst = wanted.Count > 0 ? wanted.MinBy(s => s.Score) : default;
-            var loudest = noise.Count > 0 ? noise[0] : default;
+            var (worstItem, worstScore) = wanted.Count > 0 ? wanted.MinBy(s => s.Score) : default;
+            var (loudestItem, loudestScore) = noise.Count > 0 ? noise[0] : default;
             report.Append(CultureInfo.InvariantCulture, $"  {query.Text,-40} median {median:0.000}");
             if (wanted.Count > 0)
             {
-                report.Append(CultureInfo.InvariantCulture, $"  must {worst.Score:0.000} (+{worst.Score - median:0.000}) {worst.Item.NameForTests()}");
-                lowestLead = Math.Min(lowestLead, worst.Score - median);
-                lowestScore = Math.Min(lowestScore, worst.Score);
+                report.Append(CultureInfo.InvariantCulture, $"  must {worstScore:0.000} (+{worstScore - median:0.000}) {worstItem.NameForTests()}");
+                lowestLead = Math.Min(lowestLead, worstScore - median);
+                lowestScore = Math.Min(lowestScore, worstScore);
             }
 
             if (noise.Count > 0)
             {
-                report.Append(CultureInfo.InvariantCulture, $"  noise {loudest.Score:0.000} (+{loudest.Score - median:0.000}) {loudest.Item.NameForTests()}");
-                highestNoiseLead = Math.Max(highestNoiseLead, loudest.Score - median);
-                highestNoiseScore = Math.Max(highestNoiseScore, loudest.Score);
+                report.Append(CultureInfo.InvariantCulture, $"  noise {loudestScore:0.000} (+{loudestScore - median:0.000}) {loudestItem.NameForTests()}");
+                highestNoiseLead = Math.Max(highestNoiseLead, loudestScore - median);
+                highestNoiseScore = Math.Max(highestNoiseScore, loudestScore);
             }
 
             report.Append('\n');

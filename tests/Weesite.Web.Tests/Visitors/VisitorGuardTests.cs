@@ -37,7 +37,7 @@ internal sealed class VisitorGuardTests
 
         await Assert.That(contact).IsEqualTo(ClientHashes.Hash(monday, "contact", "203.0.113.7", null));
         await Assert.That(contact).Matches("^[0-9a-f]{16}$");
-        await Assert.That(new[] { comment, nextDay, browser }).DoesNotContain(contact);
+        await Assert.That([comment, nextDay, browser]).DoesNotContain(contact);
         await Assert.That(contact).DoesNotContain("203");
     }
 

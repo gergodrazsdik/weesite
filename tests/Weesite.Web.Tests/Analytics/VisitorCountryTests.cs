@@ -164,7 +164,7 @@ internal sealed class VisitorCountryTests
         var report = AnalyticsReport.Build(views, new DateOnly(2026, 11, 8), new DateOnly(2026, 11, 8));
 
         await Assert.That(report.Countries).IsEquivalentTo(
-            new[] { new ReportRow("ZZ", 4, 4), new ReportRow("NL", 3, 2), new ReportRow("DE", 1, 1) },
+            [new ReportRow("ZZ", 4, 4), new ReportRow("NL", 3, 2), new ReportRow("DE", 1, 1)],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 

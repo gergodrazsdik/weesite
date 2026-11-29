@@ -15,7 +15,7 @@ internal sealed class MmdbWriter
 
     // Each node's two records: a node index, Empty, or a data offset encoded as ~offset.
     private readonly List<int[]> _nodes = [[Empty, Empty]];
-    private readonly Dictionary<string, int> _offsets = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _offsets = [with(StringComparer.Ordinal)];
     private readonly List<byte> _data = [];
 
     /// <summary>Gets or sets the metadata's database type.</summary>

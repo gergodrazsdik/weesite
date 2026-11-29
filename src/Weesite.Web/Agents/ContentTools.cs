@@ -55,9 +55,8 @@ internal sealed class ContentTools(ContentCatalogProvider content, HybridSearch 
         [Description("The most results to return, 1 to 50.")] int limit = 10)
     {
         var origin = Origin();
-        return search.Search(query, Math.Clamp(limit, 1, MaxLimit)).Hits
-            .Select(h => Entry(h.Item, origin) with { Section = h.Heading, Snippet = PlainSnippet(h.SnippetHtml) })
-            .ToList();
+        return [.. search.Search(query, Math.Clamp(limit, 1, MaxLimit)).Hits
+            .Select(h => Entry(h.Item, origin) with { Section = h.Heading, Snippet = PlainSnippet(h.SnippetHtml) })];
     }
 
     /// <summary>Gets a post or page as Markdown.</summary>

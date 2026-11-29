@@ -104,7 +104,7 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
 
         if (map.Count == 0)
         {
-            return new State("", "", FrozenDictionary<string, IReadOnlyList<string>>.Empty);
+            return new State("", "", []);
         }
 
         var json = JsonSerializer.Serialize(new Dictionary<string, SortedDictionary<string, string>> { ["imports"] = map });

@@ -148,7 +148,7 @@ public static class ContentParser
             Date = date,
             Updated = updated,
             AuthorId = fm.Author,
-            Tags = tags.Distinct(StringComparer.Ordinal).ToList(),
+            Tags = [.. tags.Distinct(StringComparer.Ordinal)],
             ShowInMenu = fm.Menu ?? false,
             CommentsClosed = kind.Value == ContentKind.Post && fm.Comments == false,
             PreviousSlugs = previous,

@@ -40,16 +40,16 @@ public sealed class SearchIndex : IDisposable
     private const char MarkEnd = '\u0002';
 
     private readonly SqliteConnection _connection;
-    private readonly Dictionary<string, ContentItem> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ContentItem> _items = [with(StringComparer.Ordinal)];
     private readonly List<(Chunk Chunk, float[] Vector)> _vectors = [];
 
     // The mean of every section's vector, and how alike a section is to it on average (F-0103):
     // a section like the whole site (a privacy policy) is near every query.
     private float[] _centroid = [];
     private float _meanHub;
-    private readonly Dictionary<string, float[]> _postVectors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, float[]> _postVectors = [with(StringComparer.Ordinal)];
     private readonly List<ContentItem> _posts = [];
-    private readonly Dictionary<string, Dictionary<string, float[]>> _itemVectors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, float[]>> _itemVectors = [with(StringComparer.Ordinal)];
     private readonly IEmbedder _embedder;
     private readonly Lock _lock = new();
 
@@ -171,7 +171,7 @@ public sealed class SearchIndex : IDisposable
                 var itemKey = VectorKeys.Item(c.Item);
                 if (!index._itemVectors.TryGetValue(itemKey, out var itemVectors))
                 {
-                    itemVectors = new Dictionary<string, float[]>(StringComparer.Ordinal);
+                    itemVectors = [with(StringComparer.Ordinal)];
                     index._itemVectors[itemKey] = itemVectors;
                 }
 
@@ -310,22 +310,20 @@ public sealed class SearchIndex : IDisposable
         var others = _posts.Where(p => Key(p) != key);
         if (_postVectors.TryGetValue(key, out var vector))
         {
-            return others
+            return [.. others
                 .Select(p => (Post: p, Score: _postVectors.TryGetValue(Key(p), out var v) ? Vectors.Similarity(vector, v) : -1))
                 .Where(x => x.Score >= minSimilarity)
                 .OrderByDescending(x => x.Score)
                 .Take(count)
-                .Select(x => x.Post)
-                .ToList();
+                .Select(x => x.Post)];
         }
 
-        return others
+        return [.. others
             .Select(p => (Post: p, Shared: p.Tags.Count(post.Tags.Contains)))
             .Where(x => x.Shared > 0)
             .OrderByDescending(x => x.Shared)
             .Take(count)
-            .Select(x => x.Post)
-            .ToList();
+            .Select(x => x.Post)];
     }
 
     /// <summary>
@@ -358,12 +356,11 @@ public sealed class SearchIndex : IDisposable
             floor = Math.Max(floor, median + minLead);
         }
 
-        return best.Values
+        return [.. best.Values
             .Where(b => b.Score >= floor)
             .OrderByDescending(b => b.Score)
             .Take(limit)
-            .Select((b, i) => new SearchHit(b.Chunk.Item, b.Chunk.Heading, SnippetHtml(Excerpt(b.Chunk.Text)), i + 1))
-            .ToList();
+            .Select((b, i) => new SearchHit(b.Chunk.Item, b.Chunk.Heading, SnippetHtml(Excerpt(b.Chunk.Text)), i + 1))];
     }
 
     /// <summary>

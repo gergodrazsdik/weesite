@@ -127,21 +127,21 @@ public sealed record VersionRetention(int Keep, int Days)
         DateTimeOffset? replacedAt = null;
         // Newest first; the current version is the newest, and version IDs (timestamps to 100 ns)
         // order versions written within the same second.
-        foreach (var version in versions
+        foreach (var (versionId, writtenAt, isCurrent) in versions
             .OrderByDescending(v => v.IsCurrent)
             .ThenByDescending(v => v.WrittenAt)
             .ThenByDescending(v => v.VersionId, StringComparer.Ordinal))
         {
-            if (!version.IsCurrent)
+            if (!isCurrent)
             {
                 earlier++;
                 if (earlier > Keep && replacedAt is { } replaced && replaced < cutoff)
                 {
-                    expired.Add(version.VersionId);
+                    expired.Add(versionId);
                 }
             }
 
-            replacedAt = version.WrittenAt;
+            replacedAt = writtenAt;
         }
 
         return expired;

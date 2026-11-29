@@ -48,14 +48,18 @@ csharp_style_var_when_type_is_apparent = true:warning
 csharp_style_var_elsewhere = true:warning
 csharp_prefer_braces = true:warning
 
+# Modern C# the code follows, enforced (T-0220): collection expressions, primary constructors,
+# deconstruction
+csharp_style_prefer_primary_constructors = true:warning
+csharp_style_prefer_collection_expression = when_types_loosely_match:warning
+csharp_style_deconstructed_variable_declaration = true:warning
+
 # Modern C#, encouraged rather than enforced
 csharp_style_expression_bodied_methods = when_on_single_line:silent
 csharp_style_expression_bodied_properties = true:suggestion
 csharp_style_expression_bodied_accessors = true:suggestion
 csharp_style_pattern_matching_over_is_with_cast_check = true:suggestion
 csharp_style_prefer_switch_expression = true:suggestion
-csharp_style_prefer_primary_constructors = true:suggestion
-csharp_style_prefer_collection_expression = when_types_loosely_match:suggestion
 dotnet_style_prefer_conditional_expression_over_return = false:silent
 dotnet_style_coalesce_expression = true:suggestion
 dotnet_style_null_propagation = true:suggestion
@@ -93,6 +97,15 @@ dotnet_diagnostic.IDE0049.severity = warning # language keywords for built-in ty
 dotnet_diagnostic.IDE0065.severity = warning # using placement
 dotnet_diagnostic.IDE0161.severity = warning # file-scoped namespaces
 dotnet_diagnostic.IDE1006.severity = warning # naming rules below
+dotnet_diagnostic.IDE0028.severity = warning # collection initializers as collection expressions
+dotnet_diagnostic.IDE0300.severity = warning # collection expression for an array
+dotnet_diagnostic.IDE0301.severity = warning # collection expression for empty
+dotnet_diagnostic.IDE0302.severity = warning # collection expression for stackalloc
+dotnet_diagnostic.IDE0303.severity = warning # collection expression for Create()
+dotnet_diagnostic.IDE0304.severity = warning # collection expression for a builder
+dotnet_diagnostic.IDE0305.severity = warning # collection expression for fluent calls
+dotnet_diagnostic.IDE0290.severity = warning # primary constructors
+dotnet_diagnostic.IDE0042.severity = warning # deconstruct variable declarations
 
 # Naming: types, members and constants PascalCase; interfaces I-; type parameters T-;
 # private and internal fields _camelCase; parameters and locals camelCase.

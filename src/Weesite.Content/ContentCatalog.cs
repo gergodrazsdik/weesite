@@ -42,7 +42,7 @@ public sealed partial class ContentCatalog
         Tags = posts
             .SelectMany(p => p.Tags.Select(t => (Tag: t, Post: p)))
             .GroupBy(x => x.Tag, StringComparer.Ordinal)
-            .ToFrozenDictionary(g => g.Key, g => (IReadOnlyList<ContentItem>)g.Select(x => x.Post).ToList(), StringComparer.Ordinal);
+            .ToFrozenDictionary(g => g.Key, g => (IReadOnlyList<ContentItem>)[.. g.Select(x => x.Post)], StringComparer.Ordinal);
     }
 
     /// <summary>Gets an empty catalog, before content is loaded.</summary>

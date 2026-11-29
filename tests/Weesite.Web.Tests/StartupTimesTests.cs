@@ -20,7 +20,7 @@ internal sealed class StartupTimesTests
     }
 
     // The token times of the scopes this test asks for.
-    private static List<string> Times() => StartupTimes.TokenTimes.Where(t => t.Contains(".test", StringComparison.Ordinal)).ToList();
+    private static List<string> Times() => [.. StartupTimes.TokenTimes.Where(t => t.Contains(".test", StringComparison.Ordinal))];
 
     // Answers one host, refuses the other; records the scopes asked for.
     private sealed class FakeCredential : TokenCredential

@@ -17,10 +17,10 @@ internal static partial class MediaEndpoint
 {
     private static readonly FileExtensionContentTypeProvider ContentTypes = WithDataTypes(new());
 
-    private static readonly HashSet<string> InlineTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "image/png", "image/jpeg", "image/webp", "image/gif", "image/avif",
-    };
+    private static readonly HashSet<string> InlineTypes =
+    [
+with(StringComparer.OrdinalIgnoreCase),         "image/png", "image/jpeg", "image/webp", "image/gif", "image/avif",
+    ];
 
     /// <summary>Maps the endpoint.</summary>
     /// <param name="app">The app.</param>

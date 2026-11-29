@@ -146,7 +146,7 @@ internal static class MemorySize
     /// </summary>
     internal sealed class Strings
     {
-        private readonly Dictionary<string, string> _seen = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _seen = [with(StringComparer.Ordinal)];
 
         /// <summary>Gets the bytes of the distinct strings seen.</summary>
         public long Bytes { get; private set; }

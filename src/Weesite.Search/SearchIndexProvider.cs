@@ -54,8 +54,8 @@ public sealed class SearchIndexProvider(
     private bool _disposed;
 
     // What the store holds (as last loaded or saved), by item, and every known vector by passage hash.
-    private Dictionary<string, IReadOnlyDictionary<string, float[]>> _stored = new(StringComparer.Ordinal);
-    private Dictionary<string, float[]> _known = new(StringComparer.Ordinal);
+    private Dictionary<string, IReadOnlyDictionary<string, float[]>> _stored = [with(StringComparer.Ordinal)];
+    private Dictionary<string, float[]> _known = [with(StringComparer.Ordinal)];
 
     /// <summary>Gets a value indicating whether an index has been built (readiness, T-0054).</summary>
     public bool IsBuilt { get; private set; }

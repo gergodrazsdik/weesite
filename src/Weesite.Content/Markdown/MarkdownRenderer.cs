@@ -33,19 +33,14 @@ public sealed record RenderedMarkdown(string Html, string PlainText, IReadOnlyLi
 /// <c>#</c> headings, all headings shift down so the page title stays the only <c>h1</c>; fenced
 /// code is highlighted on the server.
 /// </summary>
-public sealed partial class MarkdownRenderer
+/// <remarks>Initializes a new instance of the <see cref="MarkdownRenderer"/> class.</remarks>
+/// <param name="highlighter">Highlights fenced code.</param>
+public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 {
     private static readonly string[] AllowedSchemes = ["http", "https", "mailto"];
 
     private readonly MarkdownPipeline _pipeline = Pipeline;
-    private readonly CodeHighlighter _highlighter;
-
-    /// <summary>Initializes a new instance of the <see cref="MarkdownRenderer"/> class.</summary>
-    /// <param name="highlighter">Highlights fenced code.</param>
-    public MarkdownRenderer(CodeHighlighter highlighter)
-    {
-        _highlighter = highlighter;
-    }
+    private readonly CodeHighlighter _highlighter = highlighter;
 
     /// <summary>
     /// Gets the Markdown dialect of posts and pages, shared with the HTML export so both read the

@@ -318,7 +318,7 @@ internal sealed partial class ClientRegistry(IClientStore store, IHttpClientFact
     {
         // Control and format characters (bidirectional overrides, zero-width) go: a name could
         // otherwise read differently on the consent page and in the audit log (T-0122).
-        var trimmed = new string((name ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray()).Trim();
+        var trimmed = new string([.. (name ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format)]).Trim();
         return trimmed.Length == 0 ? "Unnamed app" : trimmed.Length > MaxNameLength ? trimmed[..MaxNameLength] : trimmed;
     }
 

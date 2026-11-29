@@ -280,11 +280,11 @@ public sealed class MediaLibrary(IMediaStore media, IContentStore content, Conte
     public async Task<IReadOnlyList<MediaItem>> ListAsync(CancellationToken cancellationToken)
     {
         var names = await media.ListAsync(cancellationToken);
-        var settings = await ReadSettingsAsync(cancellationToken);
+        var (archived, descriptions, _, _) = await ReadSettingsAsync(cancellationToken);
         return [.. names
             .Where(n => !MediaIndex.IsVariant(n))
             .Order(StringComparer.Ordinal)
-            .Select(n => Describe(n, ImageProcessor.IsProcessable(n)) with { IsArchived = settings.Archived.Contains(n), Alt = settings.Descriptions.GetValueOrDefault(n) })];
+            .Select(n => Describe(n, ImageProcessor.IsProcessable(n)) with { IsArchived = archived.Contains(n), Alt = descriptions.GetValueOrDefault(n) })];
     }
 
     /// <summary>

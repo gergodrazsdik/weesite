@@ -25,7 +25,7 @@ internal sealed partial class ScheduledPublishing(
     // Items the editor refused to publish (a check that fails now), by path, with the catalog's
     // item that was refused: said once, and not read again until the content reloads, which gives
     // the item a new instance (F-0226).
-    private readonly Dictionary<string, ContentItem> _refused = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ContentItem> _refused = [with(StringComparer.Ordinal)];
 
     /// <summary>Publishes every scheduled item whose time has come.</summary>
     /// <param name="cancellationToken">Stops it.</param>

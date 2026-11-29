@@ -509,15 +509,15 @@ internal sealed partial class OAuthTests
             await marking.Task;
         };
 
-        var first = await tokens.ExchangeCodeAsync(code, clientId, Redirect, verifier, null, CancellationToken.None);
+        var (firstTokens, firstError) = await tokens.ExchangeCodeAsync(code, clientId, Redirect, verifier, null, CancellationToken.None);
         firstDone.SetResult();
         var (_, secondError) = await second!;
 
         // The first got tokens before the mark landed; the second ended the grant they belong to.
-        await Assert.That(first.Error).IsNull();
+        await Assert.That(firstError).IsNull();
         await Assert.That(secondError!.Error).IsEqualTo("invalid_grant");
         await Assert.That(await site.Tokens.ListGrantsAsync(null, CancellationToken.None)).IsEmpty();
-        await Assert.That(await site.Tokens.ValidateAsync(first.Tokens!.AccessToken, Resource, CancellationToken.None)).IsNull();
+        await Assert.That(await site.Tokens.ValidateAsync(firstTokens!.AccessToken, Resource, CancellationToken.None)).IsNull();
         var audit = await services.GetRequiredService<IAuditLog>().LatestAsync(5, CancellationToken.None);
         await Assert.That(audit.Count(e => e.Action == "oauth-code-reuse")).IsEqualTo(1);
     }

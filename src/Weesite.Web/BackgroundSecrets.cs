@@ -19,7 +19,7 @@ internal sealed class BackgroundSecrets : IConfigurationSource
     private readonly Func<CancellationToken, Task<IReadOnlyDictionary<string, string?>>> _load;
     private readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<Exception> _failures = [];
-    private Dictionary<string, string?> _values = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string?> _values = [with(StringComparer.OrdinalIgnoreCase)];
     private int _started;
 
     /// <summary>Initializes a new instance of the <see cref="BackgroundSecrets"/> class.</summary>

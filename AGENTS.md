@@ -106,6 +106,16 @@ Run `just lint` before every commit. The hooks run the same checks on staged fil
 - **Strict CSP:** no inline scripts or styles, including in Razor components. The one exception is the scripts' import map, which the policy allows by its hash (`ModuleMap`, T-0225).
 - **Security and accessibility by default:** sanitized Markdown, antiforgery on forms, upload checks. Accessibility is a requirement, not a nice-to-have: WCAG 2.2 AA on the public site and in the admin (semantic HTML, labels and accessible names, keyboard use, visible focus, AA contrast, no meaning by colour alone, respect for reduced motion and zoom), checked with axe in the browser tests.
 
+## C# code
+
+The projects build with C# 15 (`LangVersion latest`, the .NET 11 SDK) and runtime async. Some of what follows is newer than many models' training data: when you use a feature you haven't seen compile here, build before you rely on it (T-0220).
+
+- **Outcomes are closed records.** An operation that can end several ways returns a `closed record` with one case per way (`SaveOutcome`: `ContentSaved`, `ContentInvalid`, …), not a tuple of nullables or a flag and a message. The cases are top-level records (CA1034 forbids public nested types).
+- **Consumers switch without a `_` arm.** A switch expression over a closed record lists every case, so a new case fails the build (CS8509 is an error here). A statement switch that can't be an expression ends in `UnreachableException`.
+- **Unions** (`union`) only for types Weesite doesn't own, where a closed record isn't possible.
+- **In new code:** the `field` keyword for a property with logic in one accessor, instead of a backing field; extension blocks (`extension(T x) { … }`) for extension members, including properties.
+- **Enforced by the build** (`.editorconfig`, warnings as errors): collection expressions (`[..]`, `[.. items.Where(…)]` rather than `.ToList()` where the target type allows it), primary constructors, deconstruction, file-scoped namespaces, `var`, braces. `just format` fixes most; `IDE0305` on a multi-line LINQ chain and a deconstruction's variable names need a hand.
+
 ## Infrastructure
 
 More in [infra/AGENTS.md](infra/AGENTS.md) and [.github/AGENTS.md](.github/AGENTS.md).

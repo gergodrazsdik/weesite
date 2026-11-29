@@ -91,7 +91,7 @@ internal sealed record VectorFile(string Model, int Dimensions, Dictionary<strin
 
     // Vectors of another model or size are dropped: they can't be compared with this one's.
     public IReadOnlyDictionary<string, float[]> Read(string model) =>
-        Model != model || Chunks is null ? new Dictionary<string, float[]>() : Chunks
+        Model != model || Chunks is null ? [] : Chunks
             .Select(c => (c.Key, Vector: MemoryMarshal.Cast<byte, float>(Convert.FromBase64String(c.Value)).ToArray()))
             .Where(c => c.Vector.Length == Dimensions && Dimensions > 0)
             .ToDictionary(c => c.Key, c => c.Vector, StringComparer.Ordinal);

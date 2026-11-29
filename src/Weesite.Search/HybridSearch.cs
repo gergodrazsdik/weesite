@@ -180,11 +180,10 @@ public sealed class HybridSearch : IDisposable
                 : (score, hit, order++);
         }
 
-        return merged.Values
+        return [.. merged.Values
             .OrderByDescending(m => m.Score)
             .ThenBy(m => m.Order)
             .Take(limit)
-            .Select((m, i) => m.Hit with { Rank = i + 1 })
-            .ToList();
+            .Select((m, i) => m.Hit with { Rank = i + 1 })];
     }
 }

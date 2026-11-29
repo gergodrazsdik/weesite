@@ -19,7 +19,7 @@ internal static class SiteLogo
     public static readonly IReadOnlySet<int> Sizes = new HashSet<int> { 32, 120, 180, 192, 215, 512 };
 
     // The types the media library takes as images, the ones libvips may read (T-0177).
-    private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase) { ".svg", ".png", ".jpg", ".jpeg", ".webp" };
+    private static readonly HashSet<string> Extensions = [with(StringComparer.OrdinalIgnoreCase), ".svg", ".png", ".jpg", ".jpeg", ".webp"];
 
     // Every size of a logo is drawn once, by the first request that needs one, and the requests
     // that come meanwhile wait for that drawing rather than start their own (T-0177); a new logo

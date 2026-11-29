@@ -68,7 +68,7 @@ internal interface IDigestStateStore
 internal sealed class MemoryDigestStateStore : IDigestStateStore
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, DigestState> _states = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DigestState> _states = [with(StringComparer.Ordinal)];
     private int _version;
 
     /// <inheritdoc />

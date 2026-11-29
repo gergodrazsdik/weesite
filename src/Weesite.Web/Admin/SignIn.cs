@@ -41,10 +41,9 @@ internal static partial class SignIn
     /// <param name="configuration">The configuration.</param>
     /// <returns>The scheme names of the providers with a client ID and secret.</returns>
     public static IReadOnlyList<string> ConfiguredProviders(IConfiguration configuration) =>
-        new[] { Microsoft, Google }
+        [.. new[] { Microsoft, Google }
             .Where(p => !string.IsNullOrWhiteSpace(configuration[$"Authentication:{p}:ClientId"])
-                && !string.IsNullOrWhiteSpace(configuration[$"Authentication:{p}:ClientSecret"]))
-            .ToList();
+                && !string.IsNullOrWhiteSpace(configuration[$"Authentication:{p}:ClientSecret"]))];
 
     /// <summary>Adds the cookie, the configured providers and the editor policies.</summary>
     /// <param name="builder">The app builder.</param>

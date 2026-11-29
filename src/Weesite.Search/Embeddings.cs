@@ -39,13 +39,11 @@ public interface IEmbedder
 /// and the app loads its content meanwhile (F-0107). Every member waits for the load; the search
 /// index asks <see cref="IsLoaded"/> first, and builds on keywords until it is (ADR 0012).
 /// </summary>
-public sealed class LoadingEmbedder : IEmbedder, IDisposable
+/// <remarks>Initializes a new instance of the <see cref="LoadingEmbedder"/> class and starts the load.</remarks>
+/// <param name="load">Loads the embedder.</param>
+public sealed class LoadingEmbedder(Func<IEmbedder> load) : IEmbedder, IDisposable
 {
-    private readonly Task<IEmbedder> _loading;
-
-    /// <summary>Initializes a new instance of the <see cref="LoadingEmbedder"/> class and starts the load.</summary>
-    /// <param name="load">Loads the embedder.</param>
-    public LoadingEmbedder(Func<IEmbedder> load) => _loading = Task.Run(load);
+    private readonly Task<IEmbedder> _loading = Task.Run(load);
 
     /// <summary>Gets a value indicating whether the load has finished, so members no longer wait.</summary>
     public bool IsLoaded => _loading.IsCompleted;

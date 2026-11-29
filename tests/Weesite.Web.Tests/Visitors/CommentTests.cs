@@ -65,7 +65,7 @@ internal sealed partial class CommentTests
     /// <summary>Sends, or fails for the recipients given a failure.</summary>
     private sealed class ScriptedSender : IEmailSender
     {
-        private readonly Dictionary<string, Func<Exception?>> _failures = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, Func<Exception?>> _failures = [with(StringComparer.OrdinalIgnoreCase)];
 
         public List<EmailMessage> Sent { get; } = [];
 
@@ -79,7 +79,7 @@ internal sealed partial class CommentTests
         }
 
         /// <summary>Gets what a send waits for first, by recipient: a replica that stalls.</summary>
-        public Dictionary<string, Task> Holds { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, Task> Holds { get; } = [with(StringComparer.OrdinalIgnoreCase)];
 
         /// <summary>Gets what completes once a send waits for its hold.</summary>
         public TaskCompletionSource Holding { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

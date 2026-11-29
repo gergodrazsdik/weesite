@@ -60,7 +60,7 @@ internal sealed partial class McpSkillsTests
 
         var capabilities = mcp.ServerCapabilities;
         // An unknown method answers -32601 with a 404, which the client surfaces as an HTTP error.
-        var list = await Assert.ThrowsAsync<HttpRequestException>(() => SendAsync(mcp, "skills/list", new JsonObject()));
+        var list = await Assert.ThrowsAsync<HttpRequestException>(() => SendAsync(mcp, "skills/list", []));
         var get = await Assert.ThrowsAsync<HttpRequestException>(() => SendAsync(mcp, "skills/get", new JsonObject { ["uri"] = SkillUri }));
         var read = await Assert.ThrowsAsync<HttpRequestException>(async () => await mcp.ReadResourceAsync(new Uri(SkillUri)));
 

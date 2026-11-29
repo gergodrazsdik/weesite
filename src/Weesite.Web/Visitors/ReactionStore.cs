@@ -55,7 +55,7 @@ internal interface IReactionStore
 internal sealed class MemoryReactionStore : IReactionStore
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, ReactionCounts> _totals = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReactionCounts> _totals = [with(StringComparer.Ordinal)];
     private readonly ConcurrentQueue<ReactionEvent> _events = new();
 
     /// <summary>Gets every event kept, oldest first.</summary>

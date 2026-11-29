@@ -46,7 +46,7 @@ internal static class FeedEndpoints
         tag is null ? $"/feed.{extension}" : $"{ContentUrls.TagPath(tag)}/feed.{extension}";
 
     private static List<ContentItem> Posts(ContentCatalog catalog, string? tag) =>
-        (tag is null ? catalog.Posts : catalog.Tags[tag]).Take(MaxItems).ToList();
+        [.. (tag is null ? catalog.Posts : catalog.Tags[tag]).Take(MaxItems)];
 
     private static IResult Atom(HttpContext context, SiteUrls urls, ContentCatalog catalog, string? tag)
     {

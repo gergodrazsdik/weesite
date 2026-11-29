@@ -51,7 +51,7 @@ public static class ImageProcessor
     /// <summary>Gets the variant widths, in pixels. Never upscaled.</summary>
     public static IReadOnlyList<int> Widths { get; } = [480, 960, 1600];
 
-    private static readonly HashSet<string> RasterExtensions = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png", ".webp" };
+    private static readonly HashSet<string> RasterExtensions = [with(StringComparer.OrdinalIgnoreCase), ".jpg", ".jpeg", ".png", ".webp"];
 
     /// <summary>Gets a value indicating whether a file is an image this pipeline processes.</summary>
     /// <param name="name">The file name.</param>

@@ -197,17 +197,15 @@ public sealed record CodeLanguage(string Name, IReadOnlyList<string> FenceNames)
 /// The time a document's code may spend being highlighted, all blocks together (T-0122): code
 /// that doesn't fit stays plain. The highlighter checks it between lines.
 /// </summary>
-public sealed class HighlightBudget
+/// <remarks>Initializes a new instance of the <see cref="HighlightBudget"/> class.</remarks>
+/// <param name="total">The time; <see cref="PerDocument"/> by default.</param>
+public sealed class HighlightBudget(TimeSpan? total = null)
 {
     /// <summary>The time a document gets: ordinary code takes a few milliseconds a block.</summary>
     public static readonly TimeSpan PerDocument = TimeSpan.FromSeconds(2);
 
-    /// <summary>Initializes a new instance of the <see cref="HighlightBudget"/> class.</summary>
-    /// <param name="total">The time; <see cref="PerDocument"/> by default.</param>
-    public HighlightBudget(TimeSpan? total = null) => Remaining = total ?? PerDocument;
-
     /// <summary>Gets the time left.</summary>
-    public TimeSpan Remaining { get; private set; }
+    public TimeSpan Remaining { get; private set; } = total ?? PerDocument;
 
     /// <summary>Takes time off the budget.</summary>
     /// <param name="time">The time spent.</param>

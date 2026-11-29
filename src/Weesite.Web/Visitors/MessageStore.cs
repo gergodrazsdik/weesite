@@ -103,7 +103,7 @@ internal interface IMessageStore
 internal sealed class MemoryMessageStore : IMessageStore
 {
     private readonly Lock _lock = new();
-    private readonly SortedDictionary<string, ContactMessage> _messages = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, ContactMessage> _messages = [with(StringComparer.Ordinal)];
 
     /// <summary>Gets every message, newest first, for tests.</summary>
     public IReadOnlyList<ContactMessage> All
