@@ -23,6 +23,8 @@ internal static partial class AuditText
         [AuditActions.ChangesSaved] = "Saved changes, not public yet",
         [AuditActions.ChangesPublished] = "Published changes",
         [AuditActions.ChangesDiscarded] = "Discarded changes",
+        [AuditActions.ChangesScheduled] = "Scheduled changes",
+        [AuditActions.ChangesUnscheduled] = "Took the time off changes",
         [AuditActions.StatusPublished] = "Published",
         [AuditActions.StatusDraft] = "Made a draft",
         [AuditActions.StatusScheduled] = "Scheduled",

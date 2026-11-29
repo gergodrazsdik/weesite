@@ -96,9 +96,10 @@ else
                             <span class="slug">@(item.IsSpecial ? (Weesite.Web.Seo.ContentUrls.PathOf(item) is { Length: > 0 } address ? address : T["SpecialPageNoAddress"]) : (item.Kind == ContentKind.Post ? "/blog/" : "/") + item.Slug)</span>
                         </th>
                         @* A public item whose changes wait beside it says so (ADR 0013). *@
-                        <td><span class="pill @StatusKey(item)">@StatusLabel(item)</span>@if (Content.Current.PendingOf(item.SourcePath) is not null)
+                        <td><span class="pill @StatusKey(item)">@StatusLabel(item)</span>@if (Content.Current.PendingOf(item.SourcePath) is { } changes)
                             {
-                                @(" ")<span class="pill pending">@T["ChangesPendingMark"]</span>
+                                @* Scheduled changes say when (T-0235). *@
+                                @(" ")<span class="pill pending">@(changes is { Status: ContentStatus.Scheduled, PublishAt: { } changesAt } && item.Status == ContentStatus.Published ? T["ChangesAtMark", Content.Current.Site.FormatTime(changesAt)] : T["ChangesPendingMark"])</span>
                             }</td>
                         @if (Kind == ContentKind.Post)
                         {

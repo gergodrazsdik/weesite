@@ -46,6 +46,12 @@ internal static class AuditActions
     /// <summary><c>changes-discarded</c>: "Discarded changes".</summary>
     public const string ChangesDiscarded = "changes-discarded";
 
+    /// <summary><c>changes-scheduled</c>: "Scheduled changes" (T-0235).</summary>
+    public const string ChangesScheduled = "changes-scheduled";
+
+    /// <summary><c>changes-unscheduled</c>: "Took the time off changes".</summary>
+    public const string ChangesUnscheduled = "changes-unscheduled";
+
     /// <summary><c>status-published</c>: "Published".</summary>
     public const string StatusPublished = "status-published";
 

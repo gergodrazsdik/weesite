@@ -61,6 +61,38 @@ internal sealed class ScheduledPublishingTests
     }
 
     [Test]
+    public async Task Changes_whose_time_has_come_are_published_and_audited()
+    {
+        // T-0235: a published item's changes scheduled for a time go public then.
+        using var copy = Copy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = Configured(site);
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        var saved = (Weesite.Content.ContentSaved)await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Title = "Hello, on time" }, opened.ETag, 1, null, Weesite.Content.SaveMode.Pending, CancellationToken.None);
+        var scheduled = (Weesite.Content.ContentSaved)await editor.ScheduleChangesAsync("posts/hello-world.md", saved.ETag, DateTimeOffset.UtcNow.AddHours(1), CancellationToken.None);
+        var publisher = factory.Services.GetRequiredService<ScheduledPublishing>();
+        var waiting = await publisher.PublishDueAsync(CancellationToken.None);
+
+        // Its time comes: the stored copy says so, as it will an hour from now.
+        var pending = Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md");
+        var text = await File.ReadAllTextAsync(pending);
+        await File.WriteAllTextAsync(pending, System.Text.RegularExpressions.Regex.Replace(text, "publish_at: [^\n]+", "publish_at: 2026-01-01T08:00:00Z", System.Text.RegularExpressions.RegexOptions.NonBacktracking));
+        await factory.Services.GetRequiredService<Weesite.Content.ContentLoader>().LoadAsync(CancellationToken.None);
+        var published = await publisher.PublishDueAsync(CancellationToken.None);
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(5, CancellationToken.None);
+
+        await Assert.That(scheduled.Pending).IsTrue();
+        await Assert.That(waiting).IsEqualTo(1);
+        await Assert.That(published).IsEqualTo(1);
+        await Assert.That(File.Exists(pending)).IsFalse();
+        var item = await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "hello-world.md"));
+        await Assert.That(item).Contains("Hello, on time");
+        await Assert.That(item).DoesNotContain("status:");
+        await Assert.That(audit.Select(e => $"{e.Actor} {e.Action} {e.Target}")).Contains("schedule changes-published posts/hello-world.md");
+    }
+
+    [Test]
     public async Task Two_at_once_publish_it_once()
     {
         // Two replicas noticing the same item: the version check lets one save.

@@ -51,3 +51,7 @@ Comments already keep an approved comment's edit beside the public text until a 
 
 - The tracker's T-0201 has the PRs: this ADR, the loader's paths, the store and editor, the admin, the editor MCP tools, and the other writers with the docs.
 - Scheduling pending changes to go public later is not part of this; it can follow.
+
+## Amendment (2026-11-29): scheduled changes
+
+A published item's pending changes can go public at a time (T-0235), as an item can. The pending copy's own status says when: `published` while they wait for someone to publish them, `scheduled` with `publish_at` for a time. The item's status stays in the item; the editor shows it, and publishing the changes keeps it. Saving the changes again keeps their time. Only a published item's changes are scheduled: one scheduled and due is saved as published within half a minute, and until then its pending copy can't be told apart from scheduled changes. The scheduled publishing publishes them when their time comes, at the version stored then, and refuses as `PublishChangesAsync` does when the item changed since they were started; an editor then compares and publishes them. In the editor, the pending notice takes a time (in the site's time zone) or takes it off; over MCP, `schedule_changes` does, under the Publish grant and its ask-first. Before this, a pending copy carried the item's status, so a copy saved before it reads as waiting.

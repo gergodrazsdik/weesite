@@ -110,6 +110,26 @@
                         <a href="@CompareUrl">@T["PendingCompare"]</a>
                         @(" ")<button class="btn small" type="submit" form="discard-changes">@T["DiscardChanges"]</button>
                     </p>
+                    @* When they go public (T-0235): at a time, or when someone publishes them. The fields
+                    belong to the schedule form after this one. *@
+                    @if (IsLive)
+                    {
+                        <div class="notice pending-schedule">
+                            @if (ChangesAt is { } changesAt)
+                            {
+                                <p>@T["ChangesGoPublicAt", Content.Current.Site.FormatTime(changesAt)] <button class="btn small" type="submit" form="schedule-changes" name="action" value="clear">@T["UnscheduleChanges"]</button></p>
+                            }
+                            else
+                            {
+                                <label for="changes-at">@T["ChangesAtLabel"]</label>
+                                <span class="schedule-row">
+                                    <input id="changes-at" name="at" form="schedule-changes" class="mono-input" pattern="\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?" placeholder="yyyy-mm-dd hh:mm" autocomplete="off" aria-describedby="changes-at-help" required />
+                                    <button class="btn small" type="submit" form="schedule-changes" name="action" value="schedule">@T["ScheduleChanges"]</button>
+                                </span>
+                                <p id="changes-at-help" class="help">@T["ChangesAtHelp", ZoneName]</p>
+                            }
+                        </div>
+                    }
                 }
                 @* After a save, editor-form.js moves the focus to "Saved." (U-31), as notice-focus.js
                 does to an error: keyboard and screen reader users start where the page says what
@@ -368,6 +388,12 @@
             <input type="hidden" name="path" value="@Form.Path" />
             <input type="hidden" name="etag" value="@pendingETag" />
         </form>
+        @* Scheduling the changes (T-0235); its time field and buttons are in the notice above. *@
+        <form id="schedule-changes" method="post" action="/admin/edit/schedule">
+            <AntiforgeryToken />
+            <input type="hidden" name="path" value="@Form.Path" />
+            <input type="hidden" name="etag" value="@pendingETag" />
+        </form>
     }
 
     <ModuleScript Src="admin/ws-md-editor.js" />
@@ -592,6 +618,18 @@
         {
             (Message, IsError) = (T["DiscardFailed"], true);
         }
+        else if (ChangesResult == "scheduled" && opened.ChangesAt is { } scheduledAt)
+        {
+            (Message, SavedNotice) = (T["ChangesScheduledMessage", Content.Current.Site.FormatTime(scheduledAt)], true);
+        }
+        else if (ChangesResult == "unscheduled")
+        {
+            (Message, SavedNotice) = (T["ChangesUnscheduledMessage"], true);
+        }
+        else if (ChangesResult is "schedule-past" or "schedule-unreadable" or "schedule-changed")
+        {
+            (Message, IsError) = (ChangesResult switch { "schedule-past" => T["SchedulePast"], "schedule-unreadable" => T["ScheduleUnreadable"], _ => T["ScheduleChanged"] }, true);
+        }
 
         return true;
     }
@@ -725,11 +763,15 @@
 
     // A scheduled item whose time has come is public: it shows as published, as in the lists (F-0091 L5).
     // With pending changes, the slug is the public copy's: the address visitors have (ADR 0013).
-    private void Remember(OpenedItem? item) => (StoredStatus, StoredSlug, HasPending, PendingETag) = (
+    private void Remember(OpenedItem? item) => (StoredStatus, StoredSlug, HasPending, PendingETag, ChangesAt) = (
         item?.Draft is { Status: ContentStatus.Scheduled, PublishAt: { } at } && at <= Time.GetUtcNow() ? ContentStatus.Published : item?.Draft.Status,
         item is { Pending: true } ? Content.Current.AllItems.FirstOrDefault(i => i.SourcePath == item.Path)?.Slug ?? item.Draft.Slug : item?.Draft.Slug,
         item?.Pending == true,
-        item is { Pending: true } ? item.ETag : null);
+        item is { Pending: true } ? item.ETag : null,
+        item?.ChangesAt);
+
+    // When the pending changes are scheduled to go public (T-0235).
+    private DateTimeOffset? ChangesAt { get; set; }
 
     // Whether the stored item is on the site, so its Save keeps the changes pending (ADR 0013).
     private bool IsLive => !string.IsNullOrEmpty(Form?.Path) && StoredStatus == ContentStatus.Published;

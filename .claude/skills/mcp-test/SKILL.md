@@ -79,7 +79,7 @@ A cached grant that allows the right thing is used without asking. One that allo
 dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://<site> --consent edit --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-edit.json --open
 ```
 
-Tell the user to choose **"Drafts and edits"** this time. The runner checks that `set_status` and `publish_changes` are refused, that `discard_changes` gets past the permission check (refused for having no pending changes, or at a version that can't be theirs), and that `update_item` on a published post gets past it too: it sends a stale version, so the post is never written, and passes only on the version conflict ("Someone saved"). This is safe on prod.
+Tell the user to choose **"Drafts and edits"** this time. The runner checks that `set_status`, `publish_changes` and `schedule_changes` are refused, that `discard_changes` gets past the permission check (refused for having no pending changes, or at a version that can't be theirs), and that `update_item` on a published post gets past it too: it sends a stale version, so the post is never written, and passes only on the version conflict ("Someone saved"). This is safe on prod.
 
 ## 6. The runner: publishing, then the token lifecycle
 
@@ -91,7 +91,7 @@ dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://<site> --consent
 
 The runner revokes the previous grant and asks for a new consent. Tell the user to choose **"Drafts, edits and publishing"** this time. Then it runs:
 
-- the publishing cycle on the post `mcp-test-cycle`: scheduled, published, renamed as pending changes (the public post keeps its address, `get_item` gives the changes, `get_item` with `published: true` the published slug, `get_version_diff` from `published` the renamed slug against it, `list_versions` with `changes: true` at least one save), `publish_changes` refused at an old version and then publishing the new slug (the old address redirects), renamed back as pending changes and discarded with `discard_changes`, renamed back again and published, draft, archived. If a step fails before the end, the runner still renames the post back and archives it at its current version, so nothing stays public;
+- the publishing cycle on the post `mcp-test-cycle`: scheduled, published, renamed as pending changes (the public post keeps its address, `get_item` gives the changes, `get_item` with `published: true` the published slug, `get_version_diff` from `published` the renamed slug against it, `list_versions` with `changes: true` at least one save, `schedule_changes` scheduling them for tomorrow, which `get_item`'s note then says, and taking the time off again), `publish_changes` refused at an old version and then publishing the new slug (the old address redirects), renamed back as pending changes and discarded with `discard_changes`, renamed back again and published, draft, archived. If a step fails before the end, the runner still renames the post back and archives it at its current version, so nothing stays public;
 - the comment cycle (below);
 - the token tests, which end its grant on purpose: refresh rotation, the old refresh token again within a minute (a client's retry, answered once), the old one a second time (refused, ending the grant), and the access token stopping. The next run asks for consent again.
 

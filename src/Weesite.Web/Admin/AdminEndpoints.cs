@@ -76,6 +76,7 @@ internal static class AdminEndpoints
         SiteReset.MapSiteReset(admin);
         Deletion.MapDeletion(admin);
         PendingChangesEndpoints.MapPendingChanges(admin);
+        PendingChangesEndpoints.MapScheduleChanges(admin);
         admin.MapMediaAdmin();
         admin.MapAuditExport();
         admin.MapPostReport();

@@ -13,7 +13,7 @@ The editor chose one of three levels when they connected the app. A refusal name
 
 - **Drafts only**: read everything the editor may see, create drafts, change drafts, upload media. Nothing visitors see changes.
 - **Drafts and edits**: also change published and scheduled items, which keep their status. Changes to a public item wait as pending changes, so visitors' view still doesn't change.
-- **Drafts, edits and publishing**: also `set_status` (publish, schedule, unpublish, archive), `publish_changes`, and reading and moderating visitors' comments.
+- **Drafts, edits and publishing**: also `set_status` (publish, schedule, unpublish, archive), `publish_changes`, `schedule_changes`, and reading and moderating visitors' comments.
 
 No app changes Site settings at any level, including the files they use (the logo, favicon, banner, home page photo). Send the editor to `/admin` for those.
 
@@ -30,7 +30,7 @@ No app changes Site settings at any level, including the files they use (the log
 ## Drafts and publishing
 
 - `create_item` always saves a draft, whatever the front matter says.
-- `edit_item`, `update_item` and `set_tags` keep an item's status. On a public item (published, or scheduled and due) the change waits as pending changes: visitors see the public version until `publish_changes` publishes them, and `discard_changes` drops them. The result, `get_item` and `list_items` say `pendingChanges: true`; `get_item` then gives the changes and their version, which the next save, `publish_changes` and `discard_changes` take.
+- `edit_item`, `update_item` and `set_tags` keep an item's status. On a public item (published, or scheduled and due) the change waits as pending changes: visitors see the public version until `publish_changes` publishes them (or `schedule_changes` has them go public at a time), and `discard_changes` drops them. `get_item` with `published: true` gives what visitors see, and `get_version_diff` with `from: "published"` what the changes would change. The result, `get_item` and `list_items` say `pendingChanges: true`; `get_item` then gives the changes and their version, which the next save, `publish_changes` and `discard_changes` take.
 - `set_status` publishes, schedules (`publishAt`, with an offset), unpublishes (back to draft) or archives, at the version you read, like `update_item`. Only apps allowed to publish may call it. Unpublishing, scheduling for later or archiving a public item takes its pending changes as its text; publishing an item that's already public doesn't publish them: `publish_changes` does. Without that, tell the editor the item is ready and let them publish it in `/admin`. If the editor chose to be asked before anything is published, `set_status` and `publish_changes` ask them in the app first; when they decline, nothing changes, and when the app can't ask, it's refused: say so and point them to `/admin`.
 - Unless the editor asked you to publish, leave new work as a draft, and changes to a public item pending, and say so.
 

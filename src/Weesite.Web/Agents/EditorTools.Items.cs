@@ -183,7 +183,10 @@ internal sealed partial class EditorTools
 
         // What the editor opens: a public item's pending changes, when it has some (ADR 0013).
         var opened = await OpenForEditingAsync(path, cancellationToken);
-        return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown(), opened.Pending, opened.Pending ? PendingNote : null);
+        var note = opened.ChangesAt is { } at
+            ? $"{PendingNote} They're scheduled to go public at {at.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture)} (schedule_changes)."
+            : opened.Pending ? PendingNote : null;
+        return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown(), opened.Pending, note);
     }
 
     /// <summary>Renders a post or page as the site would show it.</summary>

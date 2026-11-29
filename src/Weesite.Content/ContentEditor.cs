@@ -31,7 +31,8 @@ public sealed record ContentInvalid(string Message, ContentField Field = Content
 /// <param name="Draft">Its fields.</param>
 /// <param name="ETag">The version opened, for the conflict check on save.</param>
 /// <param name="Pending">Whether it's the item's pending copy that was opened (ADR 0013), and <paramref name="ETag"/> is that copy's.</param>
-public sealed record OpenedItem(string Path, ContentDraft Draft, string ETag, bool Pending = false);
+/// <param name="ChangesAt">When the pending changes are scheduled to go public (T-0235); null when they wait for someone to publish them.</param>
+public sealed record OpenedItem(string Path, ContentDraft Draft, string ETag, bool Pending = false, DateTimeOffset? ChangesAt = null);
 
 /// <summary>How a save treats an item visitors can see now (ADR 0013).</summary>
 public enum SaveMode
@@ -128,7 +129,10 @@ public sealed class ContentEditor(
             return opened;
         }
 
-        return new OpenedItem(path, ContentDraft.From(changes) with { Status = opened.Draft.Status, PublishAt = opened.Draft.PublishAt }, pending.ETag, Pending: true);
+        // The copy's own status says when its changes go public (T-0235): scheduled with a time, or
+        // published when someone publishes them. The form shows the item's.
+        var at = changes.Status == ContentStatus.Scheduled && opened.Draft.Status == ContentStatus.Published ? changes.PublishAt : null;
+        return new OpenedItem(path, ContentDraft.From(changes) with { Status = opened.Draft.Status, PublishAt = opened.Draft.PublishAt }, pending.ETag, Pending: true, ChangesAt: at);
     }
 
     /// <summary>Saves a draft.</summary>
@@ -215,7 +219,9 @@ public sealed class ContentEditor(
                 toPending = mode == SaveMode.Pending && staysPublic;
                 if (toPending)
                 {
-                    draft = draft with { Status = before.Status, PublishAt = before.PublishAt };
+                    // The copy's status is its changes': when they're scheduled, they stay so (T-0235).
+                    var scheduled = pending is not null && ContentDraft.Read(path, pending.Text).Item is { Status: ContentStatus.Scheduled, PublishAt: { } at } && before.Status == ContentStatus.Published ? at : (DateTimeOffset?)null;
+                    draft = draft with { Status = scheduled is null ? ContentStatus.Published : ContentStatus.Scheduled, PublishAt = scheduled };
                 }
             }
 
@@ -429,6 +435,56 @@ public sealed class ContentEditor(
         return outcome;
     }
 
+    /// <summary>
+    /// Schedules a published item's pending changes to go public at a time, or takes the time away
+    /// so they wait for someone to publish them (T-0235). The scheduled publishing publishes them
+    /// then, as <see cref="PublishChangesAsync"/> does.
+    /// </summary>
+    /// <param name="path">The item's path.</param>
+    /// <param name="etag">The pending copy's ETag, as opened.</param>
+    /// <param name="at">When they go public, later than now; null to take the time away.</param>
+    /// <param name="cancellationToken">Stops the save.</param>
+    /// <returns>The pending copy saved, with its new ETag; a conflict when it changed or is gone; invalid for a time not later than now, or an item that isn't published.</returns>
+    public async Task<SaveOutcome> ScheduleChangesAsync(string path, string etag, DateTimeOffset? at, CancellationToken cancellationToken)
+    {
+        if (!ContentPaths.IsValid(path))
+        {
+            return new ContentInvalid("That isn't a post's or page's file.");
+        }
+
+        if (at is { } when && when <= time.GetUtcNow())
+        {
+            return new ContentInvalid("The time is past: publish the changes now instead, or choose a later time.", ContentField.PublishAt);
+        }
+
+        if (await OpenAsync(path, cancellationToken) is not { } item || item.Draft.Status != ContentStatus.Published)
+        {
+            return new ContentInvalid("Only a published item's changes can be scheduled: an item that isn't public yet saves its changes in place.");
+        }
+
+        if (await store.ReadAsync(ContentPaths.PendingOf(path), cancellationToken) is not { } pending || pending.ETag != etag
+            || ContentDraft.Read(path, pending.Text).Item is not { } changes)
+        {
+            return new ContentConflict();
+        }
+
+        var draft = ContentDraft.From(changes) with { Status = at is null ? ContentStatus.Published : ContentStatus.Scheduled, PublishAt = at?.ToUniversalTime() };
+        var text = draft.ToMarkdown();
+        if (string.Equals(text, pending.Text, StringComparison.Ordinal))
+        {
+            return new ContentSaved(path, pending.ETag, Unchanged: true, Pending: true);
+        }
+
+        var saved = await store.WriteAsync(pending.Path, text, pending.ETag, pending.BasedOn, cancellationToken);
+        if (saved is null)
+        {
+            return new ContentConflict();
+        }
+
+        await reloader.ReloadAfterWriteAsync(store);
+        return new ContentSaved(path, saved, Pending: true);
+    }
+
     /// <summary>Discards an item's pending changes (ADR 0013): its pending copy is deleted, and the public copy stays.</summary>
     /// <param name="path">The item's path.</param>
     /// <param name="etag">The pending copy's ETag, as opened: newer changes aren't discarded.</param>
@@ -450,7 +506,7 @@ public sealed class ContentEditor(
     // the copy's, it's updated. Changes undone, back to the public text, drop the copy.
     private async Task<SaveOutcome> SavePendingAsync(string path, string text, string? etag, StoredFile current, StoredFile? pending, CancellationToken cancellationToken)
     {
-        var leftOver = pending is not null && SameText(path, current.Text, pending.Text);
+        var leftOver = pending is not null && SameContent(path, current.Text, pending.Text);
         if (etag != current.ETag && etag != pending?.ETag)
         {
             return new ContentConflict();
@@ -462,7 +518,7 @@ public sealed class ContentEditor(
             return new ContentConflict();
         }
 
-        if (SameText(path, current.Text, text))
+        if (SameContent(path, current.Text, text))
         {
             if (pending is not null)
             {
@@ -496,6 +552,10 @@ public sealed class ContentEditor(
             await reloader.ReloadAfterWriteAsync(store);
         }
     }
+
+    // Whether two texts say the same but for their status: a pending copy's status is its changes'
+    // schedule, not the item's (T-0235).
+    private static bool SameContent(string path, string a, string b) => BaseOf(path, a) == BaseOf(path, b);
 
     // Whether a stored text and a new one say the same, as the editor writes them.
     private static bool SameText(string path, string stored, string text) =>

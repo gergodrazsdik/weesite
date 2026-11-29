@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Weesite.Content;
 
@@ -46,5 +47,61 @@ internal static class PendingChangesEndpoints
 
             await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), AuditActions.ChangesDiscarded, item.SourcePath), CancellationToken.None);
             return Results.Redirect(back + "&changes=discarded");
+        });
+
+    /// <summary>
+    /// Maps <c>POST /admin/edit/schedule</c> (T-0235): a published item's pending changes go public
+    /// at a time, written as the publish time is (in the site's time zone), or, with
+    /// <c>action=clear</c>, wait for someone to publish them again. Antiforgery-checked, rights like
+    /// editing, at the pending copy's ETag; audited.
+    /// </summary>
+    /// <param name="app">The admin group.</param>
+    public static void MapScheduleChanges(IEndpointRouteBuilder app) =>
+        app.MapPost("/edit/schedule", async (
+            [FromForm] string path,
+            [FromForm] string etag,
+            [FromForm] string? at,
+            [FromForm] string? action,
+            HttpContext context,
+            ContentEditor editor,
+            ContentCatalogProvider content,
+            IAuditLog audit,
+            TimeProvider time) =>
+        {
+            if (content.Current.AllItems.FirstOrDefault(i => i.SourcePath == path) is not { } item
+                || await editor.OpenAsync(item.SourcePath, context.RequestAborted) is not { } opened
+                || !EditorRights.CanEdit(context.User, opened.Draft.Kind, opened.Draft.AuthorId, isNew: false))
+            {
+                return Results.Redirect("/admin");
+            }
+
+            var back = "/admin/edit?path=" + Uri.EscapeDataString(item.SourcePath);
+            DateTimeOffset? when = null;
+            if (action != "clear")
+            {
+                if (!DateTime.TryParseExact(at?.Trim(), ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
+                    || SiteTime.FromLocal(local, content.Current.Site.Zone) is not { } parsed)
+                {
+                    return Results.Redirect(back + "&changes=schedule-unreadable");
+                }
+
+                when = parsed;
+            }
+
+            switch (await editor.ScheduleChangesAsync(item.SourcePath, etag, when, context.RequestAborted))
+            {
+                case ContentSaved { Unchanged: true }:
+                    return Results.Redirect(back);
+                case ContentSaved:
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), when is null ? AuditActions.ChangesUnscheduled : AuditActions.ChangesScheduled, item.SourcePath), CancellationToken.None);
+                    return Results.Redirect(back + (when is null ? "&changes=unscheduled" : "&changes=scheduled"));
+                case ContentInvalid { Field: ContentField.PublishAt }:
+                    return Results.Redirect(back + "&changes=schedule-past");
+                case ContentInvalid:
+                case ContentConflict:
+                    return Results.Redirect(back + "&changes=schedule-changed");
+                default:
+                    throw new System.Diagnostics.UnreachableException();
+            }
         });
 }

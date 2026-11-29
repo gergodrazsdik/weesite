@@ -61,6 +61,62 @@ internal sealed partial class EditorTools
         }
     }
 
+    /// <summary>Schedules a published item's pending changes, or takes the time off them (T-0235).</summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="version">The changes' version, from get_item or the last save.</param>
+    /// <param name="at">When they go public, with its offset; empty to take the time off.</param>
+    /// <param name="server">The session, to ask the editor first.</param>
+    /// <param name="request">The call, whose state carries the answer.</param>
+    /// <param name="cancellationToken">Cancels the change.</param>
+    /// <returns>The changes, saved, and their new version.</returns>
+    [McpServerTool(Name = "schedule_changes", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
+    [Description("Schedule a published item's pending changes to go public at a time, rather than with publish_changes now: the site publishes them then, unless someone changed the item since they were started. Saving the changes again keeps the time. Leave 'at' empty to take the time off, so they wait to be published again. Give the version of the changes from get_item (pendingChanges: true) or your last save. Only for apps allowed to publish; if the editor asked to be asked first, it waits for their answer in the app.")]
+    public async Task<EditorSaved> ScheduleChangesAsync(
+        [Description("The item's path, such as posts/hello-world.md.")] string path,
+        [Description("The version of the changes, from get_item or your last save.")] string version,
+        [Description("When they go public, ISO 8601 with its offset, such as 2026-12-01T09:00:00+01:00; later than now. Empty to take the time off.")] string? at,
+        McpServer server,
+        RequestContext<ModelContextProtocol.Protocol.CallToolRequestParams> request,
+        CancellationToken cancellationToken = default)
+    {
+        var user = User();
+        if (!Has(user, Agents.OAuth.EditorBearerHandler.PublishClaim))
+        {
+            throw new McpException(Has(user, Agents.OAuth.EditorBearerHandler.EditClaim) ? EditsOnly : DraftsOnly);
+        }
+
+        DateTimeOffset? when = null;
+        if (!string.IsNullOrWhiteSpace(at))
+        {
+            when = ContentParser.TryParsePublishAt(at, out var parsed)
+                ? parsed
+                : throw new McpException("'at' isn't a date and time with its offset, such as 2026-12-01T09:00:00+01:00 or 2026-12-01T08:00:00Z.");
+        }
+
+        var stored = await OpenChangesAsync(path, version, cancellationToken);
+
+        // Scheduling is publishing at a time: asked first as publish_changes is (T-0198).
+        if (when is not null && Has(user, Agents.OAuth.EditorBearerHandler.AskBeforePublishingClaim))
+        {
+            await confirmations.ConfirmAsync(server, request, user, stored.Path, version, stored.Draft.Title, PublishConfirmations.Changes, when);
+        }
+
+        switch (await editor.ScheduleChangesAsync(path, version, when, cancellationToken))
+        {
+            case ContentSaved { Unchanged: true } same:
+                return Describe(same);
+            case ContentSaved saved:
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), AuditActions.ByApp + (when is null ? AuditActions.ChangesUnscheduled : AuditActions.ChangesScheduled), EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
+                return Describe(saved);
+            case ContentConflict:
+                throw new McpException(Conflict);
+            case ContentInvalid invalid:
+                throw new McpException(invalid.Message);
+            default:
+                throw new System.Diagnostics.UnreachableException($"An unknown outcome scheduling the changes to {path}.");
+        }
+    }
+
     /// <summary>Discards a public item's pending changes (ADR 0013): the public version stays.</summary>
     /// <param name="path">Its path.</param>
     /// <param name="version">The changes' version, from get_item or the last save.</param>

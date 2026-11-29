@@ -2798,4 +2798,37 @@
   <data name="DiffLatestChanges" xml:space="preserve">
     <value>the latest unpublished save</value>
   </data>
+  <data name="ChangesGoPublicAt" xml:space="preserve">
+    <value>They go public at {0}.</value>
+  </data>
+  <data name="ChangesAtLabel" xml:space="preserve">
+    <value>Publish them at</value>
+  </data>
+  <data name="ChangesAtHelp" xml:space="preserve">
+    <value>In the site's time zone ({0}), such as 2026-11-10 09:00.</value>
+  </data>
+  <data name="ScheduleChanges" xml:space="preserve">
+    <value>Schedule</value>
+  </data>
+  <data name="UnscheduleChanges" xml:space="preserve">
+    <value>Take the time off</value>
+  </data>
+  <data name="ChangesScheduledMessage" xml:space="preserve">
+    <value>Scheduled: the changes go public at {0}.</value>
+  </data>
+  <data name="ChangesUnscheduledMessage" xml:space="preserve">
+    <value>The time is off: the changes wait for you to publish them.</value>
+  </data>
+  <data name="SchedulePast" xml:space="preserve">
+    <value>Nothing was scheduled: that time is past. Choose a later one, or Save and publish now.</value>
+  </data>
+  <data name="ScheduleUnreadable" xml:space="preserve">
+    <value>Nothing was scheduled: the time isn't a date and time such as 2026-11-10 09:00.</value>
+  </data>
+  <data name="ChangesAtMark" xml:space="preserve">
+    <value>changes at {0}</value>
+  </data>
+  <data name="ScheduleChanged" xml:space="preserve">
+    <value>Nothing was scheduled: the changes were saved, published or discarded meanwhile. The editor shows them as they are now.</value>
+  </data>
 </root>

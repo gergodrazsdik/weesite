@@ -22,6 +22,37 @@ internal sealed class McpPendingChangesTests
     private static readonly string[] NotesTag = ["notes"];
 
     [Test]
+    public async Task An_app_allowed_to_publish_schedules_changes_and_takes_the_time_off()
+    {
+        // T-0235: changes go public at a time, kept through saves; the Edit grant can't schedule.
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true);
+        await using var edits = await McpEditorTests.ConnectAsync(site, choice: "edit");
+        var opened = await GetAsync(mcp, Path);
+        var saved = Json(await UpdateAsync(mcp, opened.Version, opened.Markdown + "\n" + Addition));
+        var at = DateTimeOffset.UtcNow.AddDays(2).ToString("yyyy-MM-dd'T'HH:mm:00'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
+        var refused = await edits.CallToolAsync("schedule_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = saved.GetProperty("version").GetString(), ["at"] = at });
+        var past = await mcp.CallToolAsync("schedule_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = saved.GetProperty("version").GetString(), ["at"] = "2026-01-01T08:00:00Z" });
+        var scheduled = Json(await mcp.CallToolAsync("schedule_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = saved.GetProperty("version").GetString(), ["at"] = at }));
+        var item = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = Path }));
+        var cleared = Json(await mcp.CallToolAsync("schedule_changes", new Dictionary<string, object?> { ["path"] = Path, ["version"] = scheduled.GetProperty("version").GetString(), ["at"] = "" }));
+        var after = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = Path }));
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        await Assert.That(refused.IsError).IsTrue();
+        await Assert.That(past.IsError).IsTrue();
+        await Assert.That(McpEditorTests.Text(past)).Contains("The time is past");
+        await Assert.That(scheduled.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(item.GetProperty("note").GetString()).Contains("scheduled to go public at " + at);
+        await Assert.That(item.GetProperty("markdown").GetString()).Contains(Addition);
+        await Assert.That(cleared.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(after.GetProperty("note").GetString()).IsEqualTo(EditorTools.PendingNote);
+        await Assert.That(audit.Select(e => e.Action)).Contains("mcp-changes-scheduled").And.Contains("mcp-changes-unscheduled");
+    }
+
+    [Test]
     public async Task An_app_reads_the_published_version_and_compares_the_changes_with_it()
     {
         // T-0233: while changes wait, the published version is there to read and compare.

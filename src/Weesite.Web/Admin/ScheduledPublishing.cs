@@ -8,7 +8,8 @@ namespace Weesite.Web.Admin;
 /// stayed "scheduled". Every <c>Content:ReloadSeconds</c> (30 by default; 0 turns it off, as it does
 /// the reloads), each replica saves the due items as published, as <c>set_status</c> does, at the
 /// version it read. Two replicas can try at once: the version check lets one write and refuses the
-/// other, so no other coordination is needed. The save that wins is audited as the schedule's, and
+/// other, so no other coordination is needed. A published item's changes scheduled for a time are
+/// published then too (T-0235). The save that wins is audited as the schedule's, and
 /// it tells the content's listeners, IndexNow among them, once.
 /// </summary>
 internal sealed partial class ScheduledPublishing(
@@ -71,8 +72,62 @@ internal sealed partial class ScheduledPublishing(
             }
         }
 
+        return published + await PublishDueChangesAsync(catalog, now, cancellationToken);
+    }
+
+    // A published item's pending changes whose time has come (T-0235), at the version stored now;
+    // the same version check lets one replica publish them. Refused when the item changed since they
+    // were started: said once, as a refused item is, and left for an editor to compare.
+    private async Task<int> PublishDueChangesAsync(ContentCatalog catalog, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var published = 0;
+        foreach (var path in catalog.WithPendingChanges.Order(StringComparer.Ordinal).ToList())
+        {
+            if (catalog.PendingOf(path) is not { Status: ContentStatus.Scheduled, PublishAt: { } due } changes || due > now
+                || (_refused.TryGetValue(ChangesKey(path), out var refused) && ReferenceEquals(refused, changes)))
+            {
+                continue;
+            }
+
+            if (await editor.OpenForEditingAsync(path, cancellationToken) is not { Pending: true, ChangesAt: { } at } opened || at > now)
+            {
+                continue;
+            }
+
+            switch (await editor.PublishChangesAsync(path, opened.ETag, null, cancellationToken))
+            {
+                case ContentSaved saved:
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor, AuditActions.ChangesPublished, saved.Path), CancellationToken.None);
+                    LogChangesPublished(logger, saved.Path);
+                    published++;
+                    break;
+                case ContentInvalid invalid:
+                    Refuse(path, changes, invalid.Message);
+                    break;
+                case ContentConflict { PublicChanged: true }:
+                    Refuse(path, changes, "the item changed since its changes were started; compare them in the editor");
+                    break;
+                default:
+                    // Saved or published meanwhile, by another replica or an editor.
+                    break;
+            }
+        }
+
         return published;
     }
+
+    private void Refuse(string path, ContentItem changes, string reason)
+    {
+        if (!_refused.ContainsKey(ChangesKey(path)))
+        {
+            LogChangesRefused(logger, path, reason);
+        }
+
+        _refused[ChangesKey(path)] = changes;
+    }
+
+    // Refused changes are kept apart from refused items, under the pending copy's path.
+    private static string ChangesKey(string path) => ContentPaths.PendingOf(path);
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -109,6 +164,12 @@ internal sealed partial class ScheduledPublishing(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Scheduled item {Path} is due but couldn't be published: {Reason}")]
     private static partial void LogRefused(ILogger logger, string path, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scheduled changes published: {Path}")]
+    private static partial void LogChangesPublished(ILogger logger, string path);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scheduled changes to {Path} are due but couldn't be published: {Reason}")]
+    private static partial void LogChangesRefused(ILogger logger, string path, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Publishing the scheduled items failed; trying again at the next check")]
     private static partial void LogFailed(ILogger logger, Exception exception);

@@ -78,7 +78,7 @@ internal sealed partial class EditorTools(
         "This is the published version, as visitors see it; changes to it wait to be published. Save those at the version get_item gives without published: true, not at this one. get_version_diff with from: \"published\" shows what they change.";
 
     internal const string PendingNote =
-        "The item is public, so these changes wait: visitors see the public version until the changes are published (publish_changes, for an app allowed to publish, or in /admin) or discarded (discard_changes). get_item reads them; create_preview_link shows them.";
+        "The item is public, so these changes wait: visitors see the public version until the changes are published (publish_changes now or schedule_changes at a time, for an app allowed to publish, or in /admin) or discarded (discard_changes). get_item reads them; create_preview_link shows them.";
 
     // Publishing pending changes over a public copy that changed since they were started (ADR 0013).
     internal const string PublicChanged =

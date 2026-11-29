@@ -157,6 +157,42 @@ internal sealed class PendingChangesPageTests
         await Assert.That(Directory.Exists(Path.Combine(copy.Root, "content", "pending"))).IsFalse();
     }
 
+    [Test]
+    public async Task Changes_are_scheduled_shown_with_their_time_and_the_time_taken_off()
+    {
+        // T-0235: in the site's time zone, as the publish time is written.
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        var etag = DiscardETag(page);
+        var zone = factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site.Zone;
+        var when = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow.AddDays(1), zone).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        using var unreadable = await PostFormAsync(admin, "/admin/edit/schedule", page, ("path", "posts/hello-world.md"), ("etag", etag), ("at", "tomorrow"), ("action", "schedule"));
+        using var past = await PostFormAsync(admin, "/admin/edit/schedule", page, ("path", "posts/hello-world.md"), ("etag", etag), ("at", "2026-01-01 08:00"), ("action", "schedule"));
+        using var scheduled = await PostFormAsync(admin, "/admin/edit/schedule", page, ("path", "posts/hello-world.md"), ("etag", etag), ("at", when), ("action", "schedule"));
+        var edit = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(scheduled.Headers.Location!.OriginalString, UriKind.Relative)));
+        var list = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/posts?status=changes", UriKind.Relative)));
+        using var cleared = await PostFormAsync(admin, "/admin/edit/schedule", edit, ("path", "posts/hello-world.md"), ("etag", DiscardETag(edit)), ("action", "clear"));
+        var after = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(cleared.Headers.Location!.OriginalString, UriKind.Relative)));
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        await Assert.That(unreadable.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-unreadable");
+        await Assert.That(past.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-past");
+        await Assert.That(scheduled.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=scheduled");
+        await Assert.That(edit).Contains("Scheduled: the changes go public at");
+        await Assert.That(edit).Contains("They go public at");
+        await Assert.That(edit).Contains(">Take the time off</button>");
+        await Assert.That(list).Contains("changes at ");
+        await Assert.That(after).Contains("The time is off: the changes wait for you to publish them.");
+        await Assert.That(after).Contains("id=\"changes-at\"");
+        await Assert.That(audit.Select(e => e.Action)).Contains("changes-scheduled").And.Contains("changes-unscheduled");
+    }
+
     // The pending copy's ETag, as the discard form carries it.
     private static string DiscardETag(string page) =>
         System.Text.RegularExpressions.Regex.Match(page, "<input type=\"hidden\" name=\"etag\" value=\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.NonBacktracking).Groups[1].Value;

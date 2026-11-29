@@ -60,7 +60,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
     /// <param name="version">The version it's saved at, which is the stored one.</param>
     /// <param name="title">Its title, for the question.</param>
     /// <param name="status"><c>published</c>, <c>scheduled</c>, or <see cref="Changes"/> for pending changes.</param>
-    /// <param name="publishAt">For scheduled: when.</param>
+    /// <param name="publishAt">For scheduled, and for scheduled changes (T-0235): when.</param>
     /// <returns>A task that completes when the editor confirmed.</returns>
     public async Task ConfirmAsync(McpServer server, RequestContext<CallToolRequestParams> request, ClaimsPrincipal user, string path, string version, string title, string status, DateTimeOffset? publishAt)
     {
@@ -71,7 +71,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
         var at = publishAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
         var target = $"{path} ({status}, via {EditorPrincipal.App(user)})";
         var changes = status == Changes;
-        var tool = changes ? "publish_changes" : "set_status";
+        var tool = changes ? (publishAt is null ? "publish_changes" : "schedule_changes") : "set_status";
 
         // The retry, with the editor's answer.
         if (request.Params?.RequestState is { } state)
@@ -100,7 +100,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
 
             await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishDeclined, target), CancellationToken.None);
             throw new McpException(changes
-                ? $"You declined in the app, so the changes to '{title}' weren't published. Nothing changed."
+                ? $"You declined in the app, so the changes to '{title}' weren't {(publishAt is null ? "published" : "scheduled")}. Nothing changed."
                 : $"You declined in the app, so '{title}' wasn't {(status == "scheduled" ? "scheduled" : "published")}. Nothing changed.");
         }
 
@@ -112,7 +112,9 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
         }
 
         var message = changes
-            ? $"Publish the changes to '{title}' now?"
+            ? publishAt is { } changesAt
+                ? $"Schedule the changes to '{title}' for {changesAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
+                : $"Publish the changes to '{title}' now?"
             : publishAt is { } when
                 ? $"Schedule '{title}' for {when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
                 : $"Publish '{title}' now?";

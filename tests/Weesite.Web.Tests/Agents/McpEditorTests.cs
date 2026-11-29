@@ -122,9 +122,9 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
 
         var tools = await mcp.ListToolsAsync();
 
-        await Assert.That(tools.Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "create_item", "update_item", "edit_item", "set_status", "publish_changes", "discard_changes", "upload_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "replace_media", "create_media_upload", "list_tags", "set_tags", "create_preview_link", "list_comments", "moderate_comment", "delete_comment"]);
+        await Assert.That(tools.Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "create_item", "update_item", "edit_item", "set_status", "publish_changes", "schedule_changes", "discard_changes", "upload_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "replace_media", "create_media_upload", "list_tags", "set_tags", "create_preview_link", "list_comments", "moderate_comment", "delete_comment"]);
         await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.ReadOnlyHint == true).Select(t => t.Name)).IsEquivalentTo(["list_items", "get_item", "list_media", "preview_item", "list_versions", "get_version_diff", "markdown_guide", "list_tags", "list_comments"]);
-        await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.DestructiveHint == true).Select(t => t.Name)).IsEquivalentTo(["update_item", "edit_item", "set_status", "publish_changes", "discard_changes", "set_tags", "replace_media", "create_media_upload", "moderate_comment", "delete_comment"]);
+        await Assert.That(tools.Where(t => t.ProtocolTool.Annotations?.DestructiveHint == true).Select(t => t.Name)).IsEquivalentTo(["update_item", "edit_item", "set_status", "publish_changes", "schedule_changes", "discard_changes", "set_tags", "replace_media", "create_media_upload", "moderate_comment", "delete_comment"]);
     }
 
     [Test]

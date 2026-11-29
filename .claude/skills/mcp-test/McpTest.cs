@@ -255,11 +255,11 @@ internal sealed class Runner(Options options)
             var instructions = message?["result"]?["instructions"]?.GetValue<string>() ?? "";
             return (title == _siteName + " (editor)" && instructions.Length > 0, $"\"{title}\"", status);
         });
-        await StepAsync(G, "tools/list: the twenty-two editor tools", async () =>
+        await StepAsync(G, "tools/list: the twenty-three editor tools", async () =>
         {
             var (status, message) = await RpcAsync("/mcp/editor", "tools/list", new JsonObject(), _access);
             var names = (message?["result"]?["tools"]?.AsArray() ?? []).Select(t => t?["name"]?.GetValue<string>()).Order().ToList();
-            var ok = names.SequenceEqual(["create_item", "create_media_upload", "create_preview_link", "delete_comment", "discard_changes", "edit_item", "get_item", "get_version_diff", "list_comments", "list_items", "list_media", "list_tags", "list_versions", "markdown_guide", "moderate_comment", "preview_item", "publish_changes", "replace_media", "set_status", "set_tags", "update_item", "upload_media"]);
+            var ok = names.SequenceEqual(["create_item", "create_media_upload", "create_preview_link", "delete_comment", "discard_changes", "edit_item", "get_item", "get_version_diff", "list_comments", "list_items", "list_media", "list_tags", "list_versions", "markdown_guide", "moderate_comment", "preview_item", "publish_changes", "replace_media", "schedule_changes", "set_status", "set_tags", "update_item", "upload_media"]);
             return (ok, string.Join(", ", names), status);
         });
         await StepAsync(G, "list_items", async () =>
@@ -433,6 +433,11 @@ internal sealed class Runner(Options options)
         await StepAsync(G, "publish_changes is refused", async () =>
         {
             var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = "posts/mcp-test-draft.md", ["version"] = "x" }, _access);
+            return (isError && text.Contains("edit but not publish", StringComparison.Ordinal), First(text), status);
+        });
+        await StepAsync(G, "schedule_changes is refused", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "schedule_changes", new JsonObject { ["path"] = "posts/mcp-test-draft.md", ["version"] = "x", ["at"] = "2099-01-01T08:00:00Z" }, _access);
             return (isError && text.Contains("edit but not publish", StringComparison.Ordinal), First(text), status);
         });
 
@@ -611,6 +616,22 @@ internal sealed class Runner(Options options)
             var (status, isError, text) = await ToolAsync("/mcp/editor", "list_versions", new JsonObject { ["path"] = path, ["changes"] = true }, _access);
             var saves = isError ? 0 : JsonNode.Parse(text)?.AsArray().Count ?? 0;
             return (!isError && saves >= 1, $"{saves} saves", status);
+        });
+        // T-0235: the changes scheduled for tomorrow, then the time taken off again.
+        await StepAsync(G, "schedule_changes schedules the changes", async () =>
+        {
+            var at = DateTimeOffset.UtcNow.AddDays(1).ToString("yyyy-MM-dd'T'HH:mm:00'Z'", CultureInfo.InvariantCulture);
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "schedule_changes", new JsonObject { ["path"] = path, ["version"] = version, ["at"] = at }, _access);
+            version = Value(text, "version") ?? version;
+            var (_, _, item) = await ToolAsync("/mcp/editor", "get_item", new JsonObject { ["path"] = path }, _access, record: false);
+            var ok = !isError && Value(item, "note")?.Contains("scheduled to go public at " + at, StringComparison.Ordinal) == true;
+            return (ok, ok ? $"at {at}" : First(isError ? text : item), status);
+        });
+        await StepAsync(G, "schedule_changes takes the time off", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "schedule_changes", new JsonObject { ["path"] = path, ["version"] = version, ["at"] = "" }, _access);
+            version = Value(text, "version") ?? version;
+            return (!isError && text.Contains("\"pendingChanges\":true", StringComparison.Ordinal), isError ? First(text) : "the changes wait again", status);
         });
         await StepAsync(G, "publish_changes at an old version is refused", async () =>
         {

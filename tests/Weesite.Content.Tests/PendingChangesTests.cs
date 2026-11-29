@@ -199,6 +199,51 @@ internal sealed class PendingChangesTests
     }
 
     [Test]
+    public async Task Changes_scheduled_keep_their_time_through_saves_and_publish_as_published()
+    {
+        // T-0235: the pending copy's own status is its changes' schedule.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var at = DateTimeOffset.UtcNow.AddDays(1);
+        at = at.AddTicks(-(at.Ticks % TimeSpan.TicksPerSecond));
+
+        var scheduled = (ContentSaved)await site.Editor.ScheduleChangesAsync(Path, saved.ETag, at, CancellationToken.None);
+        var again = (ContentSaved)await SaveAsync(site, Draft("Changed again"), scheduled.ETag);
+        var reopened = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+        var published = (ContentSaved)await site.Editor.PublishChangesAsync(Path, again.ETag, null, CancellationToken.None);
+
+        await Assert.That(scheduled.Pending).IsTrue();
+        await Assert.That(reopened.ChangesAt).IsEqualTo(at);
+        await Assert.That(reopened.Draft.Status).IsEqualTo(ContentStatus.Published);
+        await Assert.That(reopened.Draft.Title).IsEqualTo("Changed again");
+        await Assert.That(published.Pending).IsFalse();
+        await Assert.That(site.Catalog.FindPost("kept")!.Status).IsEqualTo(ContentStatus.Published);
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Changed again");
+    }
+
+    [Test]
+    public async Task A_schedule_is_taken_away_and_a_past_time_or_an_unpublished_item_is_refused()
+    {
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var scheduled = (ContentSaved)await site.Editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddHours(2), CancellationToken.None);
+
+        var past = await site.Editor.ScheduleChangesAsync(Path, scheduled.ETag, DateTimeOffset.UtcNow.AddMinutes(-1), CancellationToken.None);
+        var stale = await site.Editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddHours(3), CancellationToken.None);
+        var cleared = (ContentSaved)await site.Editor.ScheduleChangesAsync(Path, scheduled.ETag, null, CancellationToken.None);
+        var draft = (ContentSaved)await site.Editor.SaveAsync(null, Draft("A draft", slug: "a-draft") with { Status = ContentStatus.Draft }, null, CancellationToken.None);
+        var unpublished = await site.Editor.ScheduleChangesAsync(draft.Path, draft.ETag, DateTimeOffset.UtcNow.AddHours(2), CancellationToken.None);
+
+        await Assert.That(past).IsTypeOf<ContentInvalid>();
+        await Assert.That(stale).IsTypeOf<ContentConflict>();
+        await Assert.That((await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!.ChangesAt).IsNull();
+        await Assert.That(cleared.Pending).IsTrue();
+        await Assert.That(unpublished).IsTypeOf<ContentInvalid>();
+    }
+
+    [Test]
     public async Task Undone_changes_drop_the_pending_copy()
     {
         using var site = new TempSite();
