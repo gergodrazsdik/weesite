@@ -1,7 +1,6 @@
 @page "/admin/theme"
 @using System.Globalization
 @using System.Security.Claims
-@using System.Text.Json
 @using Microsoft.AspNetCore.Authorization
 @using Weesite.Web.Admin
 @using Weesite.Web.Theming
@@ -30,7 +29,7 @@
 {
     <EditForm Model="Form" FormName="theme" OnSubmit="SaveAsync" method="post" class="form wide">
         <input type="hidden" name="Form.ETag" value="@Form.ETag" />
-        <ws-theme-editor data-pairs="@PairsJson" data-picker="@T["ThemePickerLabel"]" data-preview="@T["Preview"]"
+        <ws-theme-editor data-picker="@T["ThemePickerLabel"]" data-preview="@T["Preview"]"
             data-light="@T["ThemeLight"]" data-dark="@T["ThemeDark"]" data-sample-text="@T["ThemeSampleText"]" data-sample-link="@T["ThemeSampleLink"]"
             data-sample-code="@T["ThemeSampleCode"]" data-sample-muted="@T["ThemeSampleMuted"]" data-sample-card="@T["ThemeSampleCard"]"
             data-minimum="@T["ContrastMinimum"]" data-pass="@T["ContrastPass"]" data-fail="@T["ContrastFail"]"
@@ -122,10 +121,6 @@
     private IReadOnlyList<ContrastResult> Results { get; set; } = [];
 
     private int Failing => Results.Count(r => !r.Passes);
-
-    // The pairs and minimums for ws-theme-editor, so the live check matches the server's.
-    private static string PairsJson { get; } = JsonSerializer.Serialize(ThemePalette.Pairs.Select(p => new { fg = p.Foreground, bg = p.Background, min = p.Minimum }));
-
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
