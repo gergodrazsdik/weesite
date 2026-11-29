@@ -140,32 +140,25 @@ internal sealed class PerformanceTests
         var search = factory.Services.GetRequiredService<SearchIndexProvider>();
         await search.RefreshAsync();
         var path = new Uri("/blog/notes-on-static-rendering", UriKind.Relative);
-        await Assert.That(await EventuallyAsync(client, path, fromCache: true)).IsTrue();
+        await FromCacheAsync(client, path, fromCache: true);
 
         await search.LoadVectorsAsync(CancellationToken.None);
         await search.RefreshAsync();
 
-        await Assert.That(await EventuallyAsync(client, path, fromCache: false)).IsTrue();
+        await FromCacheAsync(client, path, fromCache: false);
     }
 
     // Asks until the answer comes from the cache (or doesn't): the eviction runs in the background.
     // A minute at most: with the whole suite running, a render can take seconds.
-    private static async Task<bool> EventuallyAsync(HttpClient client, Uri path, bool fromCache)
-    {
-        var deadline = DateTime.UtcNow.AddMinutes(1);
-        do
-        {
-            using var response = await client.GetAsync(path);
-            if (response.Headers.Age is not null == fromCache)
+    private static Task FromCacheAsync(HttpClient client, Uri path, bool fromCache) =>
+        Eventually.TrueAsync(
+            async () =>
             {
-                return true;
-            }
-
-            await Task.Delay(50);
-        }
-        while (DateTime.UtcNow < deadline);
-        return false;
-    }
+                using var response = await client.GetAsync(path);
+                return response.Headers.Age is not null == fromCache;
+            },
+            $"{path} to come {(fromCache ? "from" : "not from")} the cache",
+            TimeSpan.FromMinutes(1));
 
     [Test]
     public async Task Related_posts_come_from_the_current_catalog()

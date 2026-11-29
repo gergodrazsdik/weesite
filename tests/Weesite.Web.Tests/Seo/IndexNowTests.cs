@@ -112,9 +112,9 @@ internal sealed class IndexNowTests
 
         // The first two sends fail; the third change still gets through.
         await editor.SaveAsync(null, Draft("first-try", ContentStatus.Published), null, CancellationToken.None);
-        await UntilAsync(() => endpoint.Failures.Count == 1);
+        await Eventually.TrueAsync(() => endpoint.Failures.Count == 1, "the first send to fail");
         await editor.SaveAsync(null, Draft("second-try", ContentStatus.Published), null, CancellationToken.None);
-        await UntilAsync(() => endpoint.Failures.Count == 0);
+        await Eventually.TrueAsync(() => endpoint.Failures.Count == 0, "the second send to fail");
         await editor.SaveAsync(null, Draft("third-try", ContentStatus.Published), null, CancellationToken.None);
         var body = await endpoint.Bodies.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
 
@@ -162,16 +162,6 @@ internal sealed class IndexNowTests
                 builder.ConfigureTestServices(services => services.AddHttpClient(IndexNowSender.ClientName).ConfigurePrimaryHttpMessageHandler(() => endpoint));
             }
         });
-
-    // Waits for a condition the sender's background work makes true, up to 30 s.
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (!condition())
-        {
-            await Task.Delay(TimeSpan.FromMilliseconds(50), timeout.Token);
-        }
-    }
 
     private static ContentDraft Draft(string slug, ContentStatus status) =>
         new() { Title = slug, Slug = slug, Date = new DateOnly(2026, 11, 18), Status = status, Body = "Text." };

@@ -489,12 +489,7 @@ internal sealed class AnalyticsTests
     {
         var store = site.Services.GetRequiredService<MemoryPageViewStore>();
         var queue = site.Services.GetRequiredService<PageViewRecorder>().Queue;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (store.All.Count < count || queue.Count > 0)
-        {
-            await Task.Delay(20, timeout.Token);
-        }
-
+        await Eventually.TrueAsync(() => store.All.Count >= count && queue.Count == 0, $"the writer to store {count} views and have none queued");
         return store.All;
     }
 }

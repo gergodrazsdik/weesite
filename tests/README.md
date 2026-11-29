@@ -12,7 +12,7 @@ Helpers live in one place each (T-0216):
 
 - `Shared/`, linked into every test project: `RepoPaths` (the repository's root, `seed/` and `artifacts/`) and the Azurite container.
 - `Shared/Web/`, linked into both web test projects: the test sign-in (`TestAuthHandler`, `AddTestSignIn`) and `SiteCopy`, a copy of the sample site to save into.
-- `Weesite.Web.Tests/Support/`: the app (`SiteFactory`, `SharedSite`), `OAuthSite` for the editor endpoint and its sign-in, requests as an editor and form posts (`TestRequests`: `Client`, `AdminClient`, `PostFormAsync`, imported in every file), reading forms (`Forms`), `RecordingSender`, `LogLines`, `TestClock` and the fakes the app needs (`HashEmbedder`, `MmdbWriter`).
+- `Weesite.Web.Tests/Support/`: the app (`SiteFactory`, `SharedSite`), `OAuthSite` for the editor endpoint and its sign-in, requests as an editor and form posts (`TestRequests`: `Client`, `AdminClient`, `PostFormAsync`, imported in every file), reading forms (`Forms`), `RecordingSender`, `LogLines`, `TestClock`, `Eventually` (waits for a condition the app's background work makes true) and the fakes the app needs (`HashEmbedder`, `MmdbWriter`).
 
 | Layer | Tooling |
 |---|---|

@@ -235,11 +235,7 @@ internal sealed class VisitorCountryTests
     private static async Task WaitForDatabaseAsync(WebApplicationFactory<Program> factory)
     {
         var lookup = factory.Services.GetRequiredService<CountryLookup>();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (lookup.Version is null)
-        {
-            await Task.Delay(20, timeout.Token);
-        }
+        await Eventually.TrueAsync(() => lookup.Version is not null, "the country database to load");
     }
 
     private sealed class TempFolder : IDisposable

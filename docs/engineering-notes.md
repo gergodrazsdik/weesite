@@ -123,6 +123,18 @@ Measured on the earlier 24-post sample, so expect somewhat more with a larger si
 - The tests run in Development, where user secrets rank above the test settings: after `just local-signin`, the sign-in tests saw test's sign-in clients. The test factories set `Testing:IgnoreUserSecrets` (F-0229).
 - A test that touches folders builds a git working tree of its own in a temporary folder. One relied on the reset refusing folders inside a working tree, and emptied `seed/` when the repository was copied with `git archive` (F-0173).
 - Suite times at 1.1: 1,630 tests without the browser in about two minutes, and the browser tests on their own after them.
+- Parallelism is TUnit's default: twice the processor count (32 on a 16-thread machine, 8 on a 4-vCPU GitHub runner), set nowhere in the repo. Measured on 2026-11-29 on a 16-thread laptop that other agents' builds and tests were loading at the same time, so the numbers are indicative. Wall time in seconds, with the 1-minute load average when the run started (T-0219):
+
+  | `--maximum-parallel-tests` | Web, round 1 | Web, round 2 | Web, round 3 | Browser, round 1 | Browser, round 2 |
+  |---|---|---|---|---|---|
+  | 4 | 455 (load 25.6) | 319 (17.1) | 207 (8.5) | 154 (19.9) | 146 (19.3) |
+  | 8 | 358 (41.2) | 236 (14.4) | 188 (7.5) | | |
+  | 16 | 239 (24.5) | 267 (16.6) | 179 (5.6) | 116 (5.7) | 114 (17.7) |
+  | 32 (the default) | 317 (13.3) | 196 (20.4) | 166 (5.5) | 97 (7.0) | 90 (5.3) |
+  | 64 | | | 152 (7.0) | | |
+
+  `Weesite.Web.Tests` has 1,217 tests, `Weesite.Web.EndToEnd` 453. 4 was the slowest in every round; on the quieter web rounds and both browser rounds 8 and 16 were slower than the default too, and only web round 1, under the heaviest load, put 16 first. All 20 runs passed (the 19 above and a first web run at the default, 210 s at load 6.9), so there was no flaky test for a lower limit to fix; 64 was a single run. The default stays. Tests that wait for background work use `Eventually` (a condition, checked every 20 ms, with a timeout and a message saying what it waited for), so they don't depend on how busy the machine is.
+- Rootless Podman can give two containers started at the same moment the same random host port: one Azurite in `LostAnswerTests` failed to start with `rootlessport listen tcp :<port>: bind: address already in use` while the Content tests started theirs, once in two runs of the whole suite (2026-11-29). A rerun passed.
 
 ## Local development and the Claude Code sandbox
 

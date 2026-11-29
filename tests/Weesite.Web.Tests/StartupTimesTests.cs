@@ -12,26 +12,15 @@ internal sealed class StartupTimesTests
 
         StartupTimes.AskForTokens(credential, ["https://answers.test/.default", "https://refuses.test/.default"]);
 
-        var times = await WaitForAsync(() => StartupTimes.TokenTimes.Where(t => t.Contains(".test", StringComparison.Ordinal)).ToList(), 2);
+        await Eventually.TrueAsync(() => Times().Count >= 2, "both scopes' token times", TimeSpan.FromSeconds(10));
+        var times = Times();
         await Assert.That(credential.Scopes.Order(StringComparer.Ordinal)).IsEquivalentTo(["https://answers.test/.default", "https://refuses.test/.default"]);
         await Assert.That(times[0]).Matches(@"^answers\.test [0-9]+ ms \(asked at [0-9]+ ms\)$");
         await Assert.That(times[1]).Matches(@"^refuses\.test failed after [0-9]+ ms \(InvalidOperationException\)$");
     }
 
-    private static async Task<List<string>> WaitForAsync(Func<List<string>> read, int count)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (true)
-        {
-            var values = read();
-            if (values.Count >= count)
-            {
-                return values;
-            }
-
-            await Task.Delay(20, timeout.Token);
-        }
-    }
+    // The token times of the scopes this test asks for.
+    private static List<string> Times() => StartupTimes.TokenTimes.Where(t => t.Contains(".test", StringComparison.Ordinal)).ToList();
 
     // Answers one host, refuses the other; records the scopes asked for.
     private sealed class FakeCredential : TokenCredential
