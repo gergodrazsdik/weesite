@@ -10,7 +10,7 @@ Next free IDs: T-0232, F-0308, Q-0013, MT-0001.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. The codebase review (maintainer, 2026-11-28: approved): its findings F-0270 to F-0280 first, then T-0203 to T-0226 in order, the import map and the Lit trial (T-0225, T-0226) before T-0224's dialog helper; Lit for the admin (Q-0010) decided after the trial
+1. Pending changes to published items (T-0201, ADR 0013), its PRs in order
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -64,7 +64,13 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0198 Ask before publishing: an opt-in on the consent page, after which `set_status` asks the user through MCP elicitation before it publishes or schedules; a convenience, not a security control (maintainer, 2026-11-27) — 2026-11-27, [#543](https://github.com/gergodrazsdik/weesite/pull/543)
 - [x] T-0199 MCP skills on the editor endpoint (the experimental `io.modelcontextprotocol/skills` extension, SDK 2.4.0's `Extensions.Skills`): a skill that teaches an app Weesite's editing workflow (maintainer, 2026-11-27: to try the new features) — 2026-11-27, [#545](https://github.com/gergodrazsdik/weesite/pull/545)
 - [x] T-0200 The experimental MCP file-uploads extension as another way to add media, beside `create_media_upload` and `upload_media` (maintainer, 2026-11-27: to try the new features) — 2026-11-27, [#546](https://github.com/gergodrazsdik/weesite/pull/546)
-- [ ] T-0201 Later, not built yet: a published version and pending changes. Saving a published item keeps the public copy and writes its changes beside it (a pending file, not a Blob version pointer), to publish or discard; it needs an ADR superseding ADR 0005's one copy per item, and about six PRs. Open: always on or a setting; whether authors may publish changes to their own posts; what unpublishing does with pending changes; which front matter changes are live at once (maintainer, 2026-11-27)
+- [~] T-0201 A published version and pending changes (ADR 0013, maintainer, 2026-11-29): saving a public item writes its changes to a pending copy (`pending/` and its path), published or discarded later; always on, with "Save and publish"; authors publish their own posts' changes, as today; status changes act at once, and an item that stops being public takes its pending changes as its text
+  - [x] ADR 0013 and this plan — 2026-11-29, branch `docs/pending-changes-adr`
+  - [ ] The loader and the backup read only the item paths they expect (`posts/`, `pages/`), not every `.md` in the container
+  - [ ] The store and `ContentEditor`: the pending copy's save, open, publish (at its base ETag, the slug's redirect then) and discard, as closed outcomes; status changes taking the pending text; delete; media in use; content tests
+  - [ ] The admin: the edit page's Save changes, Save and publish, Publish changes and Discard changes, its notice, the lists' mark and filter, the pending preview and its diff, the changed-elsewhere check and autosave; browser tests and screenshots
+  - [ ] The editor MCP tools: reads and edits on the pending copy, publishing and discarding it under the Publish grant and its ask-first, the Edit grant no longer changing public items; the mcp-test skill
+  - [ ] The other writers and the docs: replacing media, scheduled publishing, import and backup, IndexNow at publish, the editor docs and the changelog
 - [x] T-0202 MCP file uploads across replicas: the uploaded bytes wait in the memory of the replica that took the `PUT`, so a retry that reaches another replica fails (safely, storing nothing); stage them in Blob Storage instead (follows T-0200) — 2026-11-28, [#549](https://github.com/gergodrazsdik/weesite/pull/549)
 - [x] T-0203 An `/admin` route group with the editor policy as its default: sign-in opts out, admin-only routes add the admin policy, each feature's endpoints in an `XEndpoints` class (the media endpoints out of `AdminEndpoints` and `Deletion`), and a test that every `/admin` endpoint has an authorization requirement (F-0277; codebase review, 2026-11-28) — 2026-11-28, branch `refactor/admin-route-group`
 - [x] T-0204 One `DailyCleanUp` base for the six daily clean-ups (OAuth, page views, visitors, reactions, messages, comments): one first-run delay, loop and log lines (F-0272) — 2026-11-28, branch `refactor/daily-clean-up`

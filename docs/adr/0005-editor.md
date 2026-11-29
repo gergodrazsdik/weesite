@@ -39,3 +39,7 @@ The lifecycle rule counted a version's 90 days from when its text was written, n
 ## Amendment (2026-11-28): the admin's components are written with Lit
 
 The admin's `ws-` web components are written with [Lit](https://lit.dev) (Q-0010), after a trial on the media picker (T-0226): about the same length, but rendered from their state rather than built and updated by hand, which more complex components need. Lit is about 9 KB gzip where a page loads it, BSD 3-Clause, served from the site: pinned in `package.json` and its lockfile, copied unmodified into `wwwroot/lib/` by `just vendor`, checked against the lockfile in `just lint-core`, kept current by Dependabot. Components render in the light DOM, so the admin's styles apply. The public site's scripts stay plain modules, and the public site still works without JavaScript. No other framework and no bundler (ADR 0001's amendment).
+
+## Amendment (2026-11-29): pending changes
+
+[ADR 0013](0013-pending-changes.md) supersedes "one copy per item" for items visitors can see: saving a published item writes its changes to a pending copy beside it (`pending/` and the item's path), which is published or discarded later. Drafts, scheduled items not yet due and archived items keep one copy.
