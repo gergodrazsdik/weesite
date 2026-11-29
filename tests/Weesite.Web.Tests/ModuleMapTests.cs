@@ -40,7 +40,7 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
 
         // The site's own imports, and Lit's (T-0226) by the names its modules use: only what the
         // site's scripts reach, not every module Lit ships, and never a development or Node build.
-        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/visitor-proof-kdf.js").And.Contains("/clipboard.js").And.Contains("/admin/md-edits.js")
+        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/visitor-proof-kdf.js").And.Contains("/clipboard.js").And.Contains("/admin/md-edits.js").And.Contains("/admin/dialog-controller.js").And.Contains("/texts.js")
             .And.Contains("/admin/files.js").And.Contains("/admin/scroll-sync.js").And.Contains("lit").And.Contains("lit/directives/live.js").And.Contains("lit-html");
         await Assert.That(imports.Values.Where(v => v.Contains("/development/", StringComparison.Ordinal) || v.Contains("/node/", StringComparison.Ordinal))).IsEmpty();
         await Assert.That(imports.Keys.Where(k => k.Contains("directives/", StringComparison.Ordinal) && !k.Contains("live", StringComparison.Ordinal))).IsEmpty();
@@ -80,7 +80,14 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         await Assert.That(map.PreloadsOf("comments.js")).IsEquivalentTo(
             [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/status.js").GetString(), imports.GetProperty("/stored.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/md-edits.js").GetString(), imports.GetProperty("/admin/scroll-sync.js").GetString(), imports.GetProperty("/stored.js").GetString()]);
+        // The editor in Lit (T-0228): its modules, the dialog controller and Lit, each once.
+        string[] editor = ["/admin/dialog-controller.js", "/admin/md-autosave.js", "/admin/md-code-dialog.js", "/admin/md-edits.js", "/admin/md-toolbar.js", "/admin/scroll-sync.js", "/stored.js", "/texts.js", "lit", "lit-html", "lit/directives/live.js"];
+        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).Contains(imports.GetProperty("lit").GetString()!).And.HasDistinctItems();
+        foreach (var module in editor)
+        {
+            await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).Contains(imports.GetProperty(module).GetString()!).Because(module);
+        }
+
         await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/menu-rows.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);

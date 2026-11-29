@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { countWords, markdownEdit } from "../../src/Weesite.Web/wwwroot/admin/md-edits.js";
 
-// The toolbar's actions, as ws-md-editor.js's ACTIONS has them (the parts the edits read).
+// The toolbar's actions, as md-toolbar.js's ACTIONS has them (the parts the edits read).
 const BOLD = { before: "**", after: "**", placeholder: "bold text" };
 const ITALIC = { before: "_", after: "_", placeholder: "italic text" };
 const CODE = { before: "`", after: "`", placeholder: "code" };
