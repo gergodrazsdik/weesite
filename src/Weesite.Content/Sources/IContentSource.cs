@@ -12,7 +12,10 @@ public sealed record SourceFile(string Path, string Text);
 /// </summary>
 public interface IContentSource
 {
-    /// <summary>Reads every Markdown file of the content container.</summary>
+    /// <summary>
+    /// Reads the content container's item files: those under <c>posts/</c> and <c>pages/</c>, as
+    /// <see cref="ContentPaths.IsValid"/> says. Other files there aren't items (T-0201).
+    /// </summary>
     /// <param name="cancellationToken">Stops the read.</param>
     /// <returns>The files.</returns>
     Task<IReadOnlyList<SourceFile>> ReadContentAsync(CancellationToken cancellationToken);

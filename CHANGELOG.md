@@ -33,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Only posts and pages load as items.** Any other Markdown file in the `content` container, such as a stray `notes/todo.md` or `README.md`, loaded as an item, showed on the site and went into backups. Now only files under `posts/` and `pages/` do. A site loaded from a folder (`Content:Path`) also loads `.MD` files, as one in Blob Storage did.
 - **A commenter's name with a `$` sequence in it**, such as `$&`, shows as written in the comments' reply, quote and "commenting as" texts.
 - **The Audit log names every app action.** An app's edits through `edit_item`, its tag changes, the preview links it made and the answers to "ask before publishing" showed as their codes made into words, such as "Publish not asked (through an app)". They now read "Edited", "Changed an item's tags", "Made a preview link", "Confirmed publishing", "Declined publishing" and "Couldn't ask before publishing".
 - **The admin's scripts are cached.** Every admin page downloaded them again: the admin's no-caching header reached its static scripts too, and outweighed their year-long caching.

@@ -44,6 +44,30 @@ internal sealed class SourceTests
     }
 
     [Test]
+    public async Task File_source_reads_only_item_files()
+    {
+        // T-0201: a .md file outside posts/ and pages/ isn't an item, and loaded as one.
+        var root = Directory.CreateTempSubdirectory("weesite-source-").FullName;
+        try
+        {
+            foreach (var path in new[] { "posts/a.md", "pages/b.MD", "posts/2026/c.md", "notes/d.md", "README.md", "posts/e.txt" })
+            {
+                var file = Path.Combine(root, "content", path);
+                Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+                await File.WriteAllTextAsync(file, "---\ntitle: x\n---\n");
+            }
+
+            var files = await new FileContentStore(root).ReadContentAsync(CancellationToken.None);
+
+            await Assert.That(files.Select(f => f.Path)).IsEquivalentTo(["pages/b.MD", "posts/2026/c.md", "posts/a.md"]);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Test]
     public async Task Sample_site_builds_without_problems()
     {
         var source = new FileContentStore(SeedPath);
@@ -73,6 +97,10 @@ internal sealed class SourceTests
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
 
         await new ContentSeeder(blobs, NullLogger<ContentSeeder>.Instance).SeedAsync(SeedPath, CancellationToken.None);
+        // Markdown that isn't an item is left out (T-0201).
+        var content = blobs.GetBlobContainerClient(ContentContainers.Content);
+        await content.UploadBlobAsync("notes/stray.md", BinaryData.FromString("---\ntitle: Stray\n---\n"));
+        await content.UploadBlobAsync("README.md", BinaryData.FromString("# Not an item\n"));
         var source = new BlobContentStore(blobs);
         var files = await source.ReadContentAsync(CancellationToken.None);
         var settings = await source.ReadSettingsAsync(CancellationToken.None);

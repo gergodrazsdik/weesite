@@ -180,10 +180,11 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
             return [];
         }
 
+        // Item files only (T-0201): another .md in the container isn't an item, and would load as one.
         var names = new List<string>();
         await foreach (var blob in Content.GetBlobsAsync(cancellationToken: cancellationToken))
         {
-            if (blob.Name.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+            if (ContentPaths.IsValid(blob.Name))
             {
                 names.Add(blob.Name);
             }
@@ -466,9 +467,15 @@ public sealed class FileContentStore(string root) : IContentStore, IContentSourc
         }
 
         var files = new List<SourceFile>();
-        foreach (var file in Directory.EnumerateFiles(content, "*.md", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        foreach (var file in Directory.EnumerateFiles(content, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             var path = Path.GetRelativePath(content, file).Replace('\\', '/');
+            // Item files only, .md in any case, as the blob store reads them (T-0201).
+            if (!ContentPaths.IsValid(path))
+            {
+                continue;
+            }
+
             files.Add(new SourceFile(path, await File.ReadAllTextAsync(file, cancellationToken)));
         }
 
