@@ -4,13 +4,13 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0232, F-0309, Q-0013, MT-0001.
+Next free IDs: T-0238, F-0309, Q-0013, MT-0001.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Pending changes to published items (T-0201, ADR 0013): the stack's PRs, for the maintainer to try and merge
+1. Release 1.2 (T-0237), in its subtasks' order: the follow-ups (T-0232 to T-0236, F-0285), T-0183, a manual test plan, a review, an SEO check, then the release
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
@@ -113,6 +113,20 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0229 Follow-ups from the Lit conversions (maintainer, 2026-11-29): one `fill` from `texts.js` (the theme, menu and media picker copies, and `comment-text.js`'s, see F-0306; every `{N}` filled, as .NET's `string.Format` does), the code dialog's language search in `admin/md-languages.js` with unit tests, and no unread `data-pairs` on the theme editor — 2026-11-29, branch `refactor/frontend-follow-ups`
 - [x] T-0230 The analytics page's script texts in `AdminScriptTextsTests` (after T-0228): the update line's and the loading section's on the page, the per-day dialog's and the tabs' in the report — 2026-11-29, branch `test/analytics-texts`
 - [x] T-0231 The theme's contrast check tested on both sides from one file (after T-0229), as the proof of work's keys are: `tests/scripts/contrast-vectors.json` (reading a colour, the ratio, the ratio and minimum texts, with ratios near a rounding boundary), read by `ContrastVectorTests` against `ThemePalette` and by `theme-colours.test.js`; the table's texts in `ThemePalette.RatioText` and `MinimumText`, which `Theme.razor` calls — 2026-11-29, branch `test/contrast-vectors`
+- [ ] T-0232 The history of pending changes (after T-0201, maintainer 2026-11-29): the editor's history shows only the published file; while changes wait, their own saves are listed too, to compare and restore
+- [ ] T-0233 The published version over MCP (after T-0201): while changes wait, an app can read the published text and compare its changes with it (`get_item` and `get_version_diff`), not only the changes
+- [ ] T-0234 Pending changes on test, after the deploy (after T-0201): Save, Save and publish, the history and the pending copy's `basedon` metadata against Azure's versioning, which Azurite lacks; the mcp-test skill against test, with `publish_changes` and `discard_changes`
+- [ ] T-0235 Scheduling pending changes (after T-0201, ADR 0013's "can follow"): publish a published item's waiting changes at a set time, in the editor and over MCP
+- [ ] T-0236 The container image carries the native highlighter for its own platform only (maintainer, 2026-11-29): the build output has native binaries for many platforms the image doesn't run on; check what the image holds and keep only linux-x64's (or what it targets)
+- [ ] T-0237 Release 1.2 (maintainer, 2026-11-29)
+  - [ ] The follow-ups: T-0232 to T-0236 and F-0285
+  - [ ] T-0183, the last feature in 1.2
+  - [ ] A manual test plan for the maintainer: what changed since 1.1, step by step
+  - [ ] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety
+  - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
+  - [ ] Dependencies updated until the release; what comes after rolls forward to the next
+  - [ ] Release 1.2: `just version 1.2.0`, then the maintainer's `just release`
+  - [ ] After 1.2: archive this tracker as `docs/history/tracker-1.2.md`, start a fresh one, and move what's still open (as T-0179 did)
 
 ## Findings
 
@@ -149,7 +163,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0282 A Dependabot security update failed, and a medium alert opened, on esbuild in `src/Weesite.Web/wwwroot/lib/@lit/reactive-element/package.json`: GitHub's dependency graph read the vendored manifests' devDependencies as the site's (T-0226). `just vendor` writes an `exports.json` (name, version, exports) instead, which the import map reads, and a test keeps package manifests out of the web root (maintainer, 2026-11-28) — 2026-11-28, branch `fix/vendored-manifests`
 - [x] F-0283 Six app actions had no words on the Audit log page and showed their codes made into words ("Publish not asked (through an app)"): `edit_item`'s edits, `set_tags`, preview links and the three answers to ask-before-publishing (T-0213) — 2026-11-29, branch `refactor/admin-tidies`
 - [x] F-0284 Two admin rules lost to a later one as specific: the colour theme's fields showed their hex values in the sans font, though `.theme-field` asks for monospace (`.form`'s inputs won), and the invitation dialog's help text took `.form .help` instead of the dialogs' own (T-0214's reorder) — 2026-11-29, branch `refactor/admin-css-order`
-- [ ] F-0285 Rootless Podman can give two Testcontainers containers started at once the same random host port ("rootlessport … address already in use"): seen once in `LostAnswerTests` during a full local run (2026-11-29). If it recurs: retry the container start, or bind fixed ports; it recurred on 2026-11-29 in a full local run (`Image_sizes_are_kept_with_the_images_so_a_load_needn_t_read_them`, Azurite), so the retry is due
+- [x] F-0285 Rootless Podman can give two Testcontainers containers started at once the same random host port ("rootlessport … address already in use"): seen once in `LostAnswerTests` during a full local run (2026-11-29). If it recurs: retry the container start, or bind fixed ports; it recurred on 2026-11-29 in a full local run (`Image_sizes_are_kept_with_the_images_so_a_load_needn_t_read_them`, Azurite), so the retry is due; fixed: the tests start their containers with `StartWithRetryAsync` (`tests/Shared/Containers/TestAzurite.cs`), which starts one again, up to three times, when Podman reports the port in use — 2026-11-29, branch `test/ctrl-s-after-save`
 - [x] F-0286 `just tool-updates` failed: T-0217 moved `EmailTests.cs` into `Email/`, and the Mailpit pin in `scripts/tool-updates.py` (and the skill's table) still read the old path — 2026-11-29, branch `ci/tool-updates`
 - [x] F-0287 The memory audit log listed the latest entries in the order written, the table by time: two requests finishing out of order listed differently (T-0218) — 2026-11-29, branch `test/store-contracts`
 - [x] F-0288 The memory editor store kept the spaces around an address; the table store trims them (T-0218) — 2026-11-29, branch `test/store-contracts`
@@ -172,7 +186,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0305 The JavaScript coverage misses what a browser test does in a context of its own after its last page load: the counts go with the page when the test disposes the context, before any hook. `comments-moderation.js` reads 25–54 % between runs for that reason; a shared base for such tests, taking the counts at disposal, would fix it (T-0218) — fixed: a test's own context comes from `Browser.NewOwnContextAsync`, which takes its pages' counts before it closes; `comments-moderation.js` 83 % in two runs — 2026-11-29, branch `test/coverage-contexts`
 - [x] F-0307 The JavaScript coverage changed from run to run (`comments.js`, 2 lines) and read wrong both ways: a page loaded again, such as on a reload, reported its functions without block ranges, as Chromium's RenderDocument restarts coverage in a new frame after the scripts compiled; a coverage run now launches Chromium without RenderDocument, and the summary warns about functions that ran without block ranges; two runs 91.2 %, the same lines in every file — 2026-11-29, branch `test/js-coverage-blocks`
 - [x] F-0306 A commenter's name with a `$` sequence in it, such as `$&`, showed wrong in the comments' reply, quote and "commenting as" texts: `comment-text.js`'s `fill` passed the value to `replace` as a string, which reads `$` patterns; it uses `texts.js`'s now (T-0229) — 2026-11-29, branch `refactor/frontend-follow-ups`
-- [ ] F-0308 After a save, Ctrl+S in the editor doesn't save again: on the page the save returns to, the key reaches the document with the editor scripts loaded and upgraded, no modal open and nothing preventing it, yet neither `ws-md-editor`'s nor `editor-form.js`'s handler acts; Save works, and Ctrl+S on a page opened afresh does. Seen in a browser test on main too (2026-11-29); the only page error is an aborted view transition ("Transition was aborted because of invalid state"), maybe related
+- [x] F-0308 After a save, Ctrl+S in the editor didn't save again, in browser tests: not the app. The test waited for the "Saved." notice, which is in the page as the server sends it, and pressed Ctrl+S before the page's module scripts had run, so no handler took it (a person can't be that fast; the browser's own Save would open, as in F-0176). Tests that press a key right after a load now wait for something a script does: the notice's focus, which `editor-form.js` gives it just before it handles Ctrl+S — 2026-11-29, branch `test/ctrl-s-after-save`
 
 ## Open questions
 

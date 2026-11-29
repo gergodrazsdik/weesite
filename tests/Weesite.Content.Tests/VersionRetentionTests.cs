@@ -116,7 +116,7 @@ internal sealed class VersionRetentionTests
     {
         // Azurite keeps no versions, so the clean-up finds none: saves and deletes go on as before.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         var store = new BlobContentStore(blobs, new VersionRetention(0, 0), new Clock(DateTimeOffset.UtcNow.AddDays(1)), NullLogger<BlobContentStore>.Instance);
 

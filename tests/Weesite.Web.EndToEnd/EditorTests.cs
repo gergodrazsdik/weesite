@@ -440,10 +440,11 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         await Page.GetByLabel("Text (Markdown)").FillAsync("The published text.");
         await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
         await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved.");
+        // The page's scripts have run (F-0308): Ctrl+S is theirs.
+        await Expect(Page.Locator(".notice[role=status]")).ToBeFocusedAsync();
 
-        // Save, not Ctrl+S: after a save, Ctrl+S in the text doesn't save (F-0308).
         await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Kept public, changed");
-        await Page.Locator(".top-actions").GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
         await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved. The changes aren't public yet: Save and publish puts them on the site.");
         await Expect(Page.Locator(".pending-changes")).ToContainTextAsync("These changes aren't public yet");
         var editor = Page.Url;
@@ -461,6 +462,29 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Changes discarded: the editor shows the published version.");
         await Expect(Page.GetByLabel("Title", new() { Exact = true })).ToHaveValueAsync("Kept public");
         await Expect(Page.Locator(".pending-changes")).ToHaveCountAsync(0);
+    }
+
+    [Test]
+    public async Task Control_s_right_after_a_save_saves_again()
+    {
+        // F-0308: the notice is in the page as the server sends it, before the page's scripts run;
+        // Ctrl+S pressed then reached no handler. Its focus (U-31) comes from editor-form.js, just
+        // before it handles Ctrl+S: once the notice has it, a second save works.
+        await Page.OpenAsync(site.At("/admin/new/post"));
+        await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Saved twice");
+        await Page.GetByLabel("Slug").FillAsync("saved-twice");
+        await Page.GetByLabel("Text (Markdown)").FillAsync("Text.");
+        await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved.");
+        await Expect(Page.Locator(".notice[role=status]")).ToBeFocusedAsync();
+
+        await Page.GetByLabel("Text (Markdown)").FillAsync("Text, changed at once.");
+        await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
+
+        await Expect(Page.GetByLabel("Text (Markdown)")).ToHaveValueAsync("Text, changed at once.");
+        await Expect(Page.Locator(".unsaved-note")).ToBeEmptyAsync();
+        await Page.OpenAsync(site.At("/admin/edit?path=posts%2Fsaved-twice.md"));
+        await Expect(Page.GetByLabel("Text (Markdown)")).ToHaveValueAsync("Text, changed at once.");
     }
 
     [Test]

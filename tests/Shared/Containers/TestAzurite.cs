@@ -24,3 +24,38 @@ internal static class TestAzurite
     public static AzuriteContainer Create() =>
         new AzuriteBuilder(Image).WithCommand("--skipApiVersionCheck").Build();
 }
+
+/// <summary>
+/// Starting a test container, again when rootless Podman gave it a host port already in use (F-0285):
+/// two containers started at once can be handed the same random port ("rootlessport listen tcp
+/// :34331: bind: address already in use"). Each start asks for a new one.
+/// </summary>
+internal static class ContainerStarts
+{
+    private const int Attempts = 3;
+
+    /// <summary>Starts a container, up to three times while its port clashes.</summary>
+    /// <param name="container">The container, not started.</param>
+    /// <returns>A task that completes once it has started.</returns>
+    public static async Task StartWithRetryAsync(this DotNet.Testcontainers.Containers.IContainer container)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await container.StartAsync();
+                return;
+            }
+            catch (Exception ex) when (attempt < Attempts && IsPortClash(ex))
+            {
+                await container.StopAsync();
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt));
+            }
+        }
+    }
+
+    // The clash as Podman reports it, wrapped or not.
+    private static bool IsPortClash(Exception ex) =>
+        ex.ToString().Contains("address already in use", StringComparison.Ordinal);
+}

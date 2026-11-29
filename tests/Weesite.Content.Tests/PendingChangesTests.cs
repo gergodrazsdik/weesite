@@ -255,7 +255,7 @@ internal sealed class PendingChangesTests
     public async Task Blob_store_keeps_what_a_pending_copy_is_based_on_and_lists_it()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var store = new BlobContentStore(new BlobServiceClient(azurite.GetConnectionString()));
         var item = await store.WriteAsync(Path, Draft("Public").ToMarkdown(), null, CancellationToken.None);
 

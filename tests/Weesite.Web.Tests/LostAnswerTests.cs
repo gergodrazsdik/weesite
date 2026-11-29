@@ -185,7 +185,7 @@ internal sealed class LostAnswerTests
     private static async Task<AzuriteContainer> StartAsync()
     {
         var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         return azurite;
     }
 

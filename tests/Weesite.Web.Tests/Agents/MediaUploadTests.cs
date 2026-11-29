@@ -329,7 +329,7 @@ internal sealed class MediaUploadTests
     public async Task The_table_store_hands_out_an_upload_address_once()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var store = new TableOAuthStore(new TableServiceClient(azurite.GetConnectionString()), TimeProvider.System);
         var now = DateTimeOffset.UtcNow;
         MediaUploadTicket Ticket(string hash, string grant, DateTimeOffset expires) =>

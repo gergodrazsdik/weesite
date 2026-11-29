@@ -95,7 +95,7 @@ internal sealed class EmailTests
             .WithPortBinding(8025, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/livez")))
             .Build();
-        await mailpit.StartAsync();
+        await mailpit.StartWithRetryAsync();
         var settings = new SmtpSettings(mailpit.Hostname, mailpit.GetMappedPublicPort(1025), SecureSocketOptions.None, null, null, "noreply@example.com");
 
         await new SmtpEmailSender(settings).SendAsync(new EmailMessage("writer@example.com", "Hello", "Text.\n", "<p>Text.</p>", "Example Site"), CancellationToken.None);

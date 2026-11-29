@@ -228,7 +228,7 @@ internal sealed class ContentEditorTests
     public async Task Blob_store_writes_conditionally_and_bumps_the_version()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         var store = new BlobContentStore(blobs);
         var source = new BlobContentStore(blobs);

@@ -122,7 +122,7 @@ internal sealed partial class ReindexTests
     public async Task The_job_takes_its_requests_embeds_everything_and_removes_stale_vectors()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var connection = azurite.GetConnectionString();
         var blobs = new BlobServiceClient(connection);
         var queues = new QueueServiceClient(connection);
@@ -149,7 +149,7 @@ internal sealed partial class ReindexTests
     {
         // F-0251: a run the scaler or a retry started without a request re-embedded everything.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var connection = azurite.GetConnectionString();
         var blobs = new BlobServiceClient(connection);
         await new ContentSeeder(blobs, NullLogger<ContentSeeder>.Instance).SeedAsync(SiteFactory.SeedPath, CancellationToken.None);
@@ -175,7 +175,7 @@ internal sealed partial class ReindexTests
     {
         // The seed workflow's identity may only add messages (infra/app seed.tf), not peek.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var queues = new QueueServiceClient(azurite.GetConnectionString());
         var requests = new QueueReindexRequests(queues, TimeProvider.System);
         await queues.GetQueueClient(QueueReindexRequests.QueueName).CreateAsync();

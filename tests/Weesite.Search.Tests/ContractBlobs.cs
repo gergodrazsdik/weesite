@@ -23,7 +23,7 @@ internal sealed class ContractBlobs : IAsyncInitializer, IAsyncDisposable
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
-        await _azurite.StartAsync();
+        await _azurite.StartWithRetryAsync();
         Blobs = new BlobServiceClient(_azurite.GetConnectionString());
     }
 

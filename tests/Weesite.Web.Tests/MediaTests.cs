@@ -88,7 +88,7 @@ internal sealed class MediaTests(SharedSite shared)
         // F-0236: the blob's download stream couldn't seek, so Azure answered every range with
         // the whole file and no length, and HEAD and 304 started a download they threw away.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var downloads = new Downloads(Sample);
         var options = new BlobClientOptions();
         options.AddPolicy(downloads, HttpPipelinePosition.PerCall);

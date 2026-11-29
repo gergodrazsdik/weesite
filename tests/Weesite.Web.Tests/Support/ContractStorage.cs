@@ -26,7 +26,7 @@ internal sealed class ContractStorage : IAsyncInitializer, IAsyncDisposable
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
-        await _azurite.StartAsync();
+        await _azurite.StartWithRetryAsync();
         Tables = new TableServiceClient(_azurite.GetConnectionString());
         Blobs = new BlobServiceClient(_azurite.GetConnectionString());
     }

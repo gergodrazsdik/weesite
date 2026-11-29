@@ -15,7 +15,7 @@ internal sealed class SettingsSaveBlobTests
     public async Task Settings_save_with_the_etag_they_were_opened_at()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         await new BlobContentStore(blobs).WriteSettingsFileAsync(ContentContainers.SiteSettingsFile, "{\"name\": \"Before\"}", null, CancellationToken.None);
         var services = new ServiceCollection();

@@ -100,7 +100,7 @@ internal sealed class CountryDatabaseLoaderTests
     public async Task The_blob_loads_once_per_version_and_a_corrupt_upload_leaves_the_one_in_use()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         var blob = blobs.GetBlobContainerClient(CountryDatabaseLoader.Container).GetBlobClient(CountryDatabaseLoader.BlobName);
         using var loader = new Loader(new CountryLookup(NullLogger<CountryLookup>.Instance), blobs: blobs);

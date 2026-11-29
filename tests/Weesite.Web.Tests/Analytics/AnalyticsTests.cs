@@ -251,7 +251,7 @@ internal sealed class AnalyticsTests
         // F-0222: finished days are kept with shared strings, and the reports from them, in any time
         // zone (a zone's day spans two UTC days), are the same as from the table and from memory.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var tables = new TableServiceClient(azurite.GetConnectionString());
         var clock = new TestClock();
         var store = new TablePageViewStore(tables, clock);
@@ -327,7 +327,7 @@ internal sealed class AnalyticsTests
     {
         // F-0221: more rows than a page, and one another replica deleted after the query found it.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var tables = new TableServiceClient(azurite.GetConnectionString());
         var table = tables.GetTableClient("rows");
         await table.CreateIfNotExistsAsync();

@@ -24,7 +24,7 @@ internal sealed class SeedCommandTests
     public async Task A_first_seed_uploads_the_directory_bumps_the_version_and_asks_for_a_reembed()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var account = await Account.CreateAsync(azurite.GetConnectionString());
         using var seed = SeedDirectory.Create();
 
@@ -59,7 +59,7 @@ internal sealed class SeedCommandTests
     public async Task Seeding_again_writes_nothing_unchanged_but_bumps_the_version_and_asks_again()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var account = await Account.CreateAsync(azurite.GetConnectionString());
         using var seed = SeedDirectory.Create();
         await account.SeedAsync(seed.Path);
@@ -82,7 +82,7 @@ internal sealed class SeedCommandTests
     public async Task A_file_changed_in_the_editor_is_kept_and_a_changed_seed_file_is_written()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var account = await Account.CreateAsync(azurite.GetConnectionString());
         using var seed = SeedDirectory.Create();
         await account.SeedAsync(seed.Path);
@@ -115,7 +115,7 @@ internal sealed class SeedCommandTests
     public async Task A_file_saved_in_the_editor_as_the_seed_has_it_is_the_seeds_again()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var account = await Account.CreateAsync(azurite.GetConnectionString());
         using var seed = SeedDirectory.Create();
         await account.SeedAsync(seed.Path);

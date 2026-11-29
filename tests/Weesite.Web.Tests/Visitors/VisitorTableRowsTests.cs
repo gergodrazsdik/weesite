@@ -34,7 +34,7 @@ internal sealed class VisitorTableRowsTests
     public async Task Deletes_go_page_by_page_and_skip_rows_already_gone()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var table = new TableServiceClient(azurite.GetConnectionString()).GetTableClient("rows");
         await table.CreateAsync();
 

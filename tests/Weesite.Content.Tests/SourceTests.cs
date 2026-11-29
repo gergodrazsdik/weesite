@@ -93,7 +93,7 @@ internal sealed class SourceTests
     public async Task Blob_source_reads_what_the_seeder_uploaded()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
 
         await new ContentSeeder(blobs, NullLogger<ContentSeeder>.Instance).SeedAsync(SeedPath, CancellationToken.None);
@@ -128,7 +128,7 @@ internal sealed class SourceTests
     {
         // F-0107: each start downloaded every original image to measure it.
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         await new ContentSeeder(blobs, NullLogger<ContentSeeder>.Instance).SeedAsync(SeedPath, CancellationToken.None);
         IMediaStore store = new BlobMediaStore(blobs);
@@ -163,7 +163,7 @@ internal sealed class SourceTests
     public async Task Seeding_again_writes_only_changed_files_and_keeps_edits()
     {
         await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
+        await azurite.StartWithRetryAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         var seed = Directory.CreateTempSubdirectory("weesite-seed-");
         try
