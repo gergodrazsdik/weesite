@@ -59,7 +59,17 @@ internal sealed class MemoryReactionStore : IReactionStore
     private readonly ConcurrentQueue<ReactionEvent> _events = new();
 
     /// <summary>Gets every event kept, oldest first.</summary>
-    public IReadOnlyList<ReactionEvent> Events => [.. _events];
+    /// <remarks>Under the lock, so a read during a clean-up sees every event it keeps.</remarks>
+    public IReadOnlyList<ReactionEvent> Events
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _events];
+            }
+        }
+    }
 
     /// <inheritdoc />
     public Task<ReactionCounts> GetAsync(string post, CancellationToken cancellationToken)
@@ -92,7 +102,7 @@ internal sealed class MemoryReactionStore : IReactionStore
     public async IAsyncEnumerable<ReactionEvent> ReadEventsAsync(DateOnly from, DateOnly to, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
-        foreach (var e in _events.Where(e => DayOf(e.At) >= from && DayOf(e.At) <= to).OrderBy(e => e.At))
+        foreach (var e in Events.Where(e => DayOf(e.At) >= from && DayOf(e.At) <= to).OrderBy(e => e.At))
         {
             yield return e;
         }
