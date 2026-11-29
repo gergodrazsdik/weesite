@@ -10,18 +10,13 @@
 // Earlier versions kept a list without the day, which counts as an earlier day.
 // Texts come from the element's data attributes, written from the site's resources.
 
+import { say as sayIn } from "./status.js";
+import { changeObject, readObject } from "./stored.js";
 import { AnswerSupply } from "./visitor-proof.js";
 
 const STORE = "weesite:reactions";
 
-const readGiven = () => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORE) ?? "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-};
+const readGiven = () => readObject(STORE);
 
 // The reaction kept for a post and its day; null without one, and no day in the old list shape.
 const givenFor = (key) => {
@@ -32,19 +27,15 @@ const givenFor = (key) => {
   return entry && typeof entry.kind === "string" ? { kind: entry.kind, day: typeof entry.day === "string" ? entry.day : null } : null;
 };
 
-const writeGiven = (key, kind, day) => {
-  try {
-    const all = readGiven();
+// Storage refused (private mode, full): the reaction still counts, only this browser forgets.
+const writeGiven = (key, kind, day) =>
+  changeObject(STORE, (all) => {
     if (kind) {
       all[key] = { kind, day };
     } else {
       delete all[key];
     }
-    localStorage.setItem(STORE, JSON.stringify(all));
-  } catch {
-    // Storage refused (private mode, full): the reaction still counts, only this browser forgets.
-  }
-};
+  });
 
 class WsReactions extends HTMLElement {
   async connectedCallback() {
@@ -68,12 +59,7 @@ class WsReactions extends HTMLElement {
     }
 
     // The status line says only what went wrong: in the site's error notice (U-03).
-    const say = (text) => {
-      if (status) {
-        status.className = text ? "reactions-status notice error" : "reactions-status";
-        status.textContent = text ?? "";
-      }
-    };
+    const say = (text) => sayIn(status, text, "error");
     const tell = (text) => {
       if (announce) {
         announce.textContent = text ?? "";

@@ -4,6 +4,8 @@
 // Each button is named after its block (U-19): by its file name, or its language, when no other
 // block on the page has the same; otherwise by its number ("Copy code, block 2").
 
+import { canCopy, copyText } from "./clipboard.js";
+
 const label = (button, text) => {
   button.querySelector("span").textContent = text;
 };
@@ -35,7 +37,7 @@ const nameOf = (block, index, words) => {
 for (const [index, block] of blocks.entries()) {
   const bar = block.querySelector(".bar");
   const code = block.querySelector("pre code");
-  if (!bar || !code || !navigator.clipboard || bar.querySelector("button")) {
+  if (!bar || !code || !canCopy() || bar.querySelector("button")) {
     continue;
   }
 
@@ -71,14 +73,9 @@ for (const [index, block] of blocks.entries()) {
   status.className = "visually-hidden";
   status.setAttribute("role", "status");
   button.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.writeText(code.innerText);
-      label(button, words.copied);
-      status.textContent = words.copiedStatus;
-    } catch {
-      label(button, words.failed);
-      status.textContent = words.failedStatus;
-    }
+    const copied = await copyText(code.innerText);
+    label(button, copied ? words.copied : words.failed);
+    status.textContent = copied ? words.copiedStatus : words.failedStatus;
     setTimeout(() => {
       label(button, words.copy);
       status.textContent = "";

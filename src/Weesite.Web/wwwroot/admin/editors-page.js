@@ -1,4 +1,4 @@
-import { setUpCopy } from "./clipboard.js";
+import { setUpCopy } from "../clipboard.js";
 
 // The editors page (ADR 0010): each editor's Invitation button opens their invitation in a
 // dialog, with Copy where the clipboard works. Close is the dialog's own form; Escape closes it

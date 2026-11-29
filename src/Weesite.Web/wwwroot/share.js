@@ -4,6 +4,10 @@
 // on a click outside, copies the link, and offers the device's own share sheet where there is one.
 // Without JavaScript there is no button.
 
+import { canCopy, copyText } from "./clipboard.js";
+import { closesOnBackdrop } from "./dialog.js";
+import { say } from "./status.js";
+
 class WsShare extends HTMLElement {
   connectedCallback() {
     const open = this.querySelector(".share-open");
@@ -13,11 +17,6 @@ class WsShare extends HTMLElement {
     }
     this.dataset.ready = "true";
     const status = dialog.querySelector(".share-status");
-    const say = (text) => {
-      if (status) {
-        status.textContent = text;
-      }
-    };
 
     open.hidden = false;
     open.addEventListener("click", () => dialog.showModal());
@@ -29,22 +28,14 @@ class WsShare extends HTMLElement {
     }
     dialog.querySelector(".share-close")?.addEventListener("click", () => dialog.close());
     // The dialog has no padding of its own, so a click on it, not on its body, is on the backdrop.
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) {
-        dialog.close();
-      }
-    });
-    dialog.addEventListener("close", () => say(""));
+    closesOnBackdrop(dialog);
+    dialog.addEventListener("close", () => say(status, ""));
 
     const copy = dialog.querySelector(".share-copy");
-    if (copy && navigator.clipboard) {
+    if (copy && canCopy()) {
       copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(this.dataset.url ?? location.href);
-          say(this.dataset.copied ?? "");
-        } catch {
-          say(this.dataset.copyFailed ?? "");
-        }
+        const copied = await copyText(this.dataset.url ?? location.href);
+        say(status, (copied ? this.dataset.copied : this.dataset.copyFailed) ?? "");
       });
     } else {
       copy?.closest("li")?.setAttribute("hidden", "");

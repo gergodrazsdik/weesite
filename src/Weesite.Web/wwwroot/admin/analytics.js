@@ -10,46 +10,20 @@
 // - says so when updates keep failing, and keeps trying.
 // Texts come from the page's data attributes, written from its resources.
 
+import { readText, remove, writeText } from "../stored.js";
+
 const EVERY = 30_000;
 const STORE = "weesite.analytics.tab";
 const PAUSED = "weesite.analytics.paused";
 
-const remembered = () => {
-  try {
-    return sessionStorage.getItem(STORE);
-  } catch {
-    return null;
-  }
-};
+// The chosen tab, for this browser tab (sessionStorage); refused, the first tab after a reload.
+const remembered = () => readText(STORE, true);
+const remember = (id) => writeText(STORE, id, true);
 
-const remember = (id) => {
-  try {
-    sessionStorage.setItem(STORE, id);
-  } catch {
-    // Storage refused: the first tab after a reload.
-  }
-};
-
-// Paused stays paused when the range changes, which loads the page again (F-0203).
-const wasPaused = () => {
-  try {
-    return sessionStorage.getItem(PAUSED) === "true";
-  } catch {
-    return false;
-  }
-};
-
-const keepPaused = (paused) => {
-  try {
-    if (paused) {
-      sessionStorage.setItem(PAUSED, "true");
-    } else {
-      sessionStorage.removeItem(PAUSED);
-    }
-  } catch {
-    // Storage refused: the next page refreshes again.
-  }
-};
+// Paused stays paused when the range changes, which loads the page again (F-0203); refused, the
+// next page refreshes again.
+const wasPaused = () => readText(PAUSED, true) === "true";
+const keepPaused = (paused) => (paused ? writeText(PAUSED, "true", true) : remove(PAUSED, true));
 
 // The per-day table: a button opens it in a dialog; Escape or Close shut it, focus goes back.
 function tableInDialog(report) {

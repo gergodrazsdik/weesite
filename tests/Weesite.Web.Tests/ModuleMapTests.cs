@@ -40,7 +40,7 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
 
         // The site's own imports, and Lit's (T-0226) by the names its modules use: only what the
         // site's scripts reach, not every module Lit ships, and never a development or Node build.
-        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/visitor-proof-kdf.js").And.Contains("/admin/clipboard.js")
+        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/visitor-proof-kdf.js").And.Contains("/clipboard.js").And.Contains("/admin/md-edits.js")
             .And.Contains("/admin/files.js").And.Contains("/admin/scroll-sync.js").And.Contains("lit").And.Contains("lit/directives/live.js").And.Contains("lit-html");
         await Assert.That(imports.Values.Where(v => v.Contains("/development/", StringComparison.Ordinal) || v.Contains("/node/", StringComparison.Ordinal))).IsEmpty();
         await Assert.That(imports.Keys.Where(k => k.Contains("directives/", StringComparison.Ordinal) && !k.Contains("live", StringComparison.Ordinal))).IsEmpty();
@@ -61,7 +61,7 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         // F-0281: the admin's headers put no-store on its static scripts too.
         using var client = shared.Factory.CreateClient();
         var map = shared.Factory.Services.GetRequiredService<ModuleMap>();
-        var script = JsonElement.Parse(map.Json).GetProperty("imports").GetProperty("/admin/clipboard.js").GetString()!;
+        var script = JsonElement.Parse(map.Json).GetProperty("imports").GetProperty("/admin/md-edits.js").GetString()!;
 
         using var page = await client.GetAsync(new Uri("/admin/sign-in", UriKind.Relative));
         using var file = await client.GetAsync(new Uri(script, UriKind.Relative));
@@ -78,13 +78,14 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         var imports = JsonElement.Parse(map.Json).GetProperty("imports");
 
         await Assert.That(map.PreloadsOf("comments.js")).IsEquivalentTo(
-            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
+            [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/status.js").GetString(), imports.GetProperty("/stored.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/md-edits.js").GetString(), imports.GetProperty("/admin/scroll-sync.js").GetString()]);
+        await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/md-edits.js").GetString(), imports.GetProperty("/admin/scroll-sync.js").GetString(), imports.GetProperty("/stored.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/menu-rows.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
-        await Assert.That(map.PreloadsOf("article.js")).IsEmpty();
+        await Assert.That(map.PreloadsOf("post-contents.js")).IsEmpty();
+        await Assert.That(map.PreloadsOf("article.js")).IsEquivalentTo([imports.GetProperty("/dialog.js").GetString()]);
         await Assert.That(map.PreloadsOf("no-such-script.js")).IsEmpty();
     }
 

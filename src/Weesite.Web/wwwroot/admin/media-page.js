@@ -1,4 +1,5 @@
-import { setUpCopy } from "./clipboard.js";
+import { setUpCopy } from "../clipboard.js";
+import { askDialog } from "../dialog.js";
 import { acceptDrops, preview } from "./files.js";
 
 // The media page's enhancements (ADR 0006): files dropped on the upload area go to its file
@@ -98,15 +99,6 @@ for (const link of document.querySelectorAll("a[data-confirm]")) {
       window.location.href = link.href;
       return;
     }
-    const dialog = document.createElement("dialog");
-    dialog.className = "code-dialog confirm-dialog";
-    // An alert dialog, labelled by the question and described by what happens, as confirm-forms.js
-    // builds it.
-    dialog.setAttribute("role", "alertdialog");
-    const title = document.createElement("h2");
-    title.id = "confirm-dialog-title";
-    title.textContent = heading.textContent;
-    dialog.setAttribute("aria-labelledby", title.id);
     // The page names its section with a hidden copy of its title: in the dialog the title is there
     // to see, once.
     const body = document.importNode(section, true);
@@ -115,22 +107,13 @@ for (const link of document.querySelectorAll("a[data-confirm]")) {
     // The description: the warning about where it's used, if any, and what the action does; the
     // form's own help stays with its field.
     const described = [...body.querySelectorAll(":scope > p, :scope > .notice")];
-    described.forEach((part, index) => {
-      part.id ||= `confirm-dialog-text-${index + 1}`;
-    });
-    if (described.length > 0) {
-      dialog.setAttribute("aria-describedby", described.map((part) => part.id).join(" "));
-    }
-    dialog.append(title, body);
+    // An alert dialog, labelled by the question and described by what happens, as confirm-forms.js asks.
+    const dialog = askDialog({ id: "confirm-dialog", title: heading.textContent, parts: [body], described });
     dialog.querySelector("[data-cancel]")?.addEventListener("click", (cancel) => {
       cancel.preventDefault();
       dialog.close();
     });
-    dialog.addEventListener("close", () => {
-      dialog.remove();
-      link.focus();
-    });
-    document.body.append(dialog);
+    dialog.addEventListener("close", () => link.focus());
     // The delete page's Copy for the name to type: its own script doesn't run in the dialog.
     setUpCopy(dialog.querySelectorAll(".typed-confirm [data-copy]"), (button) =>
       button.closest(".typed-confirm")?.querySelector(".copy-status"),

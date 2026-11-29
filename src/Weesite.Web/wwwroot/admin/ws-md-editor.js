@@ -13,6 +13,7 @@
 
 import { countWords, markdownEdit } from "./md-edits.js";
 import { syncScroll } from "./scroll-sync.js";
+import { readJson, remove, writeJson } from "../stored.js";
 
 const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
 
@@ -87,32 +88,9 @@ const stamp = (iso) => {
 };
 
 // Browser storage can be missing or throw (private windows, blocked site data): it's a
-// convenience, so it just stops working then.
-const storage = {
-  get(key) {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "null");
-    } catch {
-      return null;
-    }
-  },
-  // Whether it was kept, which the top bar says (U-41).
-  set(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch {
-      return false;
-    }
-  },
-  remove(key) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // ignore
-    }
-  },
-};
+// convenience, so it just stops working then (stored.js). set says whether it was kept, which the
+// top bar says (U-41).
+const storage = { get: readJson, set: writeJson, remove };
 
 class WsMdEditor extends HTMLElement {
   connectedCallback() {

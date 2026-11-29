@@ -4,34 +4,21 @@
 // without them the fields are there to select and copy by hand. What it says comes from the
 // status region's data attributes, written by the page from its resources (T-0222).
 
-import { setUpCopy } from "./clipboard.js";
+import { canCopyRich, copyRich, setUpCopy } from "../clipboard.js";
+import { say } from "../status.js";
 
 const status = document.querySelector(".copy-status");
-const say = (name) => {
-  if (status) {
-    status.textContent = status.dataset[name] ?? "";
-  }
-};
 
 setUpCopy(document.querySelectorAll("[data-copy]"), () => status);
 
 const rich = document.querySelector("[data-copy-rich]");
 const html = document.getElementById("export-html");
 const text = document.getElementById("export-text");
-if (rich && html && text && navigator.clipboard?.write && window.ClipboardItem) {
+if (rich && html && text && canCopyRich()) {
   rich.hidden = false;
   rich.addEventListener("click", async () => {
-    try {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([html.value], { type: "text/html" }),
-          "text/plain": new Blob([text.value], { type: "text/plain" }),
-        }),
-      ]);
-      say("copiedRich");
-    } catch {
-      say("copyRichFailed");
-    }
+    const copied = await copyRich(html.value, text.value);
+    say(status, status?.dataset[copied ? "copiedRich" : "copyRichFailed"] ?? "");
   });
 }
 
@@ -71,7 +58,7 @@ if (options && footer && update) {
         }
       }
       history.replaceState(null, "", url);
-      say(footer.checked ? "footerOn" : "footerOff");
+      say(status, status?.dataset[footer.checked ? "footerOn" : "footerOff"] ?? "");
     } catch {
       options.requestSubmit();
     }

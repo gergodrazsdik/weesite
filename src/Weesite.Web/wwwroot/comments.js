@@ -14,45 +14,19 @@
 
 import { button, element, iconButton, quoted } from "./comment-parts.js";
 import { excerpt, fill, quoteMax, relative } from "./comment-text.js";
+import { say } from "./status.js";
+import { changeObject, readObject, readText, writeText } from "./stored.js";
 import { AnswerSupply } from "./visitor-proof.js";
 
 const STORE = "weesite:comments";
 const NAME = "weesite:commenter";
 
-const readStore = () => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORE) ?? "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const writeStore = (change) => {
-  try {
-    const all = readStore();
-    change(all);
-    localStorage.setItem(STORE, JSON.stringify(all));
-  } catch {
-    // Storage refused (private mode, full): the comment still counts, only this browser forgets it.
-  }
-};
-
-const remembered = () => {
-  try {
-    return localStorage.getItem(NAME) ?? "";
-  } catch {
-    return "";
-  }
-};
-
-const remember = (name) => {
-  try {
-    localStorage.setItem(NAME, name);
-  } catch {
-    // Not kept: the visitor types it next time.
-  }
-};
+// Storage refused (private mode, full): the comment still counts, only this browser forgets it;
+// a name not kept is typed again next time.
+const readStore = () => readObject(STORE);
+const writeStore = (change) => changeObject(STORE, change);
+const remembered = () => readText(NAME) ?? "";
+const remember = (name) => writeText(NAME, name);
 
 // The site's language: dates and numbers follow it, not the post's (docs/languages.md).
 const siteLang = () => document.documentElement.lang || undefined;
@@ -145,10 +119,7 @@ class WsComments extends HTMLElement {
   // The status line: a success in the site's notice look (.notice.success), a failure as an error
   // (.notice.error), progress such as "Sending…" plain (U-03, U-11).
   say(text, tone) {
-    if (this.status) {
-      this.status.className = text && tone ? `comment-status notice ${tone}` : "comment-status";
-      this.status.textContent = text ?? "";
-    }
+    say(this.status, text, tone);
   }
 
   // What's wrong with the form, as the contact form says it (U-15): above the form, each with a

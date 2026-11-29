@@ -6,6 +6,8 @@
 // Their words come from the content's data-* attributes, in the site's language (ADR 0008),
 // English without them.
 
+import { closesOnBackdrop } from "./dialog.js";
+
 const ICON =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>';
 
@@ -49,11 +51,7 @@ for (const content of document.querySelectorAll(".content")) {
       close.textContent = words.close;
       close.addEventListener("click", () => dialog.close());
       // A click outside the picture, on the backdrop, closes it too; Escape does natively.
-      dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) {
-          dialog.close();
-        }
-      });
+      closesOnBackdrop(dialog);
       document.body.append(dialog);
     }
     // src is the stored original; srcset only holds the smaller copies.

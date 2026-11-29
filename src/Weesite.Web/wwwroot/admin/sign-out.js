@@ -1,6 +1,8 @@
 // Signing out clears the unsaved text the editor kept in this browser (F-0089), so the next
 // person to sign in here doesn't find it. Text is kept per editor too (Edit.razor), in case the
 // browser is left without signing out.
+import { removeAll } from "../stored.js";
+
 const PREFIX = "weesite:unsaved:";
 const ACTIONS = new Set(["/admin/sign-out", "/admin/sign-out-everywhere"]);
 
@@ -11,18 +13,6 @@ document.addEventListener("submit", (event) => {
   if (event.defaultPrevented || !(form instanceof HTMLFormElement) || !ACTIONS.has(form.getAttribute("action"))) {
     return;
   }
-  try {
-    const keys = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key?.startsWith(PREFIX)) {
-        keys.push(key);
-      }
-    }
-    for (const key of keys) {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // Storage can be missing or blocked; then there's nothing kept to clear.
-  }
+  // Storage can be missing or blocked; then there's nothing kept to clear.
+  removeAll(PREFIX);
 });

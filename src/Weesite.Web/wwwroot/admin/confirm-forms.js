@@ -7,6 +7,9 @@
 // something typed: those have pages of their own. Confirming adds the field "confirmed": a post
 // without it, such as without JavaScript, changes nothing (U-67, Admin/Confirmation.cs). Cancel's
 // text is the admin shell's data-confirm-cancel, written by the layout from its resources (T-0222).
+
+import { askDialog } from "../dialog.js";
+
 const cancelText = document.querySelector("[data-confirm-cancel]")?.getAttribute("data-confirm-cancel") ?? "";
 let count = 0;
 for (const form of document.querySelectorAll("form[data-confirm]")) {
@@ -18,20 +21,12 @@ for (const form of document.querySelectorAll("form[data-confirm]")) {
     event.preventDefault();
     const opener = event.submitter ?? form.querySelector('button[type="submit"]');
     const id = `confirm-form-${++count}`;
-    const dialog = document.createElement("dialog");
-    dialog.className = "code-dialog confirm-dialog";
-    dialog.setAttribute("role", "alertdialog");
-    const title = document.createElement("h2");
-    title.id = `${id}-title`;
-    title.textContent = form.dataset.confirmTitle ?? form.dataset.confirm ?? "";
-    dialog.setAttribute("aria-labelledby", title.id);
-    dialog.append(title);
+    const described = [];
     if (form.dataset.confirmTitle && form.dataset.confirm) {
       const text = document.createElement("p");
       text.id = `${id}-text`;
       text.textContent = form.dataset.confirm;
-      dialog.setAttribute("aria-describedby", text.id);
-      dialog.append(text);
+      described.push(text);
     }
     const actions = document.createElement("div");
     actions.className = "dialog-actions";
@@ -44,7 +39,7 @@ for (const form of document.querySelectorAll("form[data-confirm]")) {
     go.className = "btn danger";
     go.textContent = form.dataset.confirmButton ?? "";
     actions.append(cancel, go);
-    dialog.append(actions);
+    const dialog = askDialog({ id, title: form.dataset.confirmTitle ?? form.dataset.confirm, parts: [...described, actions], described });
     cancel.addEventListener("click", () => dialog.close());
     go.addEventListener("click", () => {
       confirmed = true;
@@ -59,12 +54,10 @@ for (const form of document.querySelectorAll("form[data-confirm]")) {
       form.requestSubmit(opener ?? undefined);
     });
     dialog.addEventListener("close", () => {
-      dialog.remove();
       if (!confirmed) {
         opener?.focus();
       }
     });
-    document.body.append(dialog);
     dialog.showModal();
     cancel.focus();
   });
