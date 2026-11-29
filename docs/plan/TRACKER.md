@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0287, Q-0013.
+Next free IDs: T-0229, F-0287, Q-0013, MT-0001.
 
 ## Now
 
@@ -15,10 +15,10 @@ Next free IDs: T-0229, F-0287, Q-0013.
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 1. Later: a `stable` branch for forks when they need one (T-0183)
 
-## Tasks
+## Maintenance
 
-- [x] T-0149 Aspire 17 (17.0.0, 2026-11-18): the AppHost on `Microsoft.NET.Sdk` with `Aspire.Hosting.Dotnet`, web and reindex registered by path (`AddDotnetProject`), the client integrations, KeyVault Secrets 4.12.0 (Dependabot's #536 with it); CI builds the AppHost with the `Aspire.Cli` package its build fetches through `dnx` at the AppHost's version — 2026-11-27, [#540](https://github.com/gergodrazsdik/weesite/pull/540)
-  - [x] The maintainer's Aspire CLI on 17.0.0 with `aspire setup`; `just aspire` and `just uat` checked by the maintainer, `dotnet build Weesite.slnx -m:1` in the Claude sandbox passes; the `aspire` MCP server against a running AppHost not checked yet — 2026-11-27
+Upkeep rather than new work: package, tool and image updates, recurring checks, and dated deadlines. New items here take `MT-NNNN` IDs (maintainer, 2026-11-29); those from before keep their `T-` IDs.
+
 - [ ] T-0132 Check Checkov's dependencies again, with each Checkov update and by 2026-12-14 at the latest (maintainer, 2026-11-14): whether Checkov still pins asteval 1.0.6 (the lock in `.github/actions/setup-infra-tools/requirements.txt` overrides it to 1.0.9; drop the override once Checkov allows a fixed version), and whether ecdsa has a fixed version for GHSA-wj6h-64fc-37mp (allowed in `dependency-review.yml`; remove the exception then). Regenerate the lock with the commands at its top, run `grype dir:` on an environment installed from it, and check that Checkov still scans `infra/app`
   - Checked 2026-11-16: Checkov's newest, 3.4.5, still pins asteval 1.0.6, so the override stays; no advisory affects asteval 1.0.9. ecdsa still has no fixed version (the lock has the newest, 0.19.2), so the exception stays. Checkov updated to 3.4.3, the newest release two weeks old, with only Checkov moving in the lock — 2026-11-16, [#338](https://github.com/gergodrazsdik/weesite/pull/338)
   - Checked 2026-11-18: no change. Checkov's newest is still 3.4.5, pinning asteval 1.0.6; GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2)
@@ -37,6 +37,11 @@ Next free IDs: T-0229, F-0287, Q-0013.
   - [x] markdownlint-cli2 0.24.2 (dependency updates, markdownlint among them; `just lint-core` passes) — 2026-11-27, branch `ci/markdownlint-0.24.2`
   - [ ] zizmor 1.33.1 from 2026-11-29, with a zizmor-action release that knows it (F-0178)
   - [ ] OpenTofu 1.13.10 from 2026-11-30, with `TOFU_SHA256` from its checked SHA256SUMS
+
+## Tasks
+
+- [x] T-0149 Aspire 17 (17.0.0, 2026-11-18): the AppHost on `Microsoft.NET.Sdk` with `Aspire.Hosting.Dotnet`, web and reindex registered by path (`AddDotnetProject`), the client integrations, KeyVault Secrets 4.12.0 (Dependabot's #536 with it); CI builds the AppHost with the `Aspire.Cli` package its build fetches through `dnx` at the AppHost's version — 2026-11-27, [#540](https://github.com/gergodrazsdik/weesite/pull/540)
+  - [x] The maintainer's Aspire CLI on 17.0.0 with `aspire setup`; `just aspire` and `just uat` checked by the maintainer, `dotnet build Weesite.slnx -m:1` in the Claude sandbox passes; the `aspire` MCP server against a running AppHost not checked yet — 2026-11-27
 - [ ] T-0183 If forks that run releases only want GitHub's Sync fork button (T-0175): a `stable` branch that `just release` moves to each release, a ruleset that lets only fast-forwards in, a repository variable that makes the workflows deploy from it, test's environment allowing that branch in the bootstrap, and the docs (maintainer, 2026-11-23: later, when such forks show up)
 - [x] T-0184 Moderating many comments at once: select several in the admin's Comments list and reject (or approve) them together (security review, 2026-11-24: after 1.1) — 2026-11-28, [#550](https://github.com/gergodrazsdik/weesite/pull/550)
 - [x] T-0185 An SEO title (`seo_title`) for the `<title>` element only, as Bing flags titles over 70 characters (maintainer, 2026-11-26) — 2026-11-26, [#496](https://github.com/gergodrazsdik/weesite/pull/496)

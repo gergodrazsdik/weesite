@@ -50,7 +50,7 @@ Then:
 
 - `just lint-core` (and `just infra` for the infra tools); the PR's CI runs the workflows with the new pins.
 - The release notes: say in the PR what changed that matters here, and anything breaking.
-- `docs/plan/TRACKER.md`: the open tool-updates task (T-0182 from 2026-11-23; T-0135 before) has a subtask per update due: tick it with the date and branch, and add the script's `wait` rows as new subtasks, each with the date it's due.
+- `docs/plan/TRACKER.md`, its Maintenance section: the open tool-updates task (T-0182 from 2026-11-23; T-0135 before) has a subtask per update due: tick it with the date and branch, and add the script's `wait` rows as new subtasks, each with the date it's due. A new item there of its own (a check to repeat, a deadline) takes the next `MT-NNNN` ID.
 
 ## 3. A new pin
 

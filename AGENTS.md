@@ -139,7 +139,7 @@ More in [infra/AGENTS.md](infra/AGENTS.md) and [.github/AGENTS.md](.github/AGENT
 
 [docs/plan/TRACKER.md](docs/plan/TRACKER.md) is the single tracker. Rules:
 
-- IDs are never reused: `T-NNNN` tasks, `F-NNNN` findings, `Q-NNNN` questions. Take the next one from "Next free IDs" at the top, and update it. IDs from earlier releases are explained in the frozen archives, `docs/history/tracker-1.0.md` and `tracker-1.1.md`; don't edit them. At a release, the tracker moves there as `tracker-<x.y>.md` and a fresh one starts with what's still open.
+- IDs are never reused: `T-NNNN` tasks, `F-NNNN` findings, `Q-NNNN` questions, `MT-NNNN` maintenance (package, tool and image updates, recurring checks and dated deadlines, in the Maintenance section; the `T-` ones there from before keep their IDs). Take the next one from "Next free IDs" at the top, and update it. IDs from earlier releases are explained in the frozen archives, `docs/history/tracker-1.0.md` and `tracker-1.1.md`; don't edit them. At a release, the tracker moves there as `tracker-<x.y>.md` and a fresh one starts with what's still open.
 - Update the tracker **in the same PR** as the work it tracks.
 - Keep items short: a title, then the date and PR link once done. The details belong in the PR description, not the tracker.
 - A task that takes more than one PR, or has parts still open, gets indented subtasks, each with its own status, date and PR link; the task's status follows them (`[~]` while any is open, `[!]` when one waits on the maintainer).
