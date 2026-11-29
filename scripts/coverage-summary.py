@@ -10,15 +10,23 @@ line's branches a suite took but not which: a line gets the most any one suite t
 branch figures are a lower bound. (The coverage extension's own merge, `merge-coverage`, loses
 about a fifth of the branches, and its binary `.coverage` format has none: neither helps.)
 
+The browser scripts are an area of their own, JavaScript, from V8's coverage (`--js`): what
+Chromium ran in the browser tests (tests/Weesite.Web.EndToEnd/ScriptCoverage.cs) and what Node ran
+in the unit tests (`NODE_V8_COVERAGE`), both in V8's format. Lines only: see `js_lines`.
+
 Standard library only:
 
-    scripts/coverage-summary.py <report.cobertura.xml>...
+    scripts/coverage-summary.py [--js-root <wwwroot> --js <dir>...] <report.cobertura.xml>...
 """
 
+import argparse
+import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from collections import defaultdict
-from pathlib import PurePath
+from pathlib import Path, PurePath
+from urllib.parse import unquote, urlparse
 
 # The project whose top folders are areas of their own.
 SPLIT = "Weesite.Web"
@@ -85,11 +93,151 @@ def row(label: str, lines: list[tuple[bool, int, int]]) -> str:
     return f"{label:<36} {rate(covered, len(lines))}  {rate(taken, total)}"
 
 
+# The JavaScript area: the scripts in wwwroot/ but the vendored packages, by folder.
+JS = "JavaScript"
+JS_SKIP = ("lib",)
+JS_LOWEST = 5
+# A fingerprinted address, name.<hash>.js, as MapStaticAssets serves the scripts.
+FINGERPRINT = re.compile(r"^(?P<name>.+)\.[0-9a-z]+\.js$")
+
+
+class Script:
+    """One script in wwwroot/: its code lines in UTF-16 code units, as V8 counts, and what ran."""
+
+    def __init__(self, path: Path) -> None:
+        text = path.read_text(encoding="utf-8")
+        # Code lines, as (start, end) units from the line's first to its last non-blank
+        # character. Lines that are blank or only a comment (starting //, /*, * or */) don't
+        # count: a rough cut, without a JavaScript parser, that fits these scripts.
+        self.lines: list[tuple[int, int]] = []
+        unit = 0
+        for line in text.splitlines(keepends=True):
+            units = [1 + (ord(c) > 0xFFFF) for c in line]
+            stripped = line.strip()
+            if stripped and not stripped.startswith(("//", "/*", "*")):
+                lead = len(line) - len(line.lstrip())
+                tail = len(line.rstrip())
+                start = unit + sum(units[:lead])
+                self.lines.append((start, start + sum(units[lead:tail])))
+            unit += sum(units)
+        self.size = unit
+        self.ran = 0  # A bit per unit: 1 when it ran in some entry.
+
+    def add(self, functions: list[dict]) -> bool:
+        """Adds one V8 entry for the script; False when its offsets don't fit the file."""
+        ranges = [r for f in functions for r in f.get("ranges", [])]
+        if any(r["endOffset"] > self.size for r in ranges) or any(
+            r["startOffset"] == 0 and r["endOffset"] != self.size for r in ranges
+        ):
+            return False
+        # A unit ran when the innermost range around it has a count. V8's ranges nest
+        # (functions in functions, blocks in functions) or don't touch, so sorted by start,
+        # outer first, each is written over the ones around it.
+        ran = bytearray(self.size)
+        for r in sorted(ranges, key=lambda r: (r["startOffset"], -r["endOffset"])):
+            start, end = r["startOffset"], r["endOffset"]
+            ran[start:end] = (b"\x01" if r["count"] else b"\x00") * (end - start)
+        self.ran |= int.from_bytes(ran, "little")
+        return True
+
+    def covered(self) -> list[bool]:
+        ran = self.ran.to_bytes(self.size, "little")
+        return [any(ran[a:b]) for a, b in self.lines]
+
+
+def js_file(root: Path, url: str) -> str | None:
+    """The script in wwwroot/ an entry's URL names, relative to root; None for any other."""
+    address = urlparse(url)
+    if address.scheme == "file":
+        try:
+            relative = Path(unquote(address.path)).resolve().relative_to(root)
+        except ValueError:
+            return None
+        candidates = [relative.as_posix()]
+    elif address.scheme in ("http", "https"):
+        path = unquote(address.path).lstrip("/")
+        match = FINGERPRINT.match(path)
+        candidates = [path] + ([match["name"] + ".js"] if match else [])
+    else:
+        return None
+    for candidate in candidates:
+        if candidate.split("/")[0] not in JS_SKIP and (root / candidate).is_file():
+            return candidate
+    return None
+
+
+def js_lines(root: Path, dirs: list[str]) -> dict[str, list[bool]]:
+    """Each script's code lines, covered or not, from every V8 coverage file in dirs.
+
+    V8 gives ranges of characters with counts, function by function and block by block, and a
+    take after the first lists only the functions that ran since. A line counts as covered when
+    any character of it ran in any entry, from either run. Block counts aren't branches (not
+    every block is one, and an empty branch has none), so there are no branch figures.
+    """
+    root = root.resolve()
+    scripts = {
+        p.relative_to(root).as_posix(): Script(p)
+        for p in sorted(root.rglob("*.js"))
+        if p.relative_to(root).parts[0] not in JS_SKIP
+    }
+    mismatched: set[str] = set()
+    for directory in dirs:
+        for path in sorted(Path(directory).glob("*.json")):
+            for entry in json.loads(path.read_text(encoding="utf-8")).get("result", []):
+                name = js_file(root, entry.get("url", ""))
+                if name and not scripts[name].add(entry.get("functions", [])):
+                    mismatched.add(name)
+    for name in sorted(mismatched):
+        print(
+            f"warning: {name}: coverage offsets don't fit the file (changed since the run?)",
+            file=sys.stderr,
+        )
+    return {name: script.covered() for name, script in scripts.items()}
+
+
+def js_rows(files: dict[str, list[bool]]) -> list[str]:
+    """The JavaScript area: a row for the public scripts and one for admin/, then the lowest."""
+
+    def lines(hits: list[bool]) -> list[tuple[bool, int, int]]:
+        return [(hit, 0, 0) for hit in hits]
+
+    def folder(name: str) -> str:
+        return name.split("/")[0] + "/" if "/" in name else "(public scripts)"
+
+    folders = sorted({folder(n) for n in files}, key=lambda f: (f.endswith("/"), f))
+    out = [row(JS, lines([hit for hits in files.values() for hit in hits]))]
+    for f in folders:
+        mine = [
+            hit for name, hits in files.items() if folder(name) == f for hit in hits
+        ]
+        out.append(row("  " + f, lines(mine)))
+    lowest = sorted(
+        (name for name in files if files[name]),
+        key=lambda n: (sum(files[n]) / len(files[n]), -len(files[n]), n),
+    )[:JS_LOWEST]
+    out.append(f"Lowest {JS} files:")
+    out += [row("  " + name, lines(files[name])) for name in lowest]
+    return out
+
+
 def main() -> int:
-    if len(sys.argv) < 2:
-        print(__doc__.strip().splitlines()[-1].strip(), file=sys.stderr)
+    parser = argparse.ArgumentParser(
+        description="Lines and branches covered by area (T-0218)."
+    )
+    parser.add_argument("reports", nargs="*", help="Cobertura reports")
+    parser.add_argument("--js-root", type=Path, help="the scripts' folder, wwwroot/")
+    parser.add_argument(
+        "--js",
+        action="append",
+        default=[],
+        metavar="DIR",
+        help="a folder of V8 coverage files; repeat for more",
+    )
+    args = parser.parse_args()
+    if not args.reports and not args.js_root:
+        parser.print_usage(sys.stderr)
         return 2
-    areas = read(sys.argv[1:])
+    areas = read(args.reports)
     projects = sorted({name.split("/")[0] for name in areas})
     print(f"{'Area':<36} {'Lines':<21}  {'Branches':<21}")
     for project in projects:
@@ -101,8 +249,13 @@ def main() -> int:
         for name in mine:
             if name != project:
                 print(row("  " + name.split("/", 1)[1], list(areas[name].values())))
-    print(row("All", [v for lines in areas.values() for v in lines.values()]))
-    print("Branches: at least this many; the suites' reports can't say more.")
+    if areas:
+        print(row("All", [v for lines in areas.values() for v in lines.values()]))
+        print("Branches: at least this many; the suites' reports can't say more.")
+    if args.js_root:
+        for line in js_rows(js_lines(args.js_root, args.js)):
+            print(line)
+        print(f"{JS}: lines the browser tests or the unit tests ran (V8); no branches.")
     return 0
 
 

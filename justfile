@@ -293,6 +293,9 @@ test:
 # T-0218: each suite writes a Cobertura report (tests/code-coverage.xml: the app's assemblies,
 # no tests, no generated code) to artifacts/test/<project>/debug/, and the script merges them,
 # so code any suite ran counts (lines exactly, branches as a lower bound: tests/README.md).
+# The browser scripts too: WEESITE_JS_COVERAGE has the browser tests write Chromium's V8 coverage
+# (tests/Weesite.Web.EndToEnd/ScriptCoverage.cs), NODE_V8_COVERAGE has Node write the unit
+# tests', and the script adds a JavaScript area from both.
 # Run every test suite with code coverage and print lines and branches by area (outside the Claude sandbox, as `just test`)
 [group('dotnet')]
 coverage:
@@ -305,15 +308,18 @@ coverage:
       reports+=("artifacts/test/$project/debug/$report")
       rm -f "${reports[-1]}"
     done
+    js=artifacts/coverage/js
+    rm -rf "$js"
     # As `just test`: the browser tests first, alone (F-0043). A failed test still leaves its
     # suite's report, so one flaky test doesn't cost the run: the table comes, then the failure.
     # `dotnet test --solution` also merges its projects' reports into artifacts/test/merged/
     # (losing branches, as tests/README.md says), one more file each run: not used.
     status=0
-    dotnet test --project tests/Weesite.Web.EndToEnd -- "${flags[@]}" || status=$?
+    WEESITE_JS_COVERAGE="$PWD/$js/browser" dotnet test --project tests/Weesite.Web.EndToEnd -- "${flags[@]}" || status=$?
     dotnet test --solution Weesite.Tests.slnf -- "${flags[@]}" || status=$?
+    NODE_V8_COVERAGE="$PWD/$js/unit" scripts/with-tool.sh node --test 'tests/scripts/**/*.test.js' || status=$?
     rm -rf artifacts/test/merged
-    scripts/coverage-summary.py "${reports[@]}"
+    scripts/coverage-summary.py --js-root src/Weesite.Web/wwwroot --js "$js/browser" --js "$js/unit" "${reports[@]}"
     if [ "$status" -ne 0 ]; then
       echo "error: tests failed (exit $status): the numbers above miss what the failed tests didn't reach" >&2
     fi

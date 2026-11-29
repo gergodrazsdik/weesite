@@ -20,20 +20,25 @@ internal static class Navigation
     /// <param name="options">Load options.</param>
     /// <returns>The response.</returns>
     public static Task<IResponse?> OpenAsync(this IPage page, string url, PageGotoOptions? options = null) =>
-        RetryAsync(() => page.GotoAsync(url, options));
+        RetryAsync(page, () => page.GotoAsync(url, options));
 
     /// <summary>Reloads a page, retrying after a network change.</summary>
     /// <param name="page">The page.</param>
     /// <returns>The response.</returns>
-    public static Task<IResponse?> ReopenAsync(this IPage page) => RetryAsync(() => page.ReloadAsync());
+    public static Task<IResponse?> ReopenAsync(this IPage page) => RetryAsync(page, () => page.ReloadAsync());
 
-    private static async Task<IResponse?> RetryAsync(Func<Task<IResponse?>> load)
+    // Every load also goes through the script coverage, which does nothing unless a coverage run
+    // turns it on (ScriptCoverage, T-0218).
+    private static async Task<IResponse?> RetryAsync(IPage page, Func<Task<IResponse?>> load)
     {
+        await ScriptCoverage.BeforeLoadAsync(page);
         for (var attempt = 1; ; attempt++)
         {
             try
             {
-                return await load();
+                var response = await load();
+                await ScriptCoverage.AfterLoadAsync(page);
+                return response;
             }
             catch (PlaywrightException e) when (attempt < Attempts && IsNetworkChange(e))
             {
