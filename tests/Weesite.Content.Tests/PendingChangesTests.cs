@@ -164,6 +164,41 @@ internal sealed class PendingChangesTests
     }
 
     [Test]
+    public async Task A_change_to_both_copies_keeps_the_changes_publishable()
+    {
+        // As replacing a medium does: the public copy and the pending changes both change.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed") with { Body = "Body of Changed, with /media/old.png in it." }, opened.ETag);
+        static ContentDraft Point(ContentDraft draft) => draft with { Body = draft.Body.Replace("Body of", "The body of", StringComparison.Ordinal) };
+
+        var outcome = await site.Editor.ChangeBothAsync(Path, Point, CancellationToken.None);
+        var changes = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+        var published = await site.Editor.PublishChangesAsync(Path, changes.ETag, null, CancellationToken.None);
+
+        await Assert.That(outcome).IsTypeOf<ContentSaved>();
+        await Assert.That(changes.ETag).IsNotEqualTo(saved.ETag);
+        await Assert.That(changes.Draft.Body).IsEqualTo("The body of Changed, with /media/old.png in it.");
+        await Assert.That(published).IsTypeOf<ContentSaved>();
+        await Assert.That(site.Catalog.FindPost("kept")!.Markdown).Contains("The body of Changed");
+    }
+
+    [Test]
+    public async Task A_change_to_both_copies_leaves_changes_already_behind_the_public_copy_behind()
+    {
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        await site.Editor.SaveAsync(Path, opened.Draft with { Body = "A fix made public meanwhile." }, opened.ETag, CancellationToken.None);
+
+        await site.Editor.ChangeBothAsync(Path, d => d with { Body = d.Body + " More." }, CancellationToken.None);
+        var changes = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+
+        await Assert.That(changes.ETag).IsNotEqualTo(saved.ETag);
+        await Assert.That(await site.Editor.PublishChangesAsync(Path, changes.ETag, null, CancellationToken.None)).IsEqualTo(new ContentConflict(PublicChanged: true));
+    }
+
+    [Test]
     public async Task Undone_changes_drop_the_pending_copy()
     {
         using var site = new TempSite();

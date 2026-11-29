@@ -99,6 +99,33 @@ internal sealed partial class ImportTests
     }
 
     [Test]
+    public async Task A_backup_carries_pending_changes_and_imports_them_back()
+    {
+        // ADR 0013: a published item's pending changes are content too.
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory);
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Title = "Hello, pending" }, opened.ETag, 1, null, Weesite.Content.SaveMode.Pending, CancellationToken.None);
+        var pending = Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md");
+        var text = await File.ReadAllTextAsync(pending);
+
+        using var download = await BackupTests.DownloadAsync(admin);
+        var backup = await download.Content.ReadAsByteArrayAsync();
+        File.Delete(pending);
+        using var uploaded = await UploadAsync(admin, backup);
+        var review = WebUtility.HtmlDecode(await admin.GetStringAsync(uploaded.Headers.Location));
+        var id = Regex.Match(review, "name=\"id\" value=\"([0-9a-f]{32})\"").Groups[1].Value;
+        using var applied = await PostFormAsync(admin, "/admin/backup/import/apply", review, ("id", id), ("action", "apply"));
+
+        await Assert.That(review).Contains("content/pending/posts/hello-world.md");
+        await Assert.That(review).Contains("<div><dt>Can't import</dt><dd>0</dd></div>");
+        await Assert.That(await File.ReadAllTextAsync(pending)).IsEqualTo(text);
+    }
+
+    [Test]
     public async Task A_settings_file_of_the_wrong_shape_is_refused()
     {
         using var copy = new SiteCopy();

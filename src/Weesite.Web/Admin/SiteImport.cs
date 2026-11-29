@@ -502,13 +502,15 @@ internal sealed partial class SiteImport(
         }
 
         var relative = path["content/".Length..];
+        // A public item's pending changes (ADR 0013) parse at the item's path, and hold no address.
+        var pending = ContentPaths.IsPending(relative);
         var body = entry.Length <= MaxContentBytes ? await ReadTextAsync(entry, MaxContentBytes, cancellationToken) : null;
         if (body is null)
         {
             return (Refuse(path, ImportArea.Content, "Larger than 4 MB."), null);
         }
 
-        var parsed = ContentParser.Parse(relative, body, language);
+        var parsed = ContentParser.Parse(pending ? ContentPaths.ItemOf(relative) : relative, body, language);
         if (parsed.Item is not { } item)
         {
             return (Refuse(path, ImportArea.Content, parsed.Error ?? "It doesn't parse."), null);
@@ -522,12 +524,12 @@ internal sealed partial class SiteImport(
         }
 
         // A special page has no address to clash (T-0159).
-        if (!item.IsSpecial && addresses.TryGetValue((item.Kind, item.Slug), out var holder) && holder != relative)
+        if (!item.IsSpecial && !pending && addresses.TryGetValue((item.Kind, item.Slug), out var holder) && holder != relative)
         {
             return (Refuse(path, ImportArea.Content, $"Its address is already used by {holder}."), null);
         }
 
-        if (!item.IsSpecial)
+        if (!item.IsSpecial && !pending)
         {
             addresses[(item.Kind, item.Slug)] = relative;
         }
@@ -672,8 +674,9 @@ internal sealed partial class SiteImport(
         return buffer.ToArray();
     }
 
-    // Content files: posts/ or pages/, up to four folders, a slug-like name, .md in any case.
-    [GeneratedRegex("^content/(posts|pages)/(?:(?<dir>[^/\\\\]{1,150})/){0,4}(?<name>[^/\\\\]{1,150})\\.[mM][dD]$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
+    // Content files: posts/ or pages/, up to four folders, a slug-like name, .md in any case; and
+    // their pending changes under pending/ (ADR 0013).
+    [GeneratedRegex("^content/(?:pending/)?(posts|pages)/(?:(?<dir>[^/\\\\]{1,150})/){0,4}(?<name>[^/\\\\]{1,150})\\.[mM][dD]$", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking)]
     private static partial Regex ContentPath();
 }
 

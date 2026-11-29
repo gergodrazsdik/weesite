@@ -370,6 +370,65 @@ public sealed class ContentEditor(
         return await SaveAsync(path, opened.Draft, etag, 1, mayEdit, SaveMode.Publish, cancellationToken);
     }
 
+    /// <summary>
+    /// Makes the same change to an item and to its pending changes (ADR 0013), as replacing a
+    /// medium does: the item is saved as it is (public at once when it's public), then its
+    /// pending copy, changed alike, is based on the new public copy, so publishing the changes
+    /// later isn't refused for this change. A pending copy already behind an earlier change to the
+    /// public copy stays behind it.
+    /// </summary>
+    /// <param name="path">The item's path.</param>
+    /// <param name="change">The change, to either copy's fields; what it returns unchanged isn't saved.</param>
+    /// <param name="cancellationToken">Stops the saves.</param>
+    /// <returns>
+    /// The item's save; a conflict when either copy changed meanwhile, to try again: what was
+    /// changed already isn't changed twice.
+    /// </returns>
+    public async Task<SaveOutcome> ChangeBothAsync(string path, Func<ContentDraft, ContentDraft> change, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        if (await OpenAsync(path, cancellationToken) is not { } opened || await store.ReadAsync(path, cancellationToken) is not { } before)
+        {
+            return new ContentInvalid("The item no longer exists.");
+        }
+
+        SaveOutcome outcome = new ContentSaved(path, opened.ETag, Unchanged: true);
+        var changed = change(opened.Draft);
+        if (changed != opened.Draft)
+        {
+            outcome = await SaveAsync(path, changed, opened.ETag, cancellationToken);
+            if (outcome is not ContentSaved)
+            {
+                return outcome;
+            }
+        }
+
+        if (await store.ReadAsync(ContentPaths.PendingOf(path), cancellationToken) is not { } pending
+            || ContentDraft.Read(path, pending.Text).Item is not { } item
+            || await store.ReadAsync(path, cancellationToken) is not { } after)
+        {
+            return outcome;
+        }
+
+        var draft = ContentDraft.From(item);
+        var pendingChanged = change(draft);
+        var current = pending.BasedOn is null || pending.BasedOn == BaseOf(path, before.Text);
+        var basedOn = current ? BaseOf(path, after.Text) : pending.BasedOn;
+        if (pendingChanged == draft && basedOn == pending.BasedOn)
+        {
+            return outcome;
+        }
+
+        var text = pendingChanged == draft ? pending.Text : pendingChanged.ToMarkdown();
+        if (await store.WriteAsync(pending.Path, text, pending.ETag, basedOn, cancellationToken) is null)
+        {
+            return new ContentConflict();
+        }
+
+        await reloader.ReloadAfterWriteAsync(store);
+        return outcome;
+    }
+
     /// <summary>Discards an item's pending changes (ADR 0013): its pending copy is deleted, and the public copy stays.</summary>
     /// <param name="path">The item's path.</param>
     /// <param name="etag">The pending copy's ETag, as opened: newer changes aren't discarded.</param>

@@ -104,31 +104,25 @@ internal sealed class MediaReplacer(MediaLibrary library, ContentEditor editor, 
         return false;
     }
 
-    // Saves an item with the new address in its text and image; again once if someone saved it
-    // meanwhile. An item that no longer uses the old address counts as done.
+    // Saves an item with the new address in its text and image, and its pending changes too (ADR
+    // 0013); again once if someone saved it meanwhile. A copy that no longer uses the old address
+    // is left as it is.
     private async Task<bool> PointAtAsync(string path, string oldName, string newName, CancellationToken cancellationToken)
     {
         var from = MediaAddress.Of(oldName);
         var to = MediaAddress.Of(newName);
+        ContentDraft PointAt(ContentDraft draft) =>
+            !draft.Body.Contains(from, StringComparison.Ordinal) && draft.Image != from
+                ? draft
+                : draft with
+                {
+                    Body = draft.Body.Replace(from, to, StringComparison.Ordinal),
+                    Image = draft.Image == from ? to : draft.Image,
+                };
+
         for (var attempt = 0; attempt < 2; attempt++)
         {
-            if (await editor.OpenAsync(path, cancellationToken) is not { } opened)
-            {
-                return false;
-            }
-
-            var draft = opened.Draft;
-            if (!draft.Body.Contains(from, StringComparison.Ordinal) && draft.Image != from)
-            {
-                return true;
-            }
-
-            var changed = draft with
-            {
-                Body = draft.Body.Replace(from, to, StringComparison.Ordinal),
-                Image = draft.Image == from ? to : draft.Image,
-            };
-            switch (await editor.SaveAsync(path, changed, opened.ETag, cancellationToken))
+            switch (await editor.ChangeBothAsync(path, PointAt, cancellationToken))
             {
                 case ContentSaved:
                     return true;

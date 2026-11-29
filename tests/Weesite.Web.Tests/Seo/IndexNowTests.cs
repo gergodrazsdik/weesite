@@ -77,6 +77,13 @@ internal sealed class IndexNowTests
         await editor.SaveAsync(renamed.Path, (await editor.OpenAsync(renamed.Path, CancellationToken.None))!.Draft, renamed.ETag, CancellationToken.None);
         await Assert.That(Taken(queue)).IsEmpty();
 
+        // Pending changes (ADR 0013): nothing until they're published, then its address.
+        var pending = (ContentSaved)await editor.SaveAsync(renamed.Path, draft with { Status = ContentStatus.Published, Slug = "louder-post", Title = "Louder" }, renamed.ETag, 1, null, SaveMode.Pending, CancellationToken.None);
+        await Assert.That(Taken(queue)).IsEmpty();
+        var made = (ContentSaved)await editor.PublishChangesAsync(renamed.Path, pending.ETag, null, CancellationToken.None);
+        await Assert.That(Taken(queue)).IsEquivalentTo(["https://example.org/blog/louder-post"]);
+        renamed = made;
+
         // Deleted: its address, so the engines drop it.
         await Assert.That(await editor.DeleteAsync(renamed.Path, renamed.ETag, CancellationToken.None)).IsTrue();
         await Assert.That(Taken(queue)).IsEquivalentTo(["https://example.org/blog/louder-post"]);

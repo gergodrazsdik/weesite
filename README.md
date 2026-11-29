@@ -12,7 +12,7 @@ Weesite is a small, open-source personal-site engine: a blog and a few content p
 - Hybrid search inside the app: SQLite FTS5 plus local ONNX embeddings, merged with reciprocal rank fusion
 - SEO and feeds: structured data, sitemap, RSS/Atom
 - AI-agent support: `llms.txt`, Markdown via `Accept: text/markdown`, a read-only MCP endpoint, and an MCP endpoint for editors with OAuth sign-in
-- A private editor (`/admin`) with Google or Microsoft sign-in, roles, drafts, previews, scheduling and revisions
+- A private editor (`/admin`) with Google or Microsoft sign-in, roles, drafts, previews, scheduling, revisions, and changes to published posts that wait until you publish them
 - Light, dark and system themes from design tokens, with a colour theme editor
 - Cookieless server-side analytics that also counts AI agents, with visitors' countries (DB-IP, no addresses stored)
 - Clean HTML export of posts for publishing elsewhere by hand

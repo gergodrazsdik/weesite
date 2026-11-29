@@ -37,6 +37,30 @@ internal sealed class ScheduledPublishingTests
     }
 
     [Test]
+    public async Task A_due_item_with_pending_changes_is_published_and_its_changes_still_wait()
+    {
+        // ADR 0013: a due item is public, so its edits wait; publishing it changes only its status,
+        // so the changes can still be published after.
+        using var copy = Copy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = Configured(site);
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/due-now.md", CancellationToken.None))!;
+        var saved = (Weesite.Content.ContentSaved)await editor.SaveAsync("posts/due-now.md", opened.Draft with { Title = "Due now, changed" }, opened.ETag, 1, null, Weesite.Content.SaveMode.Pending, CancellationToken.None);
+
+        var published = await factory.Services.GetRequiredService<ScheduledPublishing>().PublishDueAsync(CancellationToken.None);
+        var text = await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "due-now.md"));
+        var changes = await editor.PublishChangesAsync("posts/due-now.md", saved.ETag, null, CancellationToken.None);
+
+        await Assert.That(saved.Pending).IsTrue();
+        await Assert.That(published).IsEqualTo(1);
+        await Assert.That(text).DoesNotContain("status:");
+        await Assert.That(text).Contains("title: Due now\n");
+        await Assert.That(changes).IsTypeOf<Weesite.Content.ContentSaved>();
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "due-now.md"))).Contains("Due now, changed");
+    }
+
+    [Test]
     public async Task Two_at_once_publish_it_once()
     {
         // Two replicas noticing the same item: the version check lets one save.
