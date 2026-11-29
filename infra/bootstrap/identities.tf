@@ -4,14 +4,15 @@
 # identities' own Contributor scope.
 #
 # - plan: read-only, for the environments pull requests plan (test): from
-#   main (jobs without an environment), and from pull requests only in jobs
+#   the default branch (jobs without an environment), and from pull requests only in jobs
 #   of the `plan` environment, which wait for its reviewer's approval
 #   (T-0177). A branch's workflow without that approval can't sign in.
-# - plan-main: read-only, for the other environments (prod), from main only:
+# - plan-main: read-only, for the other environments (prod), from the default
+#   branch only (main, or stable in a fork that runs releases only: T-0183):
 #   the plan before an apply and the weekly drift check (T-0122).
 # - apply-<env>: deploys one environment (jobs with `environment: <env>`).
 # - ops-<env>: the helper workflows (seed, load test, geoip; jobs with
-#   `environment: <env>-ops`, main only): Reader on the environment, plus the
+#   `environment: <env>-ops`, default branch only): Reader on the environment, plus the
 #   data roles infra/app gives it on the containers and the queue they write.
 #   They run third-party code (NuGet packages, k6), which shouldn't hold the
 #   apply identity's rights (T-0177).
@@ -27,9 +28,10 @@ locals {
   oidc_issuer   = "https://token.actions.githubusercontent.com"
   oidc_audience = ["api://AzureADTokenExchange"]
 
+  # main: the default branch, main or, in a fork that runs releases only, stable (T-0183).
   plan_subjects = {
     environment-plan = "${local.github_subject}:environment:${local.plan_environment}"
-    main             = "${local.github_subject}:ref:refs/heads/main"
+    main             = "${local.github_subject}:ref:refs/heads/${data.github_repository.this.default_branch}"
   }
 
   # Data roles an apply identity may grant (to the site's own managed

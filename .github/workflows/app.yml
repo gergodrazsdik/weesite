@@ -4,19 +4,21 @@ name: app
 # Builds the .NET solution with the SDK from global.json (warnings are errors) and runs its tests,
 # checks its formatting and code style, and runs the end-to-end tests in Chromium against the
 # minified scripts and stylesheets the image ships. Builds the
-# container image, writes its SBOM (syft) and scans it (grype); on main, pushes that same image
-# to GHCR, tagged with the commit SHA, and deploys it to test by digest (the promote workflow
-# takes the same digest to prod). Started by hand on main (a new fork has nothing to merge yet),
-# it does the same as a push; on another branch it only builds and tests. A pull request that
+# container image, writes its SBOM (syft) and scans it (grype); on the default branch (main, or
+# stable in a fork that runs releases only: docs/deploy.md), pushes that same image to GHCR,
+# tagged with the commit SHA, and deploys it to test by digest (the promote workflow takes the
+# same digest to prod). Started by hand on the default branch (a new fork has nothing to merge
+# yet), it does the same as a push; on another branch it only builds and tests. A push to main or
+# stable when it isn't the default branch (upstream's stable, moved by `just release`) runs nothing. A pull request that
 # changes nothing the app depends on (docs, infrastructure, other workflows: scripts/app-changed.sh)
-# skips the jobs; they are required checks, and a skipped job counts as passed. On main, a push
+# skips the jobs; they are required checks, and a skipped job counts as passed. On the default branch, a push
 # waits for the run before it, and a newer push cancels a waiting one: `just merge-stack` pushes
 # once per PR, so only the last commit of each burst of pushes is built and has its image (F-0244).
 
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, stable]
   workflow_dispatch:
 
 permissions: {}
@@ -39,6 +41,7 @@ jobs:
       contents: read
     outputs:
       app: ${{ steps.changes.outputs.changed }}
+      deploy: ${{ steps.changes.outputs.deploy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,9 +53,20 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          # The event doesn't always say which branch is the default (T-0183): ask.
+          default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          if [ "$EVENT" != pull_request ] && [ "$GITHUB_REF_NAME" = "$default" ]; then
+            echo "deploy=true" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" | tee -a "$GITHUB_OUTPUT"
+          fi
           if [ "$EVENT" = pull_request ]; then
             scripts/app-changed.sh "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = push ] && [ "$GITHUB_REF_NAME" != "$default" ]; then
+            echo "A push to $GITHUB_REF_NAME, which isn't the default branch ($default): its commits were built there." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" | tee -a "$GITHUB_OUTPUT"
           else
             echo "changed=true" | tee -a "$GITHUB_OUTPUT"
           fi
@@ -258,8 +272,8 @@ jobs:
   # Pushes the image the image job scanned, not a rebuild.
   publish:
     name: publish
-    needs: [build, format, minified, image]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [changes, build, format, minified, image]
+    if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

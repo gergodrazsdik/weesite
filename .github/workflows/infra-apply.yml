@@ -1,7 +1,8 @@
 ---
 name: infra-apply
 
-# Applies infra/app on merges to main: test first, then prod. Each
+# Applies infra/app on merges to the default branch (main, or stable in a fork that runs releases
+# only: docs/deploy.md): test first, then prod. Each
 # environment is planned with the read-only plan identity (summary in the
 # job summary, encrypted saved plan as an artifact), then the apply job in
 # the GitHub environment applies that saved plan with the environment's
@@ -11,7 +12,7 @@ name: infra-apply
 
 on:
   push:
-    branches: [main]
+    branches: [main, stable]
   workflow_dispatch:
 
 permissions: {}
@@ -66,6 +67,13 @@ jobs:
         run: |
           if [ "$BOOTSTRAPPED" != true ]; then
             echo "No TF_STATE_* repository variables: this repository has no bootstrap yet (docs/deploy.md), so nothing to apply." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" | tee -a "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The environments take only the default branch, which the event doesn't always name (T-0183).
+          default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          if [ "$GITHUB_REF_NAME" != "$default" ]; then
+            echo "$GITHUB_REF_NAME isn't the default branch ($default): only that one applies." >> "$GITHUB_STEP_SUMMARY"
             echo "changed=false" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi

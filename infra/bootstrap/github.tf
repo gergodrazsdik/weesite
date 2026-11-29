@@ -14,10 +14,12 @@ data "github_user" "prod_reviewer" {
   username = each.key
 }
 
-# test and prod deploy only from main. prod waits for a reviewer;
-# self-review is allowed while there is one maintainer. Admins can't bypass
-# either: a bypass would also lift the main-only branch policy, and let a
-# branch's run sign in as the apply identity (T-0177).
+# test and prod deploy only from the default branch: main, or stable in a
+# fork that runs releases only (T-0183; changing it needs a bootstrap apply).
+# prod waits for a reviewer; self-review is allowed while there is one
+# maintainer. Admins can't bypass either: a bypass would also lift the
+# branch policy, and let another branch's run sign in as the apply identity
+# (T-0177).
 resource "github_repository_environment" "env" {
   for_each = local.environments
 
@@ -45,7 +47,7 @@ resource "github_repository_environment_deployment_policy" "main" {
 
   repository     = data.github_repository.this.name
   environment    = github_repository_environment.env[each.key].environment
-  branch_pattern = "main"
+  branch_pattern = data.github_repository.this.default_branch
 }
 
 # Pull request plans (infra-plan) run in this environment, from any branch: each waits for the
@@ -62,7 +64,7 @@ resource "github_repository_environment" "plan" {
   }
 }
 
-# The helper workflows (seed, load test, geoip) run in <env>-ops, from main only, as the
+# The helper workflows (seed, load test, geoip) run in <env>-ops, from the default branch only, as the
 # environment's ops identity. prod's waits for its reviewers, as prod does.
 resource "github_repository_environment" "ops" {
   for_each = local.ops_environments
@@ -91,7 +93,7 @@ resource "github_repository_environment_deployment_policy" "ops_main" {
 
   repository     = data.github_repository.this.name
   environment    = github_repository_environment.ops[each.key].environment
-  branch_pattern = "main"
+  branch_pattern = data.github_repository.this.default_branch
 }
 
 # Azure IDs are secrets, so public workflow logs mask them.
@@ -116,9 +118,9 @@ locals {
     }
   ]...)
 
-  # The plan jobs from main run without an environment, so the plan identities' IDs are
+  # The plan jobs from the default branch run without an environment, so the plan identities' IDs are
   # repository secrets; a client ID alone signs nobody in, the federated credential's subject
-  # decides. Fork PRs get no secrets, and so no plan. The plan-main identity only works from main
+  # decides. Fork PRs get no secrets, and so no plan. The plan-main identity only works from the default branch
   # (T-0122); the plan identity from a pull request only in the plan environment (T-0177).
   repository_secrets = {
     AZURE_PLAN_CLIENT_ID      = azurerm_user_assigned_identity.plan.client_id

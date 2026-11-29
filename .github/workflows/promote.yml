@@ -2,7 +2,8 @@
 name: promote
 
 # Deploys the image that runs on test to prod, by digest, after the prod environment's
-# approval. Started by hand from the Actions tab, on main.
+# approval. Started by hand from the Actions tab, on the default branch (main, or stable in a
+# fork that runs releases only: docs/deploy.md).
 
 on:
   workflow_dispatch:
@@ -19,10 +20,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Reads test's image with the read-only plan identity (federated on main).
+  # Reads test's image with the read-only plan identity (federated on the default branch).
   test-image:
     name: test image
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -31,6 +31,16 @@ jobs:
     outputs:
       image: ${{ steps.read.outputs.image }}
     steps:
+      # The event doesn't name the default branch (T-0183): ask, and say so rather than fail at the sign-in.
+      - name: Check the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
+          if [ "$GITHUB_REF_NAME" != "$default" ]; then
+            echo "::error::Promote from the default branch, $default, not $GITHUB_REF_NAME."
+            exit 1
+          fi
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_PLAN_CLIENT_ID }}

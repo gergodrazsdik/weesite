@@ -19,12 +19,12 @@ output "environment_resource_groups" {
 }
 
 output "plan_client_id" {
-  description = "Client ID of the read-only plan identity for test: from main, and from pull requests in the plan environment."
+  description = "Client ID of the read-only plan identity for test: from the default branch, and from pull requests in the plan environment."
   value       = azurerm_user_assigned_identity.plan.client_id
 }
 
 output "plan_main_client_id" {
-  description = "Client ID of the read-only plan identity for main only (prod)."
+  description = "Client ID of the read-only plan identity for the default branch only (prod)."
   value       = azurerm_user_assigned_identity.plan_main.client_id
 }
 

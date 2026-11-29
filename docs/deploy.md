@@ -85,9 +85,9 @@ Until step 1, pull request plans can't sign in: they now run in the `plan` envir
 
 The bootstrap sets these; don't create or edit them by hand:
 
-- Environments: `test` and `prod` (deploy from `main` only; `prod` waits for a reviewer), `test-ops` and `prod-ops` for the helper workflows (`seed`, `load-test`, `geoip`; from `main` only; `prod-ops` waits for a reviewer), and `plan`, where pull request plans wait for a reviewer ([Pull request plans](#pull-request-plans-infra-plan)). The reviewers are `prod_reviewers`; admins can't bypass any of them.
+- Environments: `test` and `prod` (deploy from the repository's default branch only, `main` unless you [run releases only](#keeping-a-fork-up-to-date); `prod` waits for a reviewer), `test-ops` and `prod-ops` for the helper workflows (`seed`, `load-test`, `geoip`; from the default branch only; `prod-ops` waits for a reviewer), and `plan`, where pull request plans wait for a reviewer ([Pull request plans](#pull-request-plans-infra-plan)). The reviewers are `prod_reviewers`; admins can't bypass any of them.
 - Environment secrets on `test` and `prod`: `AZURE_CLIENT_ID` (that environment's apply identity), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`; the same on `test-ops` and `prod-ops`, with that environment's ops identity.
-- Repository secrets for plans: `AZURE_PLAN_CLIENT_ID` (test: from `main`, and from pull requests in the `plan` environment), `AZURE_PLAN_MAIN_CLIENT_ID` (prod, from `main` only), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Dependabot secrets with the first and the last two, so Dependabot's pull requests can be planned too.
+- Repository secrets for plans: `AZURE_PLAN_CLIENT_ID` (test: from the default branch, and from pull requests in the `plan` environment), `AZURE_PLAN_MAIN_CLIENT_ID` (prod, from the default branch only), `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`. Dependabot secrets with the first and the last two, so Dependabot's pull requests can be planned too.
 - Repository variables: `TF_STATE_RESOURCE_GROUP`, `TF_STATE_STORAGE_ACCOUNT`, `TF_STATE_KEY_VAULT_URI`; `PROD_DOMAIN` when `prod_domain` is set, and `WEESITE_INSTANCE` when `instance` is (a [second install](#second-install)).
 - Whatever you put in `environment_variables`.
 
@@ -120,7 +120,7 @@ The site's admins are separate from this. Update them with `just site-admins` ([
 
 ## Deploys
 
-Two workflows deploy, and a third promotes. On a new fork, start `infra-apply`, then `app`, by hand from the Actions tab on `main`; after that they run by themselves.
+Two workflows deploy, and a third promotes. On a new fork, start `infra-apply`, then `app`, by hand from the Actions tab on `main`; after that they run by themselves. They deploy from the repository's default branch: where this section says `main`, a fork that [runs releases only](#keeping-a-fork-up-to-date) from `stable` reads `stable`.
 
 ### Infrastructure: `infra-apply`
 

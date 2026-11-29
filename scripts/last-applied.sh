@@ -8,7 +8,7 @@
 # newest waiting run of a concurrency group and cancels the others, so a run
 # for an earlier commit may never happen. Comparing with the last success
 # covers every commit since, cancelled runs and failed applies included.
-# Needs GH_TOKEN with actions: read and GITHUB_REPOSITORY.
+# Needs GH_TOKEN with actions: read, GITHUB_REPOSITORY and GITHUB_REF_NAME.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -17,7 +17,8 @@ if [ "$#" -ne 1 ]; then
 fi
 head=$1
 
-base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/infra-apply.yml/runs?branch=main&status=success&per_page=1" \
+# The run's own branch, the default one (T-0183); main outside a workflow.
+base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/infra-apply.yml/runs?branch=${GITHUB_REF_NAME:-main}&status=success&per_page=1" \
   --jq '.workflow_runs[0].head_sha // empty')
 
 if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null && git merge-base --is-ancestor "$base" "$head"; then
