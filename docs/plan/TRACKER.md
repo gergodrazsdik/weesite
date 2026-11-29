@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0238, F-0309, Q-0013, MT-0001.
+Next free IDs: T-0238, F-0309, Q-0014, MT-0001.
 
 ## Now
 
@@ -117,7 +117,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [ ] T-0233 The published version over MCP (after T-0201): while changes wait, an app can read the published text and compare its changes with it (`get_item` and `get_version_diff`), not only the changes
 - [ ] T-0234 Pending changes on test, after the deploy (after T-0201): Save, Save and publish, the history and the pending copy's `basedon` metadata against Azure's versioning, which Azurite lacks; the mcp-test skill against test, with `publish_changes` and `discard_changes`
 - [ ] T-0235 Scheduling pending changes (after T-0201, ADR 0013's "can follow"): publish a published item's waiting changes at a set time, in the editor and over MCP
-- [ ] T-0236 The container image carries the native highlighter for its own platform only (maintainer, 2026-11-29): the build output has native binaries for many platforms the image doesn't run on; check what the image holds and keep only linux-x64's (or what it targets)
+- [x] T-0236 The container image carries one platform's native libraries (maintainer, 2026-11-29): checked in a built image, it already did. The build output in `artifacts/bin` has NuGet's natives for some 40 platforms because it's built without a runtime; the image restores and publishes for `linux-x64`, so its app folder has no `runtimes/` and only linux-x64's libraries (ONNX Runtime 35 MB, libvips 18.5 MB, the highlighter 2.2 MB, SQLite 1.5 MB). A test now pins that (every stage `linux/amd64`, restore and publish `--runtime linux-x64`), and the publish leaves out the XML docs (1.2 MB); the symbols stay, for line numbers in exceptions. Of the image's 442 MB, the two embedding models are 158 MB: Q-0013 — 2026-11-29, branch `build/image-one-platform`
 - [ ] T-0237 Release 1.2 (maintainer, 2026-11-29)
   - [ ] The follow-ups: T-0232 to T-0236 and F-0285
   - [ ] T-0183, the last feature in 1.2
@@ -192,6 +192,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 <!-- questions for the maintainer; ID Q-NNNN -->
 
+- [ ] Q-0013 Should the image carry only one embedding model? It has both (T-0236): `bge-small-en-v1.5` (34 MB), the default, and `multilingual-e5-small` (118 MB), which `Search__EmbeddingModel` picks; together 158 MB of the 442 MB image. Options: keep both (any site switches with a setting); a build argument that picks one (smaller images, one per model to publish); or fetching the chosen model at startup (smaller image, slower first start, a download to check)
 - [x] Q-0010 The frontend after a month of features (ADR 0001, ADR 0005's amendment): a framework for the admin (Lit, Vue, Svelte) or the platform as now; unit tests and coverage for the scripts; more shared `ws-` components (maintainer, 2026-11-28). **Answered in part 2026-11-28:** no Vue or Svelte (a build step, or `unsafe-eval` under the CSP); unit tests with `node --test` (T-0223); the shared modules and components (T-0224); still no bundler, as the import map resolves packages, fingerprinting caches every module, esbuild already minifies, and modulepreload covers the import chains (T-0225). Reconsider when several npm dependencies with deep import graphs, TypeScript, or request waterfalls that the load test or Lighthouse shows call for one, and then with esbuild's `--bundle`, already pinned in the `Containerfile`, not a new tool such as Rollup. **Answered 2026-11-28, after the trial (T-0226):** keep Lit for the admin's components, an enabler for more complex ones and cleaner code; the larger ones move to it (T-0228); the public site's scripts stay plain. Still open: coverage of the scripts from the browser tests
 - [x] Q-0011 Modern C#: which C# 14 and 15 features the code should use, and what agents need told about them in `AGENTS.md`, as most models were trained before C# 15 (maintainer, 2026-11-28). **Answered 2026-11-28:** closed outcome types where results now allow invalid combinations (T-0221); unions only for types Weesite doesn't own; `field`, extension blocks and `[with(...)]` in new code where they fit, no migration; the build enforces the styles the code nearly follows, and `AGENTS.md` gets a short C# section (T-0220)
 - [x] Q-0012 Translating the admin: about 100 English strings are in the admin's scripts, not in `AdminResource.resx`, while `docs/languages.md` says the admin can be translated. Move them (as `data-*` attributes or `<template>`s), or say in the docs that the admin is English only (codebase review, 2026-11-28). **Answered 2026-11-28:** move them, so the admin can be translated as the docs say (T-0222)

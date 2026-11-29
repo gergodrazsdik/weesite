@@ -30,6 +30,7 @@ The guides already cover how to install and run a site ([install.md](install.md)
 
 - The default HTTP scale rule (10 concurrent requests) added a second replica after every cold start: requests waiting at the ingress count as concurrent. `infra/app` sets 50, which real load still reaches (F-0106).
 - That second replica pulled the image on a fresh node (about 25 s) and stayed for the cooldown. Smaller images shorten this too (F-0106).
+- The image (T-0236, measured 2026-11-29): 442 MB, of which the two embedding models 158 MB, the .NET runtime 111 MB, the base image's system libraries 56 MB, and the app's native libraries 57 MB (ONNX Runtime, libvips, the highlighter, SQLite), all linux-x64 only: restoring and publishing with `--runtime linux-x64` keeps NuGet's other platforms out, which a build without a runtime (`artifacts/bin`) has some 40 of. `ContainerImageTests` pins that.
 
 ### Memory
 

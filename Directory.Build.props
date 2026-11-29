@@ -23,6 +23,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- The XML docs check the comments in the build; a published app doesn't read them (T-0236). -->
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
 
     <!-- Known vulnerabilities in direct and transitive packages, any severity; with
     TreatWarningsAsErrors they fail the build. Sources and the publish-age cooldown: nuget.config. -->
