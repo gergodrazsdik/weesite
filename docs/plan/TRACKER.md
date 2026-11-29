@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0285, Q-0013.
+Next free IDs: T-0229, F-0286, Q-0013.
 
 ## Now
 
@@ -84,7 +84,7 @@ Next free IDs: T-0229, F-0285, Q-0013.
   - [ ] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones
   - [ ] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures, `ImportStaging`
   - [ ] JavaScript: unit tests in T-0223; coverage from the browser tests still open (Q-0010)
-- [ ] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops
+- [x] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops; done: measured at 4 to 64 (web and browser tests, 20 runs, no failures; lower limits slower), TUnit's default of twice the processors kept; one `Eventually` helper for the five polling loops; F-0285 found on the way — 2026-11-29, branch `test/runs`
 - [ ] T-0220 C# guidance (Q-0011): a short C# section in `AGENTS.md` (C# 15 compiles here; outcomes as closed records, switch expressions without a `_` arm; unions only for types Weesite doesn't own; `field` and extension blocks in new code; check new syntax with a build), and the styles the code nearly follows raised from suggestion to warning in `.editorconfig` (collection expressions, primary constructors, deconstruction: 52 places)
 - [x] T-0221 Closed outcome types (Q-0011): `SaveOutcome`, `UploadOutcome` and `ReplaceOutcome` closed like `InviteOutcome`; the results that allow invalid combinations (`ParseResult`, `ItemEditResult`, `PreviewLinkResult`, the OAuth renewal's tuple) as closed records; their consumers as switch expressions without a `_` arm, so a new case fails the build (with T-0209); `ParseResult` as `ParsedItem` or `ParseFailure` (top-level, as CA1034 asks of public types), keeping `Item` and `Error` for its readers; the consumers that can, switch expressions — 2026-11-28, branch `refactor/closed-outcomes`
 - [x] T-0222 The admin's script strings (about 100) in `AdminResource.resx`, passed as `data-*` attributes or Razor-rendered `<template>`s as the public scripts do, so the admin can be translated as `docs/languages.md` says (Q-0012); done: about 125 texts from 10 scripts (107 new keys, 15 reused), written as `data-*` attributes on the elements the scripts enhance, with `AdminScriptTextsTests` — 2026-11-29, branch `feat/admin-strings`
@@ -133,6 +133,7 @@ Next free IDs: T-0229, F-0285, Q-0013.
 - [x] F-0282 A Dependabot security update failed, and a medium alert opened, on esbuild in `src/Weesite.Web/wwwroot/lib/@lit/reactive-element/package.json`: GitHub's dependency graph read the vendored manifests' devDependencies as the site's (T-0226). `just vendor` writes an `exports.json` (name, version, exports) instead, which the import map reads, and a test keeps package manifests out of the web root (maintainer, 2026-11-28) — 2026-11-28, branch `fix/vendored-manifests`
 - [x] F-0283 Six app actions had no words on the Audit log page and showed their codes made into words ("Publish not asked (through an app)"): `edit_item`'s edits, `set_tags`, preview links and the three answers to ask-before-publishing (T-0213) — 2026-11-29, branch `refactor/admin-tidies`
 - [x] F-0284 Two admin rules lost to a later one as specific: the colour theme's fields showed their hex values in the sans font, though `.theme-field` asks for monospace (`.form`'s inputs won), and the invitation dialog's help text took `.form .help` instead of the dialogs' own (T-0214's reorder) — 2026-11-29, branch `refactor/admin-css-order`
+- [ ] F-0285 Rootless Podman can give two Testcontainers containers started at once the same random host port ("rootlessport … address already in use"): seen once in `LostAnswerTests` during a full local run (2026-11-29). If it recurs: retry the container start, or bind fixed ports
 
 ## Open questions
 
