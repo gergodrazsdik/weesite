@@ -184,10 +184,8 @@ export class MdAutosave {
     for (const field of this.keptFields()) {
       if (typeof stored.fields?.[field.name] === "string") {
         field.value = stored.fields[field.name];
+        // The input event also redraws the tags' labels (ws-tag-input listens for it).
         field.dispatchEvent(new Event("input", { bubbles: true }));
-        // The tags show as labels: draw them again from the field. (Once ws-tag-input is in Lit,
-        // the input event above does it.)
-        field.closest("ws-tag-input")?.render?.();
       }
     }
     this.textarea.value = stored.text;
