@@ -2981,6 +2981,12 @@
         margin-inline-start: var(--space-4);
       }
 
+      /* Disabled while another choice is selected (oauth-consent.js). */
+      & .choice.ask:has(input:disabled) label {
+        color: var(--color-muted);
+        font-weight: 400;
+      }
+
       & label {
         font-weight: 600;
       }

@@ -54,6 +54,31 @@ internal sealed class OAuthConsentTests(SiteServer site) : PageTest
     }
 
     [Test]
+    public async Task Asking_before_publishing_is_ticked_and_goes_with_publishing()
+    {
+        var clientId = await RegisterAsync();
+        await Page.OpenAsync(site.At(AuthorizePath(clientId, Callback)));
+        var ask = Page.GetByRole(AriaRole.Checkbox, new() { Name = "Ask me in the app before anything is published" });
+
+        // The safer choice is ticked, and only publishing can change it.
+        await Expect(ask).ToBeCheckedAsync();
+        await Expect(ask).ToBeDisabledAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "Drafts, edits and publishing" }).CheckAsync();
+        await Expect(ask).ToBeEnabledAsync();
+        await ask.UncheckAsync();
+        await Page.GetByRole(AriaRole.Radio, new() { Name = "Drafts and edits" }).CheckAsync();
+        await Expect(ask).ToBeDisabledAsync();
+
+        // Without JavaScript it stays enabled; the site ignores it for the other choices.
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false, ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var page = await context.NewPageAsync();
+        await page.OpenAsync(site.At(AuthorizePath(clientId, Callback)));
+        var plain = page.GetByRole(AriaRole.Checkbox, new() { Name = "Ask me in the app before anything is published" });
+        await Expect(plain).ToBeCheckedAsync();
+        await Expect(plain).ToBeEnabledAsync();
+    }
+
+    [Test]
     public async Task Connected_apps_are_listed_and_revoked_on_your_profile()
     {
         var store = site.Services.GetRequiredService<Weesite.Web.Agents.OAuth.IOAuthStore>();

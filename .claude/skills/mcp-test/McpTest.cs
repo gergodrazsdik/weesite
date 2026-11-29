@@ -1090,7 +1090,10 @@ internal sealed class Runner(Options options)
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         listener.Start();
 
-        var choice = $"\"{Describe(options.Consent)}\"";
+        // The runner can't answer "ask me first", which is ticked by default with publishing.
+        var choice = options.Consent == "publish"
+            ? $"\"{Describe(options.Consent)}\", untick \"Ask me in the app before anything is published\""
+            : $"\"{Describe(options.Consent)}\"";
         Console.WriteLine($"\nCONSENT NEEDED: open this address, sign in as an editor, choose {choice}, then Allow:\n\n  {url}\n");
         if (options.Open)
         {

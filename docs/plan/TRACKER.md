@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0238, F-0310, Q-0014, MT-0002.
+Next free IDs: T-0239, F-0310, Q-0014, MT-0002.
 
 ## Now
 
@@ -118,6 +118,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0234 Pending changes on test, after the deploy (after T-0201): the mcp-test skill against test passed 177 of 177 (drafts 42, edits 44, publishing 91), its cycle running pending changes on Azure Blob: saved as pending, read published, compared, the saves listed, scheduled and unscheduled, published (so `basedon` is written and read back there) and discarded. The blobs' versions and metadata weren't read (the maintainer's sign-in has no Storage Blob Data role on test), and the editor's Save, Save and publish and "Unpublished saves" go into the manual test plan — 2026-11-29, branch `docs/pending-changes-on-test`
 - [x] T-0235 Scheduling pending changes (after T-0201, ADR 0013's amendment of 2026-11-29): a published item's changes go public at a time. The pending copy's own status says when (it no longer copies the item's); saves keep it; the scheduled publishing publishes them then, refusing once, as for an item, when the item changed since. The editor's notice takes a time or takes it off (`POST /admin/edit/schedule`), the lists say "changes at"; over MCP, `schedule_changes` (Publish grant, asks first), with `get_item`'s note saying when; audited as changes scheduled and unscheduled — 2026-11-29, branch `feat/scheduled-changes`
 - [x] T-0236 The container image carries one platform's native libraries (maintainer, 2026-11-29): checked in a built image, it already did. The build output in `artifacts/bin` has NuGet's natives for some 40 platforms because it's built without a runtime; the image restores and publishes for `linux-x64`, so its app folder has no `runtimes/` and only linux-x64's libraries (ONNX Runtime 35 MB, libvips 18.5 MB, the highlighter 2.2 MB, SQLite 1.5 MB). A test now pins that (every stage `linux/amd64`, restore and publish `--runtime linux-x64`), and the publish leaves out the XML docs (1.2 MB); the symbols stay, for line numbers in exceptions. Of the image's 442 MB, the two embedding models are 158 MB: Q-0013 — 2026-11-29, branch `build/image-one-platform`
+- [x] T-0238 The consent page's "Ask me in the app before anything is published" is ticked by default, the safer choice, and can be changed only while publishing is chosen (`oauth-consent.js`; without JavaScript it stays enabled, and the site ignores it for the other choices as before). The mcp-test runner's prompt says to untick it (maintainer, 2026-11-30) — 2026-11-30, branch `fix/consent-ask-first`
 - [~] T-0237 Release 1.2 (maintainer, 2026-11-29)
   - [x] The follow-ups: T-0232 to T-0236 and F-0285 — 2026-11-29
   - [x] T-0183, the last feature in 1.2 — 2026-11-29

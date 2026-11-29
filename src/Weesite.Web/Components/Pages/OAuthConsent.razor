@@ -37,8 +37,9 @@
                     </div>
                 }
                 @* With publishing only: the app asks through MCP elicitation before set_status publishes (T-0198). *@
+                @* Ticked by default, the safer choice; oauth-consent.js disables it unless publishing is chosen. *@
                 <div class="choice ask">
-                    <input type="checkbox" id="ask-before-publishing" name="ask_before_publishing" value="true" aria-describedby="ask-before-publishing-help" />
+                    <input type="checkbox" id="ask-before-publishing" name="ask_before_publishing" value="true" checked aria-describedby="ask-before-publishing-help" />
                     <label for="ask-before-publishing">@T["OAuthAskBeforePublishing"]</label>
                     <p class="hint" id="ask-before-publishing-help">@T["OAuthAskBeforePublishingHelp"]</p>
                 </div>
@@ -62,6 +63,7 @@
                 <button class="btn primary" type="submit" name="decision" value="allow">@T["OAuthAllow"]</button>
             </div>
         </form>
+        <ModuleScript Src="oauth-consent.js" />
     }
     else if (Check?.ErrorPage is { } error)
     {

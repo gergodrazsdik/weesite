@@ -18,7 +18,7 @@ An app connecting to `/mcp/editor` gets a 401 that tells it where to sign in. It
   - *Drafts only* (the default): read posts and pages, create drafts, change drafts and upload media. It can't change anything visitors see.
   - *Drafts and edits*: also change published and scheduled posts and pages, which keep their status. Changes to a public item wait as pending changes ([Pending changes](#pending-changes)), so visitors don't see them until you publish them. It can't publish, schedule, unpublish or archive.
   - *Drafts, edits and publishing*: also publish, schedule, unpublish and archive, and publish an item's pending changes, as you can in the editor, and read and moderate visitors' comments.
-  - *Ask me in the app before anything is published*, an option of publishing: the app asks you before `set_status` publishes or schedules an item, and before `publish_changes` publishes its changes or `schedule_changes` schedules them ([Ask before publishing](#ask-before-publishing)).
+  - *Ask me in the app before anything is published*, an option of publishing, ticked by default and open to change only while publishing is chosen: the app asks you before `set_status` publishes or schedules an item, and before `publish_changes` publishes its changes or `schedule_changes` schedules them ([Ask before publishing](#ask-before-publishing)).
 
 No app changes Site settings, whatever you allow: not even by replacing the file they use as the logo, favicon, banner or home page photo.
 
