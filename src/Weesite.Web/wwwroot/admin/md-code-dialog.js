@@ -7,18 +7,7 @@ import { html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
 import { DialogController } from "./dialog-controller.js";
 import { fill } from "../texts.js";
-
-// Name or fence name containing the query; exact fence names first, then names that start with it.
-const find = (languages, query) => {
-  const q = query.trim().toLowerCase();
-  const rank = (language) =>
-    language.fences.includes(q) ? 0 : language.name.toLowerCase().startsWith(q) ? 1 : language.fences.some((f) => f.startsWith(q)) ? 2 : 3;
-  return languages
-    .filter((l) => q === "" || l.name.toLowerCase().includes(q) || l.fences.some((f) => f.includes(q)))
-    .map((language, order) => ({ language, order }))
-    .sort((a, b) => (q === "" ? a.order - b.order : rank(a.language) - rank(b.language) || a.order - b.order))
-    .map((m) => m.language);
-};
+import { findLanguages } from "./md-languages.js";
 
 export class MdCodeDialog {
   /**
@@ -60,7 +49,7 @@ export class MdCodeDialog {
 
   filter(query) {
     this.query = query;
-    this.matches = find(this.languages, query);
+    this.matches = findLanguages(this.languages, query);
     this.active = 0;
     this.scroll = true;
     this.host.requestUpdate();

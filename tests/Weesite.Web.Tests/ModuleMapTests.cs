@@ -81,7 +81,7 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
             [imports.GetProperty("/comment-parts.js").GetString(), imports.GetProperty("/comment-text.js").GetString(), imports.GetProperty("/status.js").GetString(), imports.GetProperty("/stored.js").GetString(), imports.GetProperty("/visitor-proof.js").GetString(), imports.GetProperty("/texts.js").GetString(), imports.GetProperty("/visitor-proof-kdf.js").GetString()],
             TUnit.Assertions.Enums.CollectionOrdering.Matching);
         // The editor in Lit (T-0228): its modules, the dialog controller and Lit, each once.
-        string[] editor = ["/admin/dialog-controller.js", "/admin/md-autosave.js", "/admin/md-code-dialog.js", "/admin/md-edits.js", "/admin/md-toolbar.js", "/admin/scroll-sync.js", "/stored.js", "/texts.js", "lit", "lit-html", "lit/directives/live.js"];
+        string[] editor = ["/admin/dialog-controller.js", "/admin/md-autosave.js", "/admin/md-code-dialog.js", "/admin/md-edits.js", "/admin/md-languages.js", "/admin/md-toolbar.js", "/admin/scroll-sync.js", "/stored.js", "/texts.js", "lit", "lit-html", "lit/directives/live.js"];
         await Assert.That(map.PreloadsOf("admin/ws-md-editor.js")).Contains(imports.GetProperty("lit").GetString()!).And.HasDistinctItems();
         foreach (var module in editor)
         {
