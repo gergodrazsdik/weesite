@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -13,8 +11,7 @@ internal sealed partial class StylesheetTests(SharedSite shared)
     {
         var factory = shared.Factory;
         using var visitor = factory.CreateClient();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         var home = Stylesheets(await visitor.GetStringAsync(new Uri("/", UriKind.Relative)));
         var menu = Stylesheets(await admin.GetStringAsync(new Uri("/admin/menu", UriKind.Relative)));

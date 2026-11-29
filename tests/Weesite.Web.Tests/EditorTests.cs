@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Email;
 
@@ -124,16 +123,15 @@ internal sealed partial class EditorTests(SharedSite shared)
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn().WithWebHostBuilder(b => b.UseSetting("Site:Admins", "boss@example.com"));
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var client = AdminClient(factory);
 
         var page = await client.GetStringAsync(new Uri("/admin/editors", UriKind.Relative));
-        using var add = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
+        using var add = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
         var after = await client.GetStringAsync(new Uri("/admin/editors?status=saved", UriKind.Relative));
-        using var again = await PostAsync(client, "/admin/editors", after, ("email", "Writer@example.com"), ("role", "Author"));
+        using var again = await PostFormAsync(client, "/admin/editors", after, ("email", "Writer@example.com"), ("role", "Author"));
         var unchanged = await client.GetStringAsync(again.Headers.Location!);
         var invalid = await client.GetStringAsync(new Uri("/admin/editors?status=invalid", UriKind.Relative));
-        using var remove = await PostAsync(client, "/admin/editors/remove", after, ("email", "writer@example.com"), (Confirmation.Field, "1"));
+        using var remove = await PostFormAsync(client, "/admin/editors/remove", after, ("email", "writer@example.com"), (Confirmation.Field, "1"));
         var audit = await client.GetStringAsync(new Uri("/admin/audit", UriKind.Relative));
 
         await Assert.That(page).Contains("<li>boss@example.com</li>");
@@ -165,13 +163,12 @@ internal sealed partial class EditorTests(SharedSite shared)
         var sender = new RecordingSender();
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEmailSender>(sender)));
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var client = AdminClient(factory);
 
         var page = await client.GetStringAsync(new Uri("/admin/editors", UriKind.Relative));
-        using var add = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
-        using var change = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Admin"));
-        using var same = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Admin"));
+        using var add = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
+        using var change = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Admin"));
+        using var same = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Admin"));
         var after = await client.GetStringAsync(add.Headers.Location!);
         var audit = await client.GetStringAsync(new Uri("/admin/audit", UriKind.Relative));
 
@@ -191,11 +188,10 @@ internal sealed partial class EditorTests(SharedSite shared)
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEmailSender>(new RecordingSender(fail: true))));
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var client = AdminClient(factory);
 
         var page = await client.GetStringAsync(new Uri("/admin/editors", UriKind.Relative));
-        using var add = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
+        using var add = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
         var after = await client.GetStringAsync(add.Headers.Location!);
         var audit = await client.GetStringAsync(new Uri("/admin/audit", UriKind.Relative));
 
@@ -214,11 +210,10 @@ internal sealed partial class EditorTests(SharedSite shared)
         var audit = new FailingAudit("editor-invited");
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEmailSender>(sender).AddSingleton<IAuditLog>(audit)));
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var client = AdminClient(factory);
 
         var page = await client.GetStringAsync(new Uri("/admin/editors", UriKind.Relative));
-        using var add = await PostAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
+        using var add = await PostFormAsync(client, "/admin/editors", page, ("email", "writer@example.com"), ("role", "Author"));
 
         await Assert.That(add.Headers.Location?.ToString()).IsEqualTo("/admin/editors?status=saved&invite=sent");
         await Assert.That(sender.Sent.Count).IsEqualTo(1);
@@ -230,8 +225,7 @@ internal sealed partial class EditorTests(SharedSite shared)
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn();
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var client = AdminClient(factory);
         using var form = new FormUrlEncodedContent([new("email", "writer@example.com"), new("role", "Author")]);
 
         using var response = await client.PostAsync(new Uri("/admin/editors", UriKind.Relative), form);
@@ -290,14 +284,6 @@ internal sealed partial class EditorTests(SharedSite shared)
         await Assert.That(await audit.LatestAsync(10, CancellationToken.None)).IsEmpty();
     }
 
-    // Posts a form the way the page does: with the antiforgery token from the page's own form.
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, params (string Name, string Value)[] fields)
-    {
-        var token = Forms.Token().Match(page).Groups[1].Value;
-        using var form = new FormUrlEncodedContent([.. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)), new("__RequestVerificationToken", token)]);
-        return await client.PostAsync(new Uri(path, UriKind.Relative), form);
-    }
-
     // Records what it sends, or fails like a server that can't be reached.
     // The audit log in memory, but one action's entries fail to write, as a busy table's would.
     private sealed class FailingAudit(string action) : IAuditLog
@@ -330,23 +316,5 @@ internal sealed partial class EditorTests(SharedSite shared)
         public Task<DateTimeOffset?> FindSessionsEndedAsync(string email, CancellationToken cancellationToken) => _store.FindSessionsEndedAsync(email, cancellationToken);
 
         public Task EndSessionsAsync(string email, DateTimeOffset at, CancellationToken cancellationToken) => throw new InvalidOperationException("The table is busy.");
-    }
-
-    private sealed class RecordingSender(bool fail = false) : IEmailSender
-    {
-        public List<EmailMessage> Sent { get; } = [];
-
-        public bool IsConfigured => true;
-
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            if (fail)
-            {
-                throw new IOException("The server refused the connection.");
-            }
-
-            Sent.Add(message);
-            return Task.CompletedTask;
-        }
     }
 }

@@ -1,6 +1,4 @@
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -64,13 +62,6 @@ internal sealed partial class AdminShellTests(SharedSite shared)
 
     private static string Sidebar(string html) =>
         html[html.IndexOf("<nav aria-label=\"Editor\">", StringComparison.Ordinal)..html.IndexOf("</nav>", html.IndexOf("<nav aria-label=\"Editor\">", StringComparison.Ordinal), StringComparison.Ordinal)];
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
-        return client;
-    }
 
     [GeneratedRegex("<a href=\"([^\"]+)\" aria-current=\"page\">", RegexOptions.NonBacktracking)]
     private static partial Regex Current();

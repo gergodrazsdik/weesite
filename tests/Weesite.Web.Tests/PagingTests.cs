@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Admin;
 
@@ -184,8 +183,7 @@ internal sealed partial class PagingTests(SharedSite shared)
     public async Task Authors_cannot_export_the_audit_log()
     {
         var factory = shared.Factory;
-        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Author));
+        using var client = Client(factory, EditorRole.Author);
 
         using var response = await client.GetAsync(new Uri("/admin/audit/export.csv", UriKind.Relative));
 
@@ -235,11 +233,4 @@ internal sealed partial class PagingTests(SharedSite shared)
     }
 
     private static int Rows(string html) => Regex.Count(html, "<tr><th scope=\"row\">");
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
-        return client;
-    }
 }

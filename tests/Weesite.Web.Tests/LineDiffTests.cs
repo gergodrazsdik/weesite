@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Mvc.Testing;
 using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
@@ -35,8 +34,7 @@ internal sealed class LineDiffTests(SharedSite shared)
     public async Task The_diff_page_is_not_found_without_a_version_to_compare(string path)
     {
         var factory = shared.Factory;
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         using var response = await admin.GetAsync(new Uri(path, UriKind.Relative));
 

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -8,7 +7,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Weesite.Content;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Analytics;
 using Weesite.Web.Visitors;
@@ -152,7 +150,7 @@ internal sealed class ReactionTests
     [Test]
     public async Task A_reaction_is_taken_back_on_its_day_only()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock);
         using var client = site.CreateClient();
@@ -612,32 +610,5 @@ internal sealed class ReactionTests
         public Task<int> CleanUpAsync(DateOnly from, CancellationToken cancellationToken) => inner.CleanUpAsync(from, cancellationToken);
 
         public Task<int> ClearAsync(CancellationToken cancellationToken) => inner.ClearAsync(cancellationToken);
-    }
-
-    /// <summary>Every log line the app writes, for checking that none holds an address.</summary>
-    internal sealed class LogLines : ILoggerProvider
-    {
-        public ConcurrentQueue<string> Lines { get; } = new();
-
-        public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Logger(LogLines owner, string category) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull
-            {
-                owner.Lines.Enqueue($"{category} scope: {state}");
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-                owner.Lines.Enqueue($"{category} {logLevel}: {formatter(state, exception)} {exception}");
-        }
     }
 }

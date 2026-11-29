@@ -92,7 +92,7 @@ internal sealed partial class CommentTests
     {
         // F-0250: its time was taken before the limit's storage calls; a slow one put it in a range
         // a digest had already covered, and no moderator was mailed about it.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.ConfigureServices(s =>
             s.AddSingleton<IVisitorStore>(p => new SlowLimits(p.GetRequiredService<MemoryVisitorStore>(), clock))));
@@ -138,7 +138,7 @@ internal sealed partial class CommentTests
     }
 
     /// <summary>The counters, each count taking a minute of the test clock, as a throttled storage call might.</summary>
-    private sealed class SlowLimits(IVisitorStore inner, OAuthTests.TestClock clock) : IVisitorStore
+    private sealed class SlowLimits(IVisitorStore inner, TestClock clock) : IVisitorStore
     {
         public static readonly TimeSpan Delay = TimeSpan.FromMinutes(1);
 

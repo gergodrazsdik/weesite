@@ -150,7 +150,7 @@ internal sealed partial class CommentTests
     public async Task Comments_and_edits_that_wait_thirty_days_go()
     {
         var store = new MemoryCommentStore();
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var now = clock.GetUtcNow();
         await store.SaveAsync(new Comment(Comment.NewId(now), PostPath, "Ada", "Never moderated", null, CommentStatus.Pending, now, null, null, "x"), CancellationToken.None);
         var edited = Comment.NewId(now.AddSeconds(1));
@@ -190,7 +190,7 @@ internal sealed partial class CommentTests
     [Test]
     public async Task Without_a_base_url_the_digest_leaves_its_link_out_whatever_host_the_comment_came_to()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", "boss@example.com"));
         using var client = site.CreateClient();

@@ -7,7 +7,11 @@ All tests use [TUnit](https://tunit.dev/) on Microsoft.Testing.Platform (`just t
 - `Weesite.Web.Tests`: the app's behaviour end to end in process on `WebApplicationFactory` (pages, admin, editor, MCP, OAuth, feeds and more), reading the sample site from `seed/` (`SiteFactory`). Read-only tests share one app per test session (`SharedSite`); tests that write start their own `SiteFactory`. The tests marked `[Category("containers")]` start Azurite or Mailpit (Testcontainers: needs Docker or Podman).
 - `Weesite.Web.EndToEnd`: TUnit.Playwright in Chromium against the real app on a free Kestrel port (`SiteServer`): accessibility-tree snapshots of the page structure, axe checks, keyboard use, pages with JavaScript off, and `Screens`, which writes screenshots to `artifacts/screens/` (`just screens`). Screenshots are for looking at, not compared pixel by pixel: fonts differ between machines and CI. Install Chromium once with `just browsers`.
 
-`Shared/` holds helpers every test project links in (`RepoPaths`: the repository's root, `seed/` and `artifacts/`); `Weesite.Web.Tests/Forms.cs` reads forms in rendered pages.
+Helpers live in one place each (T-0216):
+
+- `Shared/`, linked into every test project: `RepoPaths` (the repository's root, `seed/` and `artifacts/`) and the Azurite container.
+- `Shared/Web/`, linked into both web test projects: the test sign-in (`TestAuthHandler`, `AddTestSignIn`) and `SiteCopy`, a copy of the sample site to save into.
+- `Weesite.Web.Tests/Support/`: the app (`SiteFactory`, `SharedSite`), `OAuthSite` for the editor endpoint and its sign-in, requests as an editor and form posts (`TestRequests`: `Client`, `AdminClient`, `PostFormAsync`, imported in every file), reading forms (`Forms`), `RecordingSender`, `LogLines`, `TestClock` and the fakes the app needs (`HashEmbedder`, `MmdbWriter`).
 
 | Layer | Tooling |
 |---|---|

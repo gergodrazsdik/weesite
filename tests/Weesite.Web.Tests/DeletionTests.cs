@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Admin;
 
@@ -22,10 +21,10 @@ internal sealed partial class DeletionTests
 
         var editor = await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md", UriKind.Relative));
         var page = await admin.GetStringAsync(new Uri(HelloWorld, UriKind.Relative));
-        using var wrong = await PostAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "Hello, world"));
-        using var stale = await PostAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", "not-the-etag"), ("confirm", "hello-world"));
+        using var wrong = await PostFormAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "Hello, world"));
+        using var stale = await PostFormAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", "not-the-etag"), ("confirm", "hello-world"));
         var keptAfterMistakes = File.Exists(file);
-        using var delete = await PostAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
+        using var delete = await PostFormAsync(admin, "/admin/delete", page, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
         using var visitor = factory.CreateClient();
         using var gone = await visitor.GetAsync(new Uri("/blog/hello-world", UriKind.Relative));
         var list = await admin.GetStringAsync(delete.Headers.Location!);
@@ -56,7 +55,7 @@ internal sealed partial class DeletionTests
 
         var before = await visitor.GetStringAsync(new Uri("/", UriKind.Relative));
         var page = await admin.GetStringAsync(new Uri("/admin/delete?path=pages%2Fabout.md", UriKind.Relative));
-        using var delete = await PostAsync(admin, "/admin/delete", page, ("path", "pages/about.md"), ("etag", Field(page, "etag")), ("confirm", "about"));
+        using var delete = await PostFormAsync(admin, "/admin/delete", page, ("path", "pages/about.md"), ("etag", Field(page, "etag")), ("confirm", "about"));
         var after = await visitor.GetStringAsync(new Uri("/", UriKind.Relative));
         var settings = await File.ReadAllTextAsync(Path.Combine(copy.Root, "settings", "site.json"));
         var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(5, CancellationToken.None);
@@ -80,9 +79,9 @@ internal sealed partial class DeletionTests
         var file = Path.Combine(copy.Root, "content", "pages", "privacy.md");
 
         var page = await admin.GetStringAsync(new Uri("/admin/delete?path=pages%2Fprivacy.md", UriKind.Relative));
-        using var empty = await PostAsync(admin, "/admin/delete", page, ("path", "pages/privacy.md"), ("etag", Field(page, "etag")), ("confirm", " "));
+        using var empty = await PostFormAsync(admin, "/admin/delete", page, ("path", "pages/privacy.md"), ("etag", Field(page, "etag")), ("confirm", " "));
         var keptAfterEmpty = File.Exists(file);
-        using var delete = await PostAsync(admin, "/admin/delete", page, ("path", "pages/privacy.md"), ("etag", Field(page, "etag")), ("confirm", "privacy.md"));
+        using var delete = await PostFormAsync(admin, "/admin/delete", page, ("path", "pages/privacy.md"), ("etag", Field(page, "etag")), ("confirm", "privacy.md"));
         using var visitor = factory.CreateClient();
         using var gone = await visitor.GetAsync(new Uri("/privacy", UriKind.Relative));
 
@@ -141,7 +140,7 @@ internal sealed partial class DeletionTests
         using var admin = Client(factory, EditorRole.Admin);
         var page = await admin.GetStringAsync(new Uri(HelloWorld, UriKind.Relative));
 
-        using var delete = await PostAsync(admin, "/admin/delete", page, ("path", path), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
+        using var delete = await PostFormAsync(admin, "/admin/delete", page, ("path", path), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
 
         await Assert.That(delete.Headers.Location?.ToString()).EndsWith("&error=changed");
         await Assert.That(File.Exists(Path.Combine(copy.Root, "settings", "site.json"))).IsTrue();
@@ -159,7 +158,7 @@ internal sealed partial class DeletionTests
 
         using var get = await author.GetAsync(new Uri(HelloWorld, UriKind.Relative));
         var authorsForm = await author.GetStringAsync(new Uri("/admin/new/post", UriKind.Relative));
-        using var post = await PostAsync(author, "/admin/delete", authorsForm, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
+        using var post = await PostFormAsync(author, "/admin/delete", authorsForm, ("path", "posts/hello-world.md"), ("etag", Field(page, "etag")), ("confirm", "hello-world"));
 
         // T-0177: as for a missing post, so it says nothing of the item.
         await Assert.That(get.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
@@ -182,7 +181,7 @@ internal sealed partial class DeletionTests
 
         var used = await admin.GetStringAsync(new Uri("/admin/media/delete?name=0e3d1bf78702-diagram.svg", UriKind.Relative));
         var page = await admin.GetStringAsync(new Uri("/admin/media/delete?name=b368a21f9e93-sample.png", UriKind.Relative));
-        using var delete = await PostAsync(admin, "/admin/media/delete", page, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"));
+        using var delete = await PostFormAsync(admin, "/admin/media/delete", page, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"));
         var list = await admin.GetStringAsync(delete.Headers.Location!);
 
         await Assert.That(used).Contains("Still used here (1)");
@@ -212,7 +211,7 @@ internal sealed partial class DeletionTests
 
         // F-0096: the list's filter and tab come back; anything that isn't the media list doesn't.
         var page = await admin.GetStringAsync(new Uri("/admin/media/delete?name=b368a21f9e93-sample.png&back=" + Uri.EscapeDataString(back), UriKind.Relative));
-        using var delete = await PostAsync(admin, "/admin/media/delete", page, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"), ("back", back));
+        using var delete = await PostFormAsync(admin, "/admin/media/delete", page, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"), ("back", back));
 
         await Assert.That(delete.Headers.Location?.ToString()).IsEqualTo(expected);
         await Assert.That(page).Contains("data-cancel");
@@ -270,7 +269,7 @@ internal sealed partial class DeletionTests
         var list = await author.GetStringAsync(new Uri("/admin/media", UriKind.Relative));
         using var page = await author.GetAsync(new Uri("/admin/media/delete?name=b368a21f9e93-sample.png", UriKind.Relative));
         var form = await author.GetStringAsync(new Uri("/admin/new/post", UriKind.Relative));
-        using var post = await PostAsync(author, "/admin/media/delete", form, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"));
+        using var post = await PostFormAsync(author, "/admin/media/delete", form, ("name", "b368a21f9e93-sample.png"), ("confirm", "b368a21f9e93-sample.png"));
 
         await Assert.That(list).DoesNotContain("Delete…");
         await Assert.That(page.Headers.Location?.AbsolutePath).IsEqualTo("/admin/forbidden");
@@ -278,21 +277,6 @@ internal sealed partial class DeletionTests
         await Assert.That(File.Exists(Path.Combine(media, "b368a21f9e93-sample.png"))).IsTrue();
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     private static string Field(string page, string name) =>
         Regex.Match(page, $"name=\"{name}\" value=\"([^\"]*)\"").Groups[1].Value;
-
-    // Posts a form the way the page does: with the antiforgery token from the page's own form.
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, params (string Name, string Value)[] fields)
-    {
-        var token = Forms.Token().Match(page).Groups[1].Value;
-        using var form = new FormUrlEncodedContent([.. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)), new("__RequestVerificationToken", token)]);
-        return await client.PostAsync(new Uri(path, UriKind.Relative), form);
-    }
 }

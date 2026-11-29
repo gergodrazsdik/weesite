@@ -1,14 +1,8 @@
-using System.Diagnostics.CodeAnalysis;
-using System.Text.Encodings.Web;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Weesite.Search;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.EndToEnd;
 
@@ -20,10 +14,10 @@ namespace Weesite.Web.EndToEnd;
 /// <param name="settings">App settings this site sets on top, such as a lower limit; none by default.</param>
 internal sealed class SiteFactory(IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<Program>
 {
-    private readonly string _copy = CopySeed();
+    private readonly SiteCopy _copy = SiteCopy.Whole();
 
     /// <summary>Gets this site's copy of the seed, for tests that change it before the server starts.</summary>
-    public string ContentPath => _copy;
+    public string ContentPath => _copy.Root;
 
     /// <summary>
     /// A proof of work the browser solves in a few milliseconds, for <c>Visitor:ProofMaxNumber</c>
@@ -59,7 +53,7 @@ internal sealed class SiteFactory(IReadOnlyDictionary<string, string>? settings 
         // This machine's user secrets never reach the tests (Program.cs, F-0229).
         builder.UseSetting("Testing:IgnoreUserSecrets", "true");
 
-        builder.UseSetting("Content:Path", _copy);
+        builder.UseSetting("Content:Path", _copy.Root);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
             builder.UseSetting(key, value);
@@ -76,53 +70,17 @@ internal sealed class SiteFactory(IReadOnlyDictionary<string, string>? settings 
         builder.UseSetting("Authentication:Microsoft:ClientSecret", "e2e-secret");
         builder.UseSetting("Authentication:Google:ClientId", "e2e-google");
         builder.UseSetting("Authentication:Google:ClientSecret", "e2e-secret");
-        builder.ConfigureTestServices(services =>
-        {
-            services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, null);
-            services.PostConfigure<AuthenticationOptions>(o => o.DefaultAuthenticateScheme = TestAuthHandler.SchemeName);
-        });
+        builder.ConfigureTestServices(services => services.AddTestSignIn());
     }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing && Directory.Exists(_copy))
+        if (disposing)
         {
-            Directory.Delete(_copy, recursive: true);
+            _copy.Dispose();
         }
     }
 
-    private static string CopySeed()
-    {
-        var root = Directory.CreateTempSubdirectory("weesite-e2e-").FullName;
-        foreach (var file in Directory.EnumerateFiles(SeedPath, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(root, Path.GetRelativePath(SeedPath, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target);
-        }
-
-        return root;
-    }
-
-}
-
-/// <summary>Signs in a fake editor when a request carries <c>X-Test-Role</c>.</summary>
-[SuppressMessage("Performance", "CA1812", Justification = "Created by the authentication middleware.")]
-internal sealed class TestAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
-    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
-{
-    public const string SchemeName = "Test";
-
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-    {
-        if (!Request.Headers.TryGetValue("X-Test-Role", out var value) || !Enum.TryParse<EditorRole>(value, out var role))
-        {
-            return Task.FromResult(AuthenticateResult.NoResult());
-        }
-
-        var principal = EditorClaims.Principal("Test", "test-user", "editor@example.com", "Test Editor", role);
-        return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
-    }
 }

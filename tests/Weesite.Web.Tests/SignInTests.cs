@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
@@ -293,28 +292,5 @@ internal sealed class SignInTests(SharedSite shared)
         await Assert.That(html).Contains($"<p class=\"role\">{label}<span class=\"visually-hidden\">, editor@example.com</span></p>");
         await Assert.That(html).Contains("<h1>Posts</h1>");
         await Assert.That(html).Contains("action=\"/admin/sign-out\"");
-    }
-
-    /// <summary>Keeps every log line, as "category level: message".</summary>
-    private sealed class LogLines : ILoggerProvider
-    {
-        public ConcurrentQueue<string> Lines { get; } = new();
-
-        public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Logger(LogLines owner, string category) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-                owner.Lines.Enqueue($"{category} {logLevel}: {formatter(state, exception)}");
-        }
     }
 }

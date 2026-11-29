@@ -19,7 +19,7 @@ internal sealed partial class CommentTests
     {
         // F-0231: a recipient refused at RCPT made the digest go back, and the next minute sent the
         // first moderator the same mail again, every minute; the third never got theirs.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
         using var client = site.CreateClient();
@@ -43,7 +43,7 @@ internal sealed partial class CommentTests
     [Test]
     public async Task A_recipient_whose_send_failed_gets_it_a_minute_later_and_the_others_only_once()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
         using var client = site.CreateClient();
@@ -79,7 +79,7 @@ internal sealed partial class CommentTests
     [Test]
     public async Task A_mail_still_failing_when_the_next_digest_is_due_is_given_up()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
         using var client = site.CreateClient();
@@ -112,7 +112,7 @@ internal sealed partial class CommentTests
     {
         // F-0269: a shutdown during the sends (a deploy's revision swap) left the hour claimed and
         // nobody owed, so the recipients after the first never got theirs.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
         using var client = site.CreateClient();
@@ -148,7 +148,7 @@ internal sealed partial class CommentTests
         // F-0269: a replica that stalls mid-send (or is lost: the memory limit, F-0268) leaves the
         // rest owed; the next minute another replica sends them, and if the first comes back it
         // finds the state moved on and sends nothing more.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
         using var client = site.CreateClient();
@@ -196,7 +196,7 @@ internal sealed partial class CommentTests
     public async Task The_comments_digest_reads_the_catalog_not_the_whole_table()
     {
         // F-0250: the digest listed every comment ever kept, every minute on every replica.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         var counting = new CountingCommentStore();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", "boss@example.com").ConfigureServices(s => s.AddSingleton<ICommentStore>(counting)));

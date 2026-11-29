@@ -1,7 +1,5 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -32,8 +30,7 @@ internal sealed class SiteLogoTests(SharedSite shared)
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
         using var client = factory.CreateClient();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         var home = await client.GetStringAsync(new Uri("/", UriKind.Relative));
         using var icon = await client.GetAsync(new Uri("/site-icon/0e3d1bf78702/120.png", UriKind.Relative));

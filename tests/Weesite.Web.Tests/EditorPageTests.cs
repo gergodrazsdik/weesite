@@ -826,13 +826,6 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         await Assert.That(posts).Contains("Refresh</a>");
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     // Posts the editor form the way the browser does: its hidden fields and token, the given
     // fields (as Form.*), and the button pressed.
     internal static async Task<HttpResponseMessage> Post(HttpClient client, string path, string page, string action, params (string Name, string Value)[] fields)
@@ -881,27 +874,4 @@ internal sealed partial class EditorPageTests(SharedSite shared)
 
     [GeneratedRegex("<textarea[^>]*name=\"Form\\.Body\"[^>]*>([^<]*)</textarea>", RegexOptions.NonBacktracking)]
     private static partial Regex Textarea();
-}
-
-/// <summary>A copy of the sample site's content and settings, so tests can save into it.</summary>
-internal sealed class SiteCopy : IDisposable
-{
-    public SiteCopy()
-    {
-        Root = Directory.CreateTempSubdirectory("weesite-site-").FullName;
-        foreach (var folder in new[] { "content", "settings" })
-        {
-            var source = Path.Combine(SiteFactory.SeedPath, folder);
-            foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
-            {
-                var target = Path.Combine(Root, folder, Path.GetRelativePath(source, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target);
-            }
-        }
-    }
-
-    public string Root { get; }
-
-    public void Dispose() => Directory.Delete(Root, recursive: true);
 }

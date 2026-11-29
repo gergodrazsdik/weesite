@@ -93,11 +93,4 @@ internal sealed class PreviewTests(SharedSite shared)
         await Assert.That(draft).Contains("<a class=\"btn\" href=\"/admin/preview/post/notes-for-a-future-post\">Preview page <span aria-hidden=\"true\">↗</span></a>");
         await Assert.That(published).DoesNotContain("/admin/preview/post/");
     }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
 }

@@ -1,7 +1,6 @@
 using System.Net;
 using Azure.Storage.Blobs;
 using Azure.Storage.Queues;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +8,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Weesite.Content;
 using Weesite.Content.Sources;
 using Weesite.Search;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
@@ -198,13 +196,6 @@ internal sealed partial class ReindexTests
         var token = Forms.Token().Match(page).Groups[1].Value;
         using var form = new FormUrlEncodedContent([new("__RequestVerificationToken", token)]);
         return await client.PostAsync(new Uri(path, UriKind.Relative), form);
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role = EditorRole.Admin)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 
     private sealed class CountingRequests : IReindexRequests

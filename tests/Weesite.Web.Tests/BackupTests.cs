@@ -83,13 +83,6 @@ internal sealed class BackupTests
         return await reader.ReadToEndAsync();
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     [Test]
     public async Task The_backup_is_a_form_post_with_its_token()
     {

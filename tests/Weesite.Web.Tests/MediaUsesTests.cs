@@ -1,7 +1,5 @@
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -13,8 +11,7 @@ internal sealed class MediaUsesTests(SharedSite shared)
     public async Task Each_file_says_where_its_used_and_unused_ones_can_be_listed_alone()
     {
         var factory = shared.Factory;
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         var all = await admin.GetStringAsync(new Uri("/admin/media", UriKind.Relative));
         var unused = await admin.GetStringAsync(new Uri("/admin/media?show=unused", UriKind.Relative));
@@ -33,8 +30,7 @@ internal sealed class MediaUsesTests(SharedSite shared)
     {
         // T-0120.
         var factory = shared.Factory;
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         var page = await admin.GetStringAsync(new Uri("/admin/media", UriKind.Relative));
         var picker = await admin.GetStringAsync(new Uri("/admin/media.json", UriKind.Relative));
@@ -56,8 +52,7 @@ internal sealed class MediaUsesTests(SharedSite shared)
         var media = new CountingMedia(new Weesite.Content.Sources.FileMediaStore(folder));
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<Weesite.Content.Sources.IMediaStore>(media)));
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
 
         // The content's own load lists media too (ListWithSizesAsync, not counted); the first page
         // may still meet it.
@@ -90,8 +85,7 @@ internal sealed class MediaUsesTests(SharedSite shared)
         File.Copy(Path.Combine(SiteFactory.SeedPath, "media", "0e3d1bf78702-diagram.svg"), Path.Combine(folder, "0e3d1bf78702-diagram.svg"));
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
         var library = factory.Services.GetRequiredService<Weesite.Content.Media.MediaLibrary>();
         async Task<string> SidebarAsync() =>
             System.Text.RegularExpressions.Regex.Match(await admin.GetStringAsync(new Uri("/admin/posts", UriKind.Relative)), "Media<span><span class=\"visually-hidden\">, </span>(\\d+)</span>").Groups[1].Value;

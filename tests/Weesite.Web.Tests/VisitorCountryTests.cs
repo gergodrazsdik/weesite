@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Weesite.Tests;
 using Weesite.Web.Analytics;
 
 namespace Weesite.Web.Tests;
@@ -182,8 +181,7 @@ internal sealed class VisitorCountryTests
             new PageView(now, "/", null, ClientKind.Browser, null, "b", "NL"),
             new PageView(now, "/", null, ClientKind.Browser, null, "c"),
         ], CancellationToken.None);
-        using var admin = factory.CreateClient(new() { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
+        using var admin = AdminClient(factory);
 
         var html = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/analytics/report?days=7", UriKind.Relative)));
 

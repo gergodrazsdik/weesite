@@ -12,10 +12,10 @@ internal sealed partial class ConnectedAppsTests
     [Test]
     public async Task Your_profile_lists_your_apps_and_revokes_one()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback", "Claude Code");
-        var tokens = await OAuthTests.OAuthSite.GrantAsync(browser, clientId);
+        var tokens = await OAuthSite.GrantAsync(browser, clientId);
 
         var profile = await browser.GetStringAsync(new Uri("/admin/profile", UriKind.Relative));
         await Assert.That(profile).Contains("<th scope=\"row\">Claude Code<span class=\"muted app-source\">");
@@ -32,7 +32,7 @@ internal sealed partial class ConnectedAppsTests
     [Test]
     public async Task An_author_cannot_revoke_someone_else_s_app()
     {
-        await using var site = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var site = new OAuthSite(role: EditorRole.Author);
         var store = site.Services.GetRequiredService<IOAuthStore>();
         var now = DateTimeOffset.UtcNow;
         await store.AddGrantAsync(new OAuthGrant("theirs123", "boss@example.com", "c", "Their app", "http://localhost/mcp/editor", now, now, "h", null, now.AddDays(30)), CancellationToken.None);
@@ -49,7 +49,7 @@ internal sealed partial class ConnectedAppsTests
     [Test]
     public async Task Editors_lists_everyone_s_apps_and_removing_an_editor_revokes_theirs()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<IOAuthStore>();
         await site.Services.GetRequiredService<IEditorStore>().SetAsync(new Editor("writer@example.com", EditorRole.Author, "test", DateTimeOffset.UtcNow), CancellationToken.None);
         var now = DateTimeOffset.UtcNow;
@@ -79,7 +79,7 @@ internal sealed partial class ConnectedAppsTests
     [Test]
     public async Task Sign_out_everywhere_ends_every_session_and_is_audited()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         var profile = await browser.GetStringAsync(new Uri("/admin/profile", UriKind.Relative));
         await Assert.That(profile).Contains("action=\"/admin/sign-out-everywhere\"");
@@ -97,7 +97,7 @@ internal sealed partial class ConnectedAppsTests
     [Test]
     public async Task Sign_out_everywhere_needs_the_antiforgery_token()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
 
         using var form = new FormUrlEncodedContent([]);
@@ -112,7 +112,7 @@ internal sealed partial class ConnectedAppsTests
     {
         // Without JavaScript the dialog never asks, so the post comes without its field: nothing
         // changes, and the page says why (U-67).
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<IOAuthStore>();
         var now = DateTimeOffset.UtcNow;
         await store.AddGrantAsync(new OAuthGrant("writer123", "writer@example.com", "c", "Writer's app", "http://localhost/mcp/editor", now, now, "h", null, now.AddDays(30)), CancellationToken.None);

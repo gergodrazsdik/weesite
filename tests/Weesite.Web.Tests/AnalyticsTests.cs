@@ -3,7 +3,7 @@ using Azure.Data.Tables;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Content;
-using Weesite.Tests;
+using Weesite.Web.Admin;
 using Weesite.Web.Analytics;
 
 namespace Weesite.Web.Tests;
@@ -162,7 +162,7 @@ internal sealed class AnalyticsTests
         await using var azurite = TestAzurite.Create();
         await azurite.StartAsync();
         var tables = new TableServiceClient(azurite.GetConnectionString());
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var store = new TablePageViewStore(tables, clock);
         var other = new TablePageViewStore(tables, clock);
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
@@ -231,8 +231,7 @@ internal sealed class AnalyticsTests
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn();
-        using var admin = factory.CreateClient(new() { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
+        using var admin = AdminClient(factory);
 
         using var response = await admin.GetAsync(new Uri(path, UriKind.Relative));
 
@@ -253,10 +252,8 @@ internal sealed class AnalyticsTests
             new PageView(now, "/blog/hello-world", null, ClientKind.Browser, null, "b"),
             new PageView(now, "/", null, ClientKind.Agent, "ClaudeBot", "c"),
         ], CancellationToken.None);
-        using var admin = factory.CreateClient(new() { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", "Admin");
-        using var author = factory.CreateClient(new() { AllowAutoRedirect = false });
-        author.DefaultRequestHeaders.Add("X-Test-Role", "Author");
+        using var admin = AdminClient(factory);
+        using var author = Client(factory, EditorRole.Author);
 
         // The page shows at once, with a skeleton; the report comes from its own address, without
         // the admin's layout (F-0202).
@@ -284,7 +281,7 @@ internal sealed class AnalyticsTests
     public async Task Finished_days_expire_with_the_clock_and_stay_within_the_budget()
     {
         // F-0222: the cache follows the given clock, and holds no more bytes than its budget.
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var cache = new DayCache<string>(clock, budget: 100, TimeSpan.FromMinutes(5));
         var day = new DateOnly(2026, 11, 1);
 
@@ -332,7 +329,7 @@ internal sealed class AnalyticsTests
         await using var azurite = TestAzurite.Create();
         await azurite.StartAsync();
         var tables = new TableServiceClient(azurite.GetConnectionString());
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var store = new TablePageViewStore(tables, clock);
         var memory = new MemoryPageViewStore();
         var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);

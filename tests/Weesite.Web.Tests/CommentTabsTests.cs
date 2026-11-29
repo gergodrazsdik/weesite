@@ -14,7 +14,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
         using var author = Client(site, EditorRole.Author);
 
         var (changed, _) = await SendAsync(client, site, "Ada", "Rejected by mistake");
@@ -54,7 +54,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (id, _) = await SendAsync(client, site, "Ada", "Kept until confirmed");
         using var refused = await ModerateOn(admin, "waiting", "delete", id, confirmed: false);

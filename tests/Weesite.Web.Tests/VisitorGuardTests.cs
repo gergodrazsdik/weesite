@@ -2,7 +2,6 @@ using System.Net;
 using Azure.Data.Tables;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
-using Weesite.Tests;
 using Weesite.Web.Analytics;
 using Weesite.Web.Visitors;
 
@@ -108,7 +107,7 @@ internal sealed class VisitorGuardTests
     [Test]
     public async Task A_solved_challenge_works_once_for_its_purpose_and_in_time()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var proof = Proof(clock, out _);
 
         var challenge = proof.Create("contact");
@@ -143,7 +142,7 @@ internal sealed class VisitorGuardTests
     [Arguments("12:not-a-signature")]
     public async Task Answers_that_are_not_answers_fail(string? answer)
     {
-        var proof = Proof(new OAuthTests.TestClock(), out _);
+        var proof = Proof(new TestClock(), out _);
 
         await Assert.That(await proof.VerifyAsync("contact", answer, CancellationToken.None)).IsFalse();
     }
@@ -151,7 +150,7 @@ internal sealed class VisitorGuardTests
     [Test]
     public async Task A_wrong_number_fails()
     {
-        var proof = Proof(new OAuthTests.TestClock(), out _);
+        var proof = Proof(new TestClock(), out _);
         var challenge = proof.Create("reaction");
         var number = int.Parse(ProofOfWork.Solve(challenge)!.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture);
 
@@ -163,8 +162,8 @@ internal sealed class VisitorGuardTests
     [Test]
     public async Task Another_sites_signature_fails()
     {
-        var proof = Proof(new OAuthTests.TestClock(), out _);
-        var other = Proof(new OAuthTests.TestClock(), out _);
+        var proof = Proof(new TestClock(), out _);
+        var other = Proof(new TestClock(), out _);
 
         var answer = ProofOfWork.Solve(other.Create("contact"));
 
@@ -174,7 +173,7 @@ internal sealed class VisitorGuardTests
     [Test]
     public async Task A_form_token_is_used_once_and_stays_used_until_it_has_expired()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var options = Options();
         var store = new MemoryVisitorStore();
         var guard = new FormGuard(new EphemeralDataProtectionProvider(), clock, options, store);
@@ -200,7 +199,7 @@ internal sealed class VisitorGuardTests
     [Test]
     public async Task Forms_sent_too_soon_or_too_late_are_refused()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var options = Options();
         var guard = new FormGuard(new EphemeralDataProtectionProvider(), clock, options, new MemoryVisitorStore());
 

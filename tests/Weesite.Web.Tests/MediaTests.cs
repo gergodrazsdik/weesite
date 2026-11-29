@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Weesite.Content.Sources;
-using Weesite.Tests;
 
 namespace Weesite.Web.Tests;
 

@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Content.Media;
 using Weesite.Web.Admin;
@@ -48,9 +47,9 @@ internal sealed class AdminPagesTests
         var authors = await author.GetStringAsync(new Uri("/admin/media", UriKind.Relative));
         await Assert.That(authors).DoesNotContain("action=\"/admin/media/describe\"");
 
-        using var saved = await PostAsync(admin, "/admin/media/describe", list, ("name", Sample), ("alt", "  A blue square  "), ("back", "/admin/media?q=sample"));
-        using var empty = await PostAsync(admin, "/admin/media/describe", list, ("name", Sample), ("alt", " "), ("back", "/admin/media"));
-        using var refused = await PostAsync(author, "/admin/media/describe", list, ("name", Sample), ("alt", "Not theirs"), ("back", "/admin/media"));
+        using var saved = await PostFormAsync(admin, "/admin/media/describe", list, ("name", Sample), ("alt", "  A blue square  "), ("back", "/admin/media?q=sample"));
+        using var empty = await PostFormAsync(admin, "/admin/media/describe", list, ("name", Sample), ("alt", " "), ("back", "/admin/media"));
+        using var refused = await PostFormAsync(author, "/admin/media/describe", list, ("name", Sample), ("alt", "Not theirs"), ("back", "/admin/media"));
 
         await Assert.That(saved.Headers.Location?.ToString()).IsEqualTo($"/admin/media?q=sample&described={Sample}");
         var after = await admin.GetStringAsync(saved.Headers.Location);
@@ -73,7 +72,7 @@ internal sealed class AdminPagesTests
         using var admin = Client(factory, EditorRole.Admin);
         var page = await admin.GetStringAsync(new Uri("/admin/media", UriKind.Relative));
 
-        using var archived = await PostAsync(admin, "/admin/media/archive", page, ("name", Notes), ("archived", "true"), ("back", "/admin/media"));
+        using var archived = await PostFormAsync(admin, "/admin/media/archive", page, ("name", Notes), ("archived", "true"), ("back", "/admin/media"));
         var all = await admin.GetStringAsync(archived.Headers.Location);
         var filtered = await admin.GetStringAsync(new Uri("/admin/media?q=notes", UriKind.Relative));
 
@@ -110,7 +109,7 @@ internal sealed class AdminPagesTests
         await Assert.That(page).Contains("<span class=\"pill new\">unread</span>");
         await Assert.That(page).Contains("data-confirm-title=\"Delete the message from Ada?\"");
 
-        using var deleted = await PostAsync(admin, "/admin/messages/delete", page, ("id", message.Id), (Confirmation.Field, "1"));
+        using var deleted = await PostFormAsync(admin, "/admin/messages/delete", page, ("id", message.Id), (Confirmation.Field, "1"));
         var after = WebUtility.HtmlDecode(await admin.GetStringAsync(deleted.Headers.Location));
 
         await Assert.That(after).Contains("Message deleted. No messages are left.");
@@ -172,7 +171,7 @@ internal sealed class AdminPagesTests
     [Test]
     public async Task Editors_add_first_say_where_admins_come_from_and_tell_apps_apart()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<IOAuthStore>();
         var at = new DateTimeOffset(2026, 11, 20, 10, 11, 12, TimeSpan.Zero);
         await store.AddGrantAsync(new OAuthGrant("web123", "editor@example.com", "https://claude.ai/oauth/claude-code-client-metadata", "Claude", "http://localhost/mcp/editor", at, at.AddMinutes(5), "h", null, DateTimeOffset.UtcNow.AddDays(30)), CancellationToken.None);
@@ -232,20 +231,5 @@ internal sealed class AdminPagesTests
         File.Copy(Path.Combine(SiteFactory.SeedPath, "media", Sample), Path.Combine(media, Sample));
         File.WriteAllBytes(Path.Combine(media, Notes), "%PDF-1.4\n%%EOF\n"u8.ToArray());
         return copy;
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
-    // Posts a form the way the page does: with the antiforgery token from the page's own form.
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, params (string Name, string Value)[] fields)
-    {
-        var token = Forms.Token().Match(page).Groups[1].Value;
-        using var form = new FormUrlEncodedContent([.. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)), new("__RequestVerificationToken", token)]);
-        return await client.PostAsync(new Uri(path, UriKind.Relative), form);
     }
 }

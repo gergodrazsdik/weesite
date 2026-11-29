@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Weesite.Web.Admin;
 using Weesite.Web.Theming;
 
@@ -153,13 +152,6 @@ internal sealed partial class ThemeEditorTests
 
         await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(response.Headers.Location?.AbsolutePath).IsEqualTo("/admin/forbidden");
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 
     // Posts the page's fields as they are, with some changed, and the button pressed.

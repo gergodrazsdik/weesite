@@ -19,7 +19,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Without_a_token_it_points_the_client_at_the_resource_metadata()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var anonymous = site.Client(role: null);
         using var cookie = site.Client();
         using var bad = site.Client(role: null);
@@ -40,7 +40,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Browsers_from_any_origin_may_call_it_without_credentials()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var client = site.Client(role: null);
         using var preflight = new HttpRequestMessage(HttpMethod.Options, new Uri("/mcp/editor", UriKind.Relative));
         preflight.Headers.Add("Origin", "https://inspector.example");
@@ -66,7 +66,7 @@ internal sealed class McpEditorTests
     {
         // T-0122: ASP.NET Core 11's cross-origin request protection, on by default, mustn't refuse a
         // browser-based MCP client's posts (no cookies, a bearer token or a form of its own).
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         using var app = site.Client(role: null);
         app.DefaultRequestHeaders.Add("Origin", "https://inspector.example");
@@ -77,10 +77,10 @@ internal sealed class McpEditorTests
         await Assert.That(registered.StatusCode).IsEqualTo(HttpStatusCode.Created);
         var clientId = (await registered.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("client_id").GetString()!;
 
-        var verifier = OAuthTests.Verifier();
-        var code = (await OAuthTests.OAuthSite.ConsentAsync(browser, clientId, "http://127.0.0.1:5555/callback", OAuthTests.Challenge(verifier)))["code"].ToString();
-        var tokens = await OAuthTests.OAuthSite.TokenAsync(app, ("grant_type", "authorization_code"), ("code", code), ("client_id", clientId), ("redirect_uri", "http://127.0.0.1:5555/callback"), ("code_verifier", verifier));
-        var refreshed = await OAuthTests.OAuthSite.TokenAsync(app, ("grant_type", "refresh_token"), ("refresh_token", tokens.GetProperty("refresh_token").GetString()!), ("client_id", clientId));
+        var verifier = OAuthSite.Verifier();
+        var code = (await OAuthSite.ConsentAsync(browser, clientId, "http://127.0.0.1:5555/callback", OAuthSite.Challenge(verifier)))["code"].ToString();
+        var tokens = await OAuthSite.TokenAsync(app, ("grant_type", "authorization_code"), ("code", code), ("client_id", clientId), ("redirect_uri", "http://127.0.0.1:5555/callback"), ("code_verifier", verifier));
+        var refreshed = await OAuthSite.TokenAsync(app, ("grant_type", "refresh_token"), ("refresh_token", tokens.GetProperty("refresh_token").GetString()!), ("client_id", clientId));
 
         app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", refreshed.GetProperty("access_token").GetString());
         using var mcp = await PostAsync(app);
@@ -97,7 +97,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task The_resource_metadata_names_the_authorization_server()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var client = site.Client(role: null);
 
         foreach (var path in new[] { "/.well-known/oauth-protected-resource/mcp/editor", "/.well-known/oauth-protected-resource" })
@@ -111,7 +111,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task An_admin_gets_the_editor_tools_only()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var tools = await mcp.ListToolsAsync();
@@ -125,7 +125,7 @@ internal sealed class McpEditorTests
     public async Task Comments_are_listed_and_moderated_by_an_app_allowed_to_publish()
     {
         // ADR 0011: approving makes a visitor's words public, so it needs publishing.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<Weesite.Web.Visitors.ICommentStore>();
         var now = DateTimeOffset.UtcNow;
         var waiting = new Weesite.Web.Visitors.Comment(Weesite.Web.Visitors.Comment.NewId(now), "posts/hello-world.md", "Ada", "Nice post", null, Weesite.Web.Visitors.CommentStatus.Pending, now, null, null, "x");
@@ -184,7 +184,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task An_author_moderates_only_comments_on_their_own_posts()
     {
-        await using var site = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var site = new OAuthSite(role: EditorRole.Author);
         var store = site.Services.GetRequiredService<Weesite.Web.Visitors.ICommentStore>();
         var now = DateTimeOffset.UtcNow;
         var comment = new Weesite.Web.Visitors.Comment(Weesite.Web.Visitors.Comment.NewId(now), "posts/hello-world.md", "Ada", "Nice post", null, Weesite.Web.Visitors.CommentStatus.Pending, now, null, null, "x");
@@ -203,7 +203,7 @@ internal sealed class McpEditorTests
     public async Task List_comments_pages_through_the_waiting_comments_oldest_first()
     {
         // F-0228: the pages follow one another without a gap or a repeat, and the last has no nextOffset.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<Weesite.Web.Visitors.ICommentStore>();
         var now = DateTimeOffset.UtcNow;
         List<string> ids = [];
@@ -232,7 +232,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task List_items_shows_drafts_and_scheduled_items_with_their_paths()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var all = Items(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["limit"] = 200 }));
@@ -260,7 +260,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Get_item_returns_the_file_and_its_version()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" });
@@ -277,7 +277,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task An_author_sees_and_reads_only_their_own_posts()
     {
-        await using var site = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var site = new OAuthSite(role: EditorRole.Author);
         await using var mcp = await ConnectAsync(site, EditorRole.Author);
 
         var items = Items(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["limit"] = 200 }));
@@ -294,7 +294,7 @@ internal sealed class McpEditorTests
     public async Task Replace_media_is_for_admins()
     {
         // F-0143: refused before anything is stored.
-        await using var site = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var site = new OAuthSite(role: EditorRole.Author);
         await using var mcp = await ConnectAsync(site, EditorRole.Author);
 
         var result = await mcp.CallToolAsync("replace_media", await ReplaceSampleAsync());
@@ -307,7 +307,7 @@ internal sealed class McpEditorTests
     public async Task Replace_media_reaches_published_posts_only_with_edits_allowed()
     {
         // F-0143: the sample image is in a published post; refused before anything is stored.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("replace_media", await ReplaceSampleAsync());
@@ -324,7 +324,7 @@ internal sealed class McpEditorTests
     {
         // T-0177: replacing it would change the site settings, which apps never change.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         var settings = site.Services.GetRequiredService<Weesite.Content.SiteSettingsEditor>();
         var opened = await settings.OpenAsync(CancellationToken.None);
         await settings.SaveAsync(opened.ETag, json => json["logo"] = "/media/b368a21f9e93-sample.png", CancellationToken.None);
@@ -353,7 +353,7 @@ internal sealed class McpEditorTests
     public async Task Markdown_guide_says_what_the_site_supports()
     {
         // F-0136: the extensions, the file name in a fence and the languages the site highlights.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var guide = Text(await mcp.CallToolAsync("markdown_guide", new Dictionary<string, object?>()));
@@ -376,7 +376,7 @@ internal sealed class McpEditorTests
     public async Task Preview_item_renders_as_the_site_does_and_says_what_it_would_warn_about()
     {
         // F-0123, F-0125.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var stored = JsonElement.Parse(Text(await mcp.CallToolAsync("preview_item", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" })));
@@ -403,7 +403,7 @@ internal sealed class McpEditorTests
     public async Task Preview_item_checks_the_front_matter_image_and_names_lines_in_the_file()
     {
         // F-0146.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var missing = Problems(await mcp.CallToolAsync("preview_item", new Dictionary<string, object?>
@@ -426,7 +426,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task Preview_item_warns_of_a_title_element_search_engines_cut()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
         const string Long = "A long and descriptive title that says a great deal about the post";
 
@@ -441,7 +441,7 @@ internal sealed class McpEditorTests
     public async Task A_refused_save_names_the_line_in_the_file_the_app_sent()
     {
         // T-0122: the save counted lines in the file the server writes, not the one the app sent.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("create_item", new Dictionary<string, object?>
@@ -460,7 +460,7 @@ internal sealed class McpEditorTests
     public async Task The_lists_come_in_pages_that_say_how_many_there_are()
     {
         // F-0163: a list cut off at the limit looked complete.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var all = JsonElement.Parse(Text(await mcp.CallToolAsync("list_items", new Dictionary<string, object?> { ["limit"] = 200 })));
@@ -486,7 +486,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task List_media_gives_each_file_its_markdown()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var files = JsonElement.Parse(Text(await mcp.CallToolAsync("list_media", new Dictionary<string, object?> { ["query"] = "sample" }))).GetProperty("files");
@@ -502,8 +502,8 @@ internal sealed class McpEditorTests
         // Another author's draft: the signed-in author mustn't learn its tag.
         using var copy = new SiteCopy();
         await File.WriteAllTextAsync(Path.Combine(copy.Root, "content", "posts", "unannounced.md"), Post("Unannounced", "unannounced", "status: draft\nauthor: example-author\ntags: [secret-project]\n"));
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
-        await using var authorSite = new OAuthTests.OAuthSite(role: EditorRole.Author, contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var authorSite = new OAuthSite(role: EditorRole.Author, contentPath: copy.Root);
         await using var admin = await ConnectAsync(site);
         await using var author = await ConnectAsync(authorSite, EditorRole.Author);
 
@@ -529,7 +529,7 @@ internal sealed class McpEditorTests
     {
         // T-0122: the cookie check and the bearer handler cached different types under one key, so
         // whichever came second within 30 s failed with a 500.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var cookie = Cookie(site.Services);
         if (browserFirst)
         {
@@ -561,7 +561,7 @@ internal sealed class McpEditorTests
         // T-0122: the bearer handler looks the role up itself (cached for RoleRecheck), so a
         // demotion applies to an app at once, and an editor gone from the list loses it, even
         // where nothing revoked the grant.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
         var store = site.Services.GetRequiredService<IEditorStore>();
         var cache = site.Services.GetRequiredService<Microsoft.Extensions.Caching.Memory.IMemoryCache>();
@@ -582,10 +582,10 @@ internal sealed class McpEditorTests
     [Test]
     public async Task A_revoked_grant_or_a_removed_editor_loses_the_endpoint()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var tokens = await OAuthTests.OAuthSite.GrantAsync(browser, clientId);
+        var tokens = await OAuthSite.GrantAsync(browser, clientId);
         var access = tokens.GetProperty("access_token").GetString()!;
         using var app = site.Client(role: null);
         app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
@@ -595,7 +595,7 @@ internal sealed class McpEditorTests
         using var after = await PostAsync(app);
 
         // F-0118: the name promised a removed editor too; that goes through the editors page's path.
-        var second = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString()!;
+        var second = (await OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString()!;
         using var other = site.Client(role: null);
         other.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", second);
         using var beforeRemoval = await PostAsync(other);
@@ -614,7 +614,7 @@ internal sealed class McpEditorTests
     public async Task Create_item_saves_a_draft_whatever_the_front_matter_says()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = Post("A note from an agent", "a-note-from-an-agent", "status: published\n") });
@@ -644,7 +644,7 @@ internal sealed class McpEditorTests
     public async Task Writes_explain_what_is_wrong()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
 
         var noTitle = await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = "---\nslug: x\ndate: 2026-11-01\n---\n\nText." });
@@ -663,7 +663,7 @@ internal sealed class McpEditorTests
     public async Task Update_item_saves_at_the_version_read_and_keeps_the_status()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" })));
         var changed = read.GetProperty("markdown").GetString()!.Replace("This post is a draft.", "This post is still a draft.", StringComparison.Ordinal).Replace("status: draft", "status: published", StringComparison.Ordinal);
@@ -692,7 +692,7 @@ internal sealed class McpEditorTests
     {
         // T-0177: an app can't claim another item's address by putting its slug in redirect_from.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" })));
         var markdown = read.GetProperty("markdown").GetString()!;
@@ -712,7 +712,7 @@ internal sealed class McpEditorTests
     public async Task Set_status_publishes_schedules_and_archives()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, publish: true);
         using var visitor = site.Client(role: null);
         var created = JsonElement.Parse(Text(await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = Post("Going public", "going-public") })));
@@ -746,7 +746,7 @@ internal sealed class McpEditorTests
     {
         // F-0233: it was answered as public at the site's address, the home page.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, publish: true);
         var created = JsonElement.Parse(Text(await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = "---\nkind: page\ntitle: Cookies\n---\n\nNo cookies here.\n" })));
         var path = created.GetProperty("path").GetString();
@@ -769,7 +769,7 @@ internal sealed class McpEditorTests
     public async Task Only_an_app_allowed_to_publish_decides_on_comments(string choice)
     {
         // F-0252: Moderator() is all that stands between these apps and visitors' comments.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         var store = site.Services.GetRequiredService<Weesite.Web.Visitors.ICommentStore>();
         var now = DateTimeOffset.UtcNow;
         var waiting = new Weesite.Web.Visitors.Comment(Weesite.Web.Visitors.Comment.NewId(now), "posts/hello-world.md", "Ada", "Nice post", null, Weesite.Web.Visitors.CommentStatus.Pending, now, null, null, "x");
@@ -808,7 +808,7 @@ internal sealed class McpEditorTests
     public async Task An_author_creates_their_own_posts_only()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(role: EditorRole.Author, contentPath: copy.Root);
+        await using var site = new OAuthSite(role: EditorRole.Author, contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, EditorRole.Author);
 
         var page = await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = "---\ntitle: Mine\nslug: mine\nkind: page\n---\n\nText." });
@@ -827,7 +827,7 @@ internal sealed class McpEditorTests
     public async Task Upload_media_stores_a_described_image()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var png = Convert.ToBase64String(await File.ReadAllBytesAsync(Path.Combine(SiteFactory.SeedPath, "media", "b368a21f9e93-sample.png")));
 
@@ -847,7 +847,7 @@ internal sealed class McpEditorTests
     {
         // F-0066: base64 in JSON holds a file several times over; larger files go through the media page.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var big = Convert.ToBase64String(new byte[(10 * 1024 * 1024) + 1]);
 
@@ -872,7 +872,7 @@ internal sealed class McpEditorTests
     {
         // T-0186: an app that resent the whole file to change a tag lost other fields on the way.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var file = Path.Combine(copy.Root, "content", "posts", "notes-for-a-future-post.md");
         var before = await File.ReadAllTextAsync(file);
@@ -915,7 +915,7 @@ internal sealed class McpEditorTests
     public async Task Set_tags_explains_what_is_wrong(string? add, string? remove, string message)
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("set_tags", new Dictionary<string, object?>
@@ -933,7 +933,7 @@ internal sealed class McpEditorTests
     public async Task Set_tags_on_a_public_item_needs_an_app_allowed_edits()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var drafts = await ConnectAsync(site);
         await using var edits = await ConnectAsync(site, choice: "edit");
         var arguments = new Dictionary<string, object?> { ["path"] = "posts/hello-world.md", ["add"] = NotesTag };
@@ -953,7 +953,7 @@ internal sealed class McpEditorTests
     {
         // T-0187: the preview page an app could open needed a browser signed in to /admin.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var saved = JsonElement.Parse(Text(await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = Post("Looked at by an agent", "looked-at", body: "First text.") })));
 
@@ -987,7 +987,7 @@ internal sealed class McpEditorTests
     public async Task A_preview_link_ends_with_the_apps_access_and_a_changed_one_is_unknown()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var url = JsonElement.Parse(Text(await mcp.CallToolAsync("create_preview_link", new Dictionary<string, object?> { ["path"] = "posts/notes-for-a-future-post.md" }))).GetProperty("url").GetString()!;
         var slash = url.AsSpan().LastIndexOf('/') + 1;
@@ -1009,7 +1009,7 @@ internal sealed class McpEditorTests
     public async Task A_public_item_gives_its_address_and_an_archived_one_no_link()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, publish: true);
         var draft = JsonElement.Parse(Text(await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = Post("Soon archived", "soon-archived") })));
         await mcp.CallToolAsync("set_status", new Dictionary<string, object?> { ["path"] = "posts/soon-archived.md", ["version"] = draft.GetProperty("version").GetString(), ["status"] = "archived" });
@@ -1040,7 +1040,7 @@ internal sealed class McpEditorTests
     public async Task An_app_allowed_drafts_only_cannot_change_what_visitors_see()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var draft = JsonElement.Parse(Text(await mcp.CallToolAsync("create_item", new Dictionary<string, object?> { ["markdown"] = Post("Still a draft", "still-a-draft") })));
         var published = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md" })));
@@ -1062,7 +1062,7 @@ internal sealed class McpEditorTests
     public async Task An_app_allowed_edits_changes_public_items_but_not_their_status()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, choice: "edit");
         var published = JsonElement.Parse(Text(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = "posts/hello-world.md" })));
 
@@ -1083,7 +1083,7 @@ internal sealed class McpEditorTests
     [Test]
     public async Task The_endpoints_introduce_themselves_with_the_site_name()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var info = mcp.ServerInfo!;
@@ -1097,8 +1097,8 @@ internal sealed class McpEditorTests
     public async Task The_editor_instructions_say_whom_the_app_works_for_and_what_it_may_do()
     {
         // F-0161: a client connected as an author took the refusals for a wrong role.
-        await using var adminSite = new OAuthTests.OAuthSite();
-        await using var authorSite = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var adminSite = new OAuthSite();
+        await using var authorSite = new OAuthSite(role: EditorRole.Author);
         await using var admin = await ConnectAsync(adminSite, EditorRole.Admin, publish: true);
         await using var author = await ConnectAsync(authorSite, EditorRole.Author);
         await using var editing = await ConnectAsync(authorSite, EditorRole.Author, choice: "edit");
@@ -1129,7 +1129,7 @@ internal sealed class McpEditorTests
     {
         // T-0197: a small change without the whole file passing through the app.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
 
@@ -1154,7 +1154,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_changes_the_front_matter_too()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
 
@@ -1171,7 +1171,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_at_an_old_version_applies_to_the_new_one_when_its_text_is_still_there()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
         var other = await EditAsync(mcp, NotesPath, read.Version, ("never on the public site", "never on the site itself"));
@@ -1191,7 +1191,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_at_an_old_version_whose_text_changed_is_refused()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
         await EditAsync(mcp, NotesPath, read.Version, ("This post is a draft.", "Someone else's sentence."));
@@ -1210,7 +1210,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_explains_an_edit_that_doesnt_apply_and_saves_nothing()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
 
@@ -1232,7 +1232,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_with_nothing_to_change_writes_nothing()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
 
@@ -1251,7 +1251,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_keeps_the_texts_length_limit()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         var read = await GetAsync(mcp, NotesPath);
 
@@ -1266,7 +1266,7 @@ internal sealed class McpEditorTests
     public async Task Edit_item_on_a_public_item_needs_an_app_allowed_edits()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var drafts = await ConnectAsync(site);
         await using var edits = await ConnectAsync(site, choice: "edit");
         var read = await GetAsync(drafts, "posts/hello-world.md");
@@ -1327,11 +1327,11 @@ internal sealed class McpEditorTests
     }
 
     [SuppressMessage("Reliability", "CA2000", Justification = "The client owns the transport and disposes it with itself.")]
-    internal static async Task<McpClient> ConnectAsync(OAuthTests.OAuthSite site, EditorRole role = EditorRole.Admin, bool publish = false, string? choice = null, bool ask = false, McpClientHandlers? handlers = null)
+    internal static async Task<McpClient> ConnectAsync(OAuthSite site, EditorRole role = EditorRole.Admin, bool publish = false, string? choice = null, bool ask = false, McpClientHandlers? handlers = null)
     {
         using var browser = site.Client(role);
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId, publish, choice, ask)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId, publish, choice, ask)).GetProperty("access_token").GetString();
         var http = site.Client(role: null);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         var transport = new HttpClientTransport(

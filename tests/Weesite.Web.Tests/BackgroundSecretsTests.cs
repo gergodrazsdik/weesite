@@ -47,7 +47,7 @@ internal sealed class BackgroundSecretsTests
         return configuration;
     }
 
-    private static WebApplicationFactory<Program> With(SiteFactory site, BackgroundSecrets source, ReactionTests.LogLines? log = null) =>
+    private static WebApplicationFactory<Program> With(SiteFactory site, BackgroundSecrets source, LogLines? log = null) =>
         site.WithWebHostBuilder(b =>
         {
             b.ConfigureAppConfiguration((_, configuration) => configuration.Add(source));
@@ -143,7 +143,7 @@ internal sealed class BackgroundSecretsTests
     public async Task Public_pages_dont_wait_for_the_secrets_and_sign_in_does()
     {
         var (source, release) = Held();
-        using var log = new ReactionTests.LogLines();
+        using var log = new LogLines();
         await using var site = new SiteFactory();
         await using var factory = With(site, source, log);
         using var client = factory.CreateClient();

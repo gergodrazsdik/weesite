@@ -161,7 +161,7 @@ internal sealed class SiteTimeTests
         await File.WriteAllTextAsync(file, json.ToJsonString());
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var page = await admin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
         using var saved = await Save(admin, page, Forms.Values(page, "settings").First(f => f.Key == "Form.TimeZone").Value, "24h");
@@ -176,7 +176,7 @@ internal sealed class SiteTimeTests
         await File.WriteAllTextAsync(file, windows.ToJsonString());
         await using var second = new SiteFactory(copy.Root);
         await using var secondFactory = second.WithTestSignIn();
-        using var secondAdmin = Admin(secondFactory);
+        using var secondAdmin = AdminClient(secondFactory);
         var settings = await secondAdmin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
         var editor = await secondAdmin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md", UriKind.Relative));
 
@@ -234,7 +234,7 @@ internal sealed class SiteTimeTests
         using var copy = new SiteCopy();
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         var at = new DateTimeOffset(2026, 11, 19, 17, 6, 51, TimeSpan.Zero);
         var message = new ContactMessage(ContactMessage.NewId(at), "Ada", "ada@example.org", "Hello.", at, Read: false, Unverified: false);
         await factory.Services.GetRequiredService<IMessageStore>().AddAsync(message, CancellationToken.None);
@@ -267,7 +267,7 @@ internal sealed class SiteTimeTests
     {
         await using var root = new SiteFactory();
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         var at = DateTimeOffset.UtcNow;
         var message = new ContactMessage(ContactMessage.NewId(at), "Ada", "ada@example.org", "Hello.", at, Read: false, Unverified: false);
         await factory.Services.GetRequiredService<IMessageStore>().AddAsync(message, CancellationToken.None);
@@ -285,8 +285,7 @@ internal sealed class SiteTimeTests
 
     private static HttpClient Admin(WebApplicationFactory<Program> factory)
     {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", EditorRole.Admin.ToString());
+        var client = AdminClient(factory);
         return client;
     }
 

@@ -27,7 +27,7 @@ internal sealed partial class McpSkillsTests
     [Test]
     public async Task The_editor_endpoint_lists_the_skill_with_a_manifest_that_matches_its_file()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectEditorAsync(site);
 
         var skills = await mcp.ListSkillsAsync();
@@ -55,7 +55,7 @@ internal sealed partial class McpSkillsTests
     public async Task The_public_endpoint_serves_no_skills()
     {
         await using var factory = new SiteFactory();
-        await using var editorSite = new OAuthTests.OAuthSite();
+        await using var editorSite = new OAuthSite();
         await using var mcp = await ConnectPublicAsync(factory);
 
         var capabilities = mcp.ServerCapabilities;
@@ -85,7 +85,7 @@ internal sealed partial class McpSkillsTests
     [Arguments("resources/read", """{"uri":"skill://weesite-editor/SKILL.md"}""")]
     public async Task Without_a_token_the_editor_endpoint_answers_nothing(string method, string parameters)
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var http = site.Client(role: null);
         using var body = new StringContent($$"""{"jsonrpc":"2.0","id":1,"method":"{{method}}","params":{{parameters}}}""", Encoding.UTF8, "application/json");
         body.Headers.ContentType!.CharSet = null;
@@ -128,11 +128,11 @@ internal sealed partial class McpSkillsTests
     }
 
     [SuppressMessage("Reliability", "CA2000", Justification = "The client owns the transport and disposes it with itself.")]
-    private static async Task<McpClient> ConnectEditorAsync(OAuthTests.OAuthSite site)
+    private static async Task<McpClient> ConnectEditorAsync(OAuthSite site)
     {
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
         var http = site.Client(role: null);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         var transport = new HttpClientTransport(

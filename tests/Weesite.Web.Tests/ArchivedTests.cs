@@ -1,6 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -83,13 +81,6 @@ internal sealed partial class ArchivedTests
         await Assert.That(served.StatusCode).IsEqualTo(HttpStatusCode.OK);
         await Assert.That(unarchive.Headers.Location?.ToString()).IsEqualTo("/admin/media?unarchived=abcdef012345-notes.pdf");
         await Assert.That(pickerAfter).Contains("abcdef012345-notes.pdf");
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
-        return client;
     }
 
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path, string page, params (string Name, string Value)[] fields)

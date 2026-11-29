@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Content;
+using Weesite.Web.Admin;
 using Weesite.Web.Analytics;
 using Weesite.Web.Visitors;
 
@@ -19,7 +20,7 @@ internal sealed class PostReportTests
         await using var site = new SiteFactory();
         await using var factory = WithClock(site);
         await SeedAsync(factory);
-        using var admin = Client(factory, "Admin");
+        using var admin = Client(factory, EditorRole.Admin);
 
         var week = await PageAsync(admin, new Uri("/admin/analytics/posts?days=7", UriKind.Relative));
         var month = await PageAsync(admin, new Uri("/admin/analytics/posts", UriKind.Relative));
@@ -56,7 +57,7 @@ internal sealed class PostReportTests
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn();
-        using var admin = Client(factory, "Admin");
+        using var admin = Client(factory, EditorRole.Admin);
 
         var byTitle = await PageAsync(admin, new Uri("/admin/analytics/posts?days=7&sort=title&dir=asc", UriKind.Relative));
         var byTitleDown = await PageAsync(admin, new Uri("/admin/analytics/posts?days=7&sort=title&dir=desc", UriKind.Relative));
@@ -79,7 +80,7 @@ internal sealed class PostReportTests
         await using var site = new SiteFactory();
         await using var factory = WithClock(site);
         await SeedAsync(factory);
-        using var admin = Client(factory, "Admin");
+        using var admin = Client(factory, EditorRole.Admin);
         var today = factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site.DayOf(factory.Services.GetRequiredService<TimeProvider>().GetUtcNow());
 
         using var response = await admin.GetAsync(new Uri("/admin/analytics/posts.csv?days=7", UriKind.Relative));
@@ -118,7 +119,7 @@ internal sealed class PostReportTests
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn();
-        using var author = Client(factory, "Author");
+        using var author = Client(factory, EditorRole.Author);
 
         using var page = await author.GetAsync(new Uri("/admin/analytics/posts", UriKind.Relative));
         using var csv = await author.GetAsync(new Uri("/admin/analytics/posts.csv", UriKind.Relative));
@@ -130,14 +131,7 @@ internal sealed class PostReportTests
     // A clock that stands still, so the seeds, the request and the expected day share one "now",
     // also across midnight (F-0228).
     private static WebApplicationFactory<Program> WithClock(SiteFactory site) =>
-        site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(new OAuthTests.TestClock())));
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, string role)
-    {
-        var client = factory.CreateClient(new() { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role);
-        return client;
-    }
+        site.WithTestSignIn().WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(new TestClock())));
 
     // A week's numbers and, ten days back, some only thirty days show.
     private static async Task SeedAsync(WebApplicationFactory<Program> factory)

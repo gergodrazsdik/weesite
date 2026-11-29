@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
@@ -135,11 +134,4 @@ internal sealed class MediaReplaceTests
 
     private static string BackOf(string page) =>
         System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(page, "name=\"back\" value=\"([^\"]*)\"").Groups[1].Value);
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
 }

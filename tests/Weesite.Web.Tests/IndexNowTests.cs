@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Weesite.Content;
-using Weesite.Web.Admin;
 using Weesite.Web.Seo;
 
 namespace Weesite.Web.Tests;
@@ -22,8 +21,7 @@ internal sealed class IndexNowTests
         using var copy = new SiteCopy();
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
         using var visitor = factory.CreateClient();
         var settings = Path.Combine(copy.Root, "settings", "site.json");
 

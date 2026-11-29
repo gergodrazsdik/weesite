@@ -24,7 +24,7 @@ internal sealed class McpConfirmPublishTests
     public async Task Without_the_option_set_status_publishes_without_asking()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         var asked = new List<string>();
         await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true, handlers: Answering("accept", asked));
 
@@ -40,7 +40,7 @@ internal sealed class McpConfirmPublishTests
     public async Task With_the_option_set_status_publishes_once_the_editor_confirms()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         var asked = new List<string>();
         await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true, ask: true, handlers: Answering("accept", asked));
 
@@ -67,7 +67,7 @@ internal sealed class McpConfirmPublishTests
     public async Task When_the_editor_declines_nothing_changes()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         var asked = new List<string>();
         await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true, ask: true, handlers: Answering("decline", asked));
         var version = await VersionAsync(mcp, Draft);
@@ -88,7 +88,7 @@ internal sealed class McpConfirmPublishTests
     public async Task An_app_that_cant_ask_doesnt_publish()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await McpEditorTests.ConnectAsync(site, publish: true, ask: true);
         var version = await VersionAsync(mcp, Draft);
 
@@ -108,7 +108,7 @@ internal sealed class McpConfirmPublishTests
     public async Task A_changed_request_state_is_refused()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         using var app = await AppAsync(site);
         var version = await VersionAsync(site, Draft);
         var asking = await CallAsync(app, Draft, version);
@@ -129,7 +129,7 @@ internal sealed class McpConfirmPublishTests
     {
         using var copy = new SiteCopy();
         await File.WriteAllTextAsync(Path.Combine(copy.Root, "content", "posts", "another-draft.md"), "---\ntitle: Another draft\nslug: another-draft\ndate: 2026-11-20\nstatus: draft\n---\n\nText.\n");
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         using var app = await AppAsync(site);
         using var other = await AppAsync(site);
         var version = await VersionAsync(site, Draft);
@@ -166,14 +166,14 @@ internal sealed class McpConfirmPublishTests
     [Test]
     public async Task The_consent_page_offers_the_option_and_the_grant_keeps_it()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var html = await browser.GetStringAsync(OAuthTests.AuthorizeUrl(clientId, "http://127.0.0.1:5555/callback", OAuthTests.Challenge(OAuthTests.Verifier())));
+        var html = await browser.GetStringAsync(OAuthSite.AuthorizeUrl(clientId, "http://127.0.0.1:5555/callback", OAuthSite.Challenge(OAuthSite.Verifier())));
 
         // Only with publishing: asking means nothing to an app that can't publish.
-        var drafts = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId, ask: true)).GetProperty("access_token").GetString();
-        var publishing = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId, publish: true, ask: true)).GetProperty("access_token").GetString();
+        var drafts = (await OAuthSite.GrantAsync(browser, clientId, ask: true)).GetProperty("access_token").GetString();
+        var publishing = (await OAuthSite.GrantAsync(browser, clientId, publish: true, ask: true)).GetProperty("access_token").GetString();
 
         await Assert.That(html).Contains("name=\"ask_before_publishing\"").And.Contains("Ask me in the app before anything is published");
         await Assert.That((await site.Tokens.ValidateAsync(drafts, "http://localhost/mcp/editor", CancellationToken.None))!.AskBeforePublishing).IsFalse();
@@ -198,16 +198,16 @@ internal sealed class McpConfirmPublishTests
     private static async Task<string> VersionAsync(McpClient mcp, string path) =>
         Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = path })).GetProperty("version").GetString()!;
 
-    private static async Task<string> VersionAsync(OAuthTests.OAuthSite site, string path) =>
+    private static async Task<string> VersionAsync(OAuthSite site, string path) =>
         (await site.Services.GetRequiredService<Weesite.Content.ContentEditor>().OpenAsync(path, CancellationToken.None))!.ETag;
 
     // An app that asked to be asked, calling the endpoint itself: it sees the request state and
     // can send back whatever it likes, as an app could.
-    private static async Task<HttpClient> AppAsync(OAuthTests.OAuthSite site)
+    private static async Task<HttpClient> AppAsync(OAuthSite site)
     {
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId, publish: true, ask: true)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId, publish: true, ask: true)).GetProperty("access_token").GetString();
         var app = site.Client(role: null);
         app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         app.DefaultRequestHeaders.Accept.ParseAdd("application/json");

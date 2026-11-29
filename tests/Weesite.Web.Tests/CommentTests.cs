@@ -9,9 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Weesite.Content;
-using Weesite.Tests;
 using Weesite.Web.Admin;
-using Weesite.Web.Email;
 using Weesite.Web.Visitors;
 
 namespace Weesite.Web.Tests;
@@ -143,7 +141,7 @@ internal sealed partial class CommentTests
         // The clock stands still: on a busy CI runner, fetching the form and solving its proof
         // took more than the 3 seconds, and the comment went through (F-0266).
         await using var root = new SiteFactory();
-        await using var site = Site(root, clock: new OAuthTests.TestClock(), minimumSeconds: 3);
+        await using var site = Site(root, clock: new TestClock(), minimumSeconds: 3);
         using var client = site.CreateClient();
 
         using var sent = await Submit(client, site, "Ada", "Quick");
@@ -263,7 +261,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (id, token) = await SendAsync(client, site, "Ada", "First words");
 
@@ -304,7 +302,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (approved, approvedToken) = await SendAsync(client, site, "Ada", "Keep me for a while");
         var (rejected, rejectedToken) = await SendAsync(client, site, "Bob", "Not this one");
@@ -340,7 +338,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (first, firstToken) = await SendAsync(client, site, "Ada", "The first word");
         var (reply, _) = await SendAsync(client, site, "Bob", "> The first word\nAnd mine.");
@@ -369,7 +367,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (early, earlyToken) = await SendAsync(client, site, "Ada", "Draft");
         var (later, laterToken) = await SendAsync(client, site, "Bob", "Before");
@@ -399,7 +397,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (id, _) = await SendAsync(client, site, "Ada & Co", "If x < y & z, see https://example.com/a_(b).\nSecond line.");
         await Moderate(admin, "approve", id);
@@ -421,7 +419,7 @@ internal sealed partial class CommentTests
         await using var site = Site(root);
         using var client = site.CreateClient();
         using var author = Client(site, EditorRole.Author);
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (others, _) = await SendAsync(client, site, "Ada", "On someone else's post");
         var (theirs, _) = await SendAsync(client, site, "Bob", "On the author's post", post: "notes-on-dialing-in-espresso");
@@ -456,7 +454,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (approved, token) = await SendAsync(client, site, "Ada", "Published words");
         await Moderate(admin, "approve", approved);
@@ -483,7 +481,7 @@ internal sealed partial class CommentTests
         var own = Path.Combine(copy.Root, "content", "posts", "notes-on-dialing-in-espresso.md");
         await File.WriteAllTextAsync(own, (await File.ReadAllTextAsync(own)).Replace("author: example-author", "author: " + EditorRights.AuthorId("writer@example.com"), StringComparison.Ordinal));
         await using var root = new SiteFactory(copy.Root);
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", "boss@example.com").UseSetting("Site:BaseUrl", "https://site.example"));
         using var client = site.CreateClient();
         await site.Services.GetRequiredService<IEditorStore>().SetAsync(new Editor("writer@example.com", EditorRole.Author, "boss@example.com", clock.GetUtcNow()), CancellationToken.None);
@@ -545,7 +543,7 @@ internal sealed partial class CommentTests
     public async Task Rejected_comments_go_after_thirty_days()
     {
         var store = new MemoryCommentStore();
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var now = clock.GetUtcNow();
         await store.SaveAsync(new Comment(Comment.NewId(now), PostPath, "Ada", "Old reject", null, CommentStatus.Rejected, now, null, now, "x"), CancellationToken.None);
         await store.SaveAsync(new Comment(Comment.NewId(now), PostPath, "Bob", "Approved", null, CommentStatus.Approved, now, null, now, "y"), CancellationToken.None);
@@ -562,7 +560,7 @@ internal sealed partial class CommentTests
     {
         // T-0180: a moderator removed it once published; its place stays.
         var store = new MemoryCommentStore();
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var now = clock.GetUtcNow();
         var id = Comment.NewId(now);
         await store.SaveAsync(new Comment(id, PostPath, "Ada", "Removed words", null, CommentStatus.Removed, now, null, now, "x"), CancellationToken.None);
@@ -586,7 +584,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (first, firstToken) = await SendAsync(client, site, "Ada", "Something to remove");
         var (reply, _) = await SendAsync(client, site, "Bob", "> Something to remove\nI saw it.");
@@ -615,7 +613,7 @@ internal sealed partial class CommentTests
     [Test]
     public async Task No_address_reaches_the_logs_or_the_stored_comments()
     {
-        using var log = new ReactionTests.LogLines();
+        using var log = new LogLines();
         await using var root = new SiteFactory();
         await using var site = Site(root, log: log);
         using var client = site.CreateClient();
@@ -691,7 +689,7 @@ internal sealed partial class CommentTests
     }
 
     // The site with the test sign-in, a quick proof of work, no minimum time unless asked, and the given changes.
-    private static WebApplicationFactory<Program> Site(SiteFactory root, TimeProvider? clock = null, int? perHour = null, int minimumSeconds = 0, ReactionTests.LogLines? log = null, Action<IWebHostBuilder>? more = null) =>
+    private static WebApplicationFactory<Program> Site(SiteFactory root, TimeProvider? clock = null, int? perHour = null, int minimumSeconds = 0, LogLines? log = null, Action<IWebHostBuilder>? more = null) =>
         root.WithTestSignIn().WithWebHostBuilder(builder =>
         {
             builder.UseSetting("Visitor:ProofMaxNumber", "10");
@@ -720,15 +718,6 @@ internal sealed partial class CommentTests
         new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build(),
         TimeProvider.System,
         NullLogger<CommentCatalog>.Instance);
-
-    private static HttpClient Admin(WebApplicationFactory<Program> site) => Client(site, EditorRole.Admin);
-
-    private static HttpClient Client(WebApplicationFactory<Program> site, EditorRole role)
-    {
-        var client = site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
 
     private static IReadOnlyList<Comment> Stored(WebApplicationFactory<Program> site) =>
         site.Services.GetRequiredService<ICommentStore>().ListAsync(CancellationToken.None).GetAwaiter().GetResult();
@@ -821,20 +810,6 @@ internal sealed partial class CommentTests
         var json = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
         change(json);
         File.WriteAllText(path, json.ToJsonString());
-    }
-
-    // Records what it sends.
-    private sealed class RecordingSender : IEmailSender
-    {
-        public List<EmailMessage> Sent { get; } = [];
-
-        public bool IsConfigured => true;
-
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            Sent.Add(message);
-            return Task.CompletedTask;
-        }
     }
 
     // An output cache that keeps nothing, for catalogs outside an app.

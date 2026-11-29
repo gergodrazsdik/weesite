@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -10,7 +9,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Weesite.Content;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Email;
 using Weesite.Web.Visitors;
@@ -106,7 +104,7 @@ internal sealed partial class ContactFormTests
     [Test]
     public async Task A_form_shown_too_long_ago_or_without_a_token_is_refused()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Fast(root, b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
         using var client = NoRedirects(site);
@@ -293,7 +291,7 @@ internal sealed partial class ContactFormTests
         using var copy = new SiteCopy();
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var form = await admin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
         using var saved = await SaveSettings(admin, form, enabled, page, recipient);
@@ -308,7 +306,7 @@ internal sealed partial class ContactFormTests
         using var copy = new SiteCopy();
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var form = await admin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
         await Assert.That(form).Contains("value=\"owner@example.com\"");
@@ -337,7 +335,7 @@ internal sealed partial class ContactFormTests
         var second = new ContactMessage(ContactMessage.NewId(now), "Bob", "bob@example.org", "Second message.", now, Read: false, Unverified: true);
         await store.AddAsync(first, CancellationToken.None);
         await store.AddAsync(second, CancellationToken.None);
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         using var author = Client(factory, EditorRole.Author);
 
         var list = await admin.GetStringAsync(new Uri("/admin/messages", UriKind.Relative));
@@ -354,12 +352,12 @@ internal sealed partial class ContactFormTests
         await Assert.That((await store.GetAsync(first.Id, CancellationToken.None))!.Read).IsTrue();
         await Assert.That(afterView).Contains("<span class=\"visually-hidden\">, </span>1<span class=\"visually-hidden\"> unread</span>");
 
-        using var deleted = await PostAdmin(admin, view, "/admin/messages/delete", ("id", first.Id), (Confirmation.Field, "1"));
+        using var deleted = await PostFormAsync(admin, "/admin/messages/delete", view, ("id", first.Id), (Confirmation.Field, "1"));
         await Assert.That(deleted.Headers.Location?.OriginalString).IsEqualTo("/admin/messages?deleted=1");
         await Assert.That(await store.GetAsync(first.Id, CancellationToken.None)).IsNull();
 
         await store.MarkReadAsync(second.Id, CancellationToken.None);
-        using var deletedRead = await PostAdmin(admin, view, "/admin/messages/delete-read", ("scope", "read"), (Confirmation.Field, "1"));
+        using var deletedRead = await PostFormAsync(admin, "/admin/messages/delete-read", view, ("scope", "read"), (Confirmation.Field, "1"));
         await Assert.That(deletedRead.Headers.Location?.OriginalString).IsEqualTo("/admin/messages?deletedRead=1");
         await Assert.That((await store.ListAsync(0, 10, CancellationToken.None)).Total).IsEqualTo(0);
 
@@ -379,12 +377,12 @@ internal sealed partial class ContactFormTests
         var now = DateTimeOffset.UtcNow;
         var message = new ContactMessage(ContactMessage.NewId(now), "Ada", "ada@example.org", "Hello.", now, Read: true, Unverified: false);
         await store.AddAsync(message, CancellationToken.None);
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         var page = await admin.GetStringAsync(new Uri("/admin/messages", UriKind.Relative));
 
-        using var one = await PostAdmin(admin, page, "/admin/messages/delete", ("id", message.Id));
-        using var read = await PostAdmin(admin, page, "/admin/messages/delete-read", ("scope", "read"));
-        using var wrong = await PostAdmin(admin, page, "/admin/messages/delete", ("id", message.Id), (Confirmation.Field, "yes"));
+        using var one = await PostFormAsync(admin, "/admin/messages/delete", page, ("id", message.Id));
+        using var read = await PostFormAsync(admin, "/admin/messages/delete-read", page, ("scope", "read"));
+        using var wrong = await PostFormAsync(admin, "/admin/messages/delete", page, ("id", message.Id), (Confirmation.Field, "yes"));
         var after = await admin.GetStringAsync(one.Headers.Location);
 
         await Assert.That(one.Headers.Location?.OriginalString).IsEqualTo("/admin/messages?unconfirmed=1");
@@ -399,9 +397,9 @@ internal sealed partial class ContactFormTests
 
         // From the message's own page, back to it rather than to the list, with the same notice.
         var view = await admin.GetStringAsync(new Uri($"/admin/messages/view?id={message.Id}", UriKind.Relative));
-        using var fromView = await PostAdmin(admin, view, "/admin/messages/delete", ("id", message.Id), ("from", "view"));
+        using var fromView = await PostFormAsync(admin, "/admin/messages/delete", view, ("id", message.Id), ("from", "view"));
         var back = await admin.GetStringAsync(fromView.Headers.Location);
-        using var oddId = await PostAdmin(admin, view, "/admin/messages/delete", ("id", "../elsewhere"), ("from", "view"));
+        using var oddId = await PostFormAsync(admin, "/admin/messages/delete", view, ("id", "../elsewhere"), ("from", "view"));
         await Assert.That(view).Contains("name=\"from\" value=\"view\"");
         await Assert.That(fromView.Headers.Location?.OriginalString).IsEqualTo($"/admin/messages/view?id={message.Id}&unconfirmed=1");
         await Assert.That(back).Contains("<p class=\"notice error script-notice\" role=\"alert\">Nothing changed: this asks you first, and asking needs JavaScript.");
@@ -409,7 +407,7 @@ internal sealed partial class ContactFormTests
         await Assert.That(oddId.Headers.Location?.OriginalString).IsEqualTo("/admin/messages?unconfirmed=1");
         await Assert.That(await store.GetAsync(message.Id, CancellationToken.None)).IsNotNull();
 
-        using var confirmed = await PostAdmin(admin, page, "/admin/messages/delete-read", ("scope", "read"), (Confirmation.Field, "1"));
+        using var confirmed = await PostFormAsync(admin, "/admin/messages/delete-read", page, ("scope", "read"), (Confirmation.Field, "1"));
         await Assert.That(confirmed.Headers.Location?.OriginalString).IsEqualTo("/admin/messages?deletedRead=1");
         await Assert.That(await store.GetAsync(message.Id, CancellationToken.None)).IsNull();
     }
@@ -419,13 +417,13 @@ internal sealed partial class ContactFormTests
     {
         await using var site = new SiteFactory();
         await using var factory = site.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         using var author = Client(factory, EditorRole.Author);
         var page = await admin.GetStringAsync(new Uri("/admin/messages", UriKind.Relative));
 
         using var form = new FormUrlEncodedContent([new("id", "x")]);
         using var noToken = await admin.PostAsync(new Uri("/admin/messages/delete", UriKind.Relative), form);
-        using var byAuthor = await PostAdmin(author, page, "/admin/messages/delete", ("id", "x"));
+        using var byAuthor = await PostFormAsync(author, "/admin/messages/delete", page, ("id", "x"));
 
         await Assert.That(noToken.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
         await Assert.That(byAuthor.Headers.Location?.OriginalString ?? "").DoesNotContain("deleted=1");
@@ -434,7 +432,7 @@ internal sealed partial class ContactFormTests
     [Test]
     public async Task The_digest_sends_the_first_message_at_once_then_waits_for_the_hour()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var mail = new RecordingSender();
         await using var root = new SiteFactory();
         await using var site = root.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
@@ -471,7 +469,7 @@ internal sealed partial class ContactFormTests
     [Test]
     public async Task Two_replicas_send_one_digest_and_a_failed_send_is_tried_again()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var mail = new RecordingSender();
         await using var root = new SiteFactory();
         await using var site = root.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
@@ -505,7 +503,7 @@ internal sealed partial class ContactFormTests
     [Test]
     public async Task Without_smtp_or_a_recipient_no_digest_goes()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = root.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<TimeProvider>(clock)));
         var store = site.Services.GetRequiredService<IMessageStore>();
@@ -528,7 +526,7 @@ internal sealed partial class ContactFormTests
     [Test]
     public async Task Messages_older_than_12_months_are_deleted()
     {
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var store = new MemoryMessageStore();
         var old = clock.GetUtcNow().AddMonths(-12).AddDays(-1);
         await store.AddAsync(new ContactMessage(ContactMessage.NewId(old), "Old", "o@example.org", "Old.", old, true, false), CancellationToken.None);
@@ -579,7 +577,7 @@ internal sealed partial class ContactFormTests
             await store.AddAsync(new ContactMessage(ContactMessage.NewId(at), $"Sender {i:D2}", "s@example.org", "Hello.", at, Read: i % 2 == 0, Unverified: false), CancellationToken.None);
         }
 
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         var first = await admin.GetStringAsync(new Uri("/admin/messages", UriKind.Relative));
         var second = await admin.GetStringAsync(new Uri("/admin/messages?page=2", UriKind.Relative));
         var past = await admin.GetStringAsync(new Uri("/admin/messages?page=9", UriKind.Relative));
@@ -686,15 +684,6 @@ internal sealed partial class ContactFormTests
     private static HttpClient NoRedirects(WebApplicationFactory<Program> site) =>
         site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-    private static HttpClient Admin(WebApplicationFactory<Program> factory) => Client(factory, EditorRole.Admin);
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     private static IReadOnlyList<ContactMessage> Messages(WebApplicationFactory<Program> site) =>
         site.Services.GetRequiredService<MemoryMessageStore>().All;
 
@@ -735,13 +724,6 @@ internal sealed partial class ContactFormTests
         return await client.PostAsync(new Uri("/admin/settings", UriKind.Relative), form);
     }
 
-    private static async Task<HttpResponseMessage> PostAdmin(HttpClient client, string page, string path, params (string Name, string Value)[] fields)
-    {
-        var token = Forms.Token().Match(page).Groups[1].Value;
-        using var form = new FormUrlEncodedContent([.. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)), new("__RequestVerificationToken", token)]);
-        return await client.PostAsync(new Uri(path, UriKind.Relative), form);
-    }
-
     private static void Rewrite(SiteCopy copy, Action<JsonObject> change)
     {
         var path = Path.Combine(copy.Root, "settings", "site.json");
@@ -769,48 +751,4 @@ internal sealed partial class ContactFormTests
 
     [GeneratedRegex("<input id=\"contact-website\"[^>]*>", RegexOptions.NonBacktracking)]
     private static partial Regex HoneypotInput();
-
-    // Records what it sends, or fails like a server that can't be reached.
-    private sealed class RecordingSender : IEmailSender
-    {
-        public List<EmailMessage> Sent { get; } = [];
-
-        public bool Fail { get; set; }
-
-        public bool IsConfigured => true;
-
-        public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
-        {
-            if (Fail)
-            {
-                throw new IOException("The server refused the connection.");
-            }
-
-            Sent.Add(message);
-            return Task.CompletedTask;
-        }
-    }
-
-    // Keeps every log line, as "category level: message".
-    private sealed class LogLines : ILoggerProvider
-    {
-        public ConcurrentQueue<string> Lines { get; } = new();
-
-        public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class Logger(LogLines owner, string category) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-                owner.Lines.Enqueue($"{category} {logLevel}: {formatter(state, exception)}");
-        }
-    }
 }

@@ -166,13 +166,6 @@ internal sealed partial class ProfileTests
         await Assert.That(response.Headers.Location?.AbsolutePath).IsEqualTo("/admin/sign-in");
     }
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     private static async Task<HttpResponseMessage> Save(HttpClient client, string page, params (string Name, string Value)[] fields)
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal)

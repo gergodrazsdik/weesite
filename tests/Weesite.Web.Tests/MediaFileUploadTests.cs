@@ -8,7 +8,6 @@ using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Agents;
 
@@ -23,7 +22,7 @@ internal sealed partial class MediaFileUploadTests
     [Test]
     public async Task The_editor_endpoint_offers_the_extension_and_its_tool_to_clients_that_declare_it()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var declaring = await ConnectAsync(site, declare: true);
         await using var plain = await ConnectAsync(site, declare: false);
         await using var factory = new SiteFactory();
@@ -54,7 +53,7 @@ internal sealed partial class MediaFileUploadTests
     public async Task A_file_sent_out_of_band_is_stored_once_the_retry_confirms_it()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var app = await ConnectAsync(site, declare: true);
         var png = await File.ReadAllBytesAsync(SamplePng);
         var arguments = Arguments("square.png", png.Length, "A blue square");
@@ -90,7 +89,7 @@ internal sealed partial class MediaFileUploadTests
     public async Task A_small_file_comes_inline_without_an_upload()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var app = await ConnectAsync(site, declare: false);
 
         var stored = await CallAsync(app.Mcp, Arguments("inline.txt", Notes.Length, data: Convert.ToBase64String(Notes)));
@@ -114,7 +113,7 @@ internal sealed partial class MediaFileUploadTests
     [Test]
     public async Task Out_of_band_needs_the_client_to_declare_uploads()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var app = await ConnectAsync(site, declare: false);
 
         var code = await ErrorCodeAsync(() => CallAsync(app.Mcp, TextFile()));
@@ -125,7 +124,7 @@ internal sealed partial class MediaFileUploadTests
     [Test]
     public async Task Metadata_that_media_refuses_gets_no_target()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var app = await ConnectAsync(site, declare: true);
 
         var tooBig = await CallAsync(app.Mcp, Arguments("big.zip", (20 * 1024 * 1024) + 1));
@@ -146,7 +145,7 @@ internal sealed partial class MediaFileUploadTests
     public async Task Bytes_that_aren_t_what_the_name_says_are_refused_on_the_retry()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var app = await ConnectAsync(site, declare: true);
         var arguments = Arguments("fake.png", Notes.Length, "Not really an image");
 
@@ -162,7 +161,7 @@ internal sealed partial class MediaFileUploadTests
     [Test]
     public async Task A_target_takes_one_write_of_the_declared_size_from_its_own_app()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var app = await ConnectAsync(site, declare: true);
         await using var other = await ConnectAsync(site, declare: true);
 
@@ -189,7 +188,7 @@ internal sealed partial class MediaFileUploadTests
     public async Task A_request_state_works_only_for_its_call_its_app_and_its_time()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var app = await ConnectAsync(site, declare: true);
         await using var other = await ConnectAsync(site, declare: true);
         var arguments = TextFile();
@@ -223,7 +222,7 @@ internal sealed partial class MediaFileUploadTests
     [Test]
     public async Task An_app_holds_at_most_five_unfinished_uploads()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var app = await ConnectAsync(site, declare: true);
 
         var made = new List<JsonNode>();
@@ -276,7 +275,7 @@ internal sealed partial class MediaFileUploadTests
     }
 
     // Moves the clock past a target's lifetime and returns the target.
-    private static JsonNode Advance(OAuthTests.OAuthSite site, JsonNode request, int minutes)
+    private static JsonNode Advance(OAuthSite site, JsonNode request, int minutes)
     {
         site.Clock.Advance(TimeSpan.FromMinutes(minutes));
         return request["uploads"]![0]!;
@@ -362,11 +361,11 @@ internal sealed partial class MediaFileUploadTests
     }
 
     [SuppressMessage("Reliability", "CA2000", Justification = "The client owns the transport and disposes it with itself; App disposes both.")]
-    private static async Task<App> ConnectAsync(OAuthTests.OAuthSite site, bool declare)
+    private static async Task<App> ConnectAsync(OAuthSite site, bool declare)
     {
         using var browser = site.Client(EditorRole.Admin);
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
         var mcpHttp = site.Client(role: null);
         mcpHttp.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         var transport = new HttpClientTransport(

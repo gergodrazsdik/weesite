@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
@@ -118,13 +117,6 @@ internal sealed partial class MenuTests
 
     private static List<string> MenuLinks(string html) =>
         [.. MenuLink().Matches(Nav().Match(html).Value).Select(m => $"{m.Groups[1].Value} {m.Groups[2].Value}")];
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
 
     private static async Task<HttpResponseMessage> Save(HttpClient client, string page, params (string Name, string Value)[] fields)
     {

@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Admin;
 
@@ -19,8 +18,7 @@ internal sealed class UnchangedSettingsSaveTests
         using var copy = new SiteCopy();
         await using var site = new SiteFactory(copy.Root);
         await using var factory = site.WithTestSignIn();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", nameof(EditorRole.Admin));
+        using var admin = AdminClient(factory);
         var audit = factory.Services.GetRequiredService<IAuditLog>();
 
         // The first save may rewrite a file written by hand (or create the editor's profile); the

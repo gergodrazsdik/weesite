@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
 
@@ -35,8 +34,7 @@ internal sealed class SpecialPageWebTests
     {
         await using var root = new SiteFactory();
         await using var factory = root.WithTestSignIn();
-        using var admin = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        admin.DefaultRequestHeaders.Add("X-Test-Role", EditorRole.Admin.ToString());
+        using var admin = AdminClient(factory);
 
         var pages = await admin.GetStringAsync(new Uri("/admin/pages", UriKind.Relative));
 
@@ -58,7 +56,7 @@ internal sealed class SpecialPageWebTests
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
         using var visitor = factory.CreateClient();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var home = await visitor.GetStringAsync(new Uri("/", UriKind.Relative));
         var sitemap = await visitor.GetStringAsync(new Uri("/sitemap.xml", UriKind.Relative));
@@ -98,7 +96,7 @@ internal sealed class SpecialPageWebTests
         await File.WriteAllTextAsync(privacy, (await File.ReadAllTextAsync(privacy)).Replace("lang: en\n", "lang: en\nstatus: draft\n", StringComparison.Ordinal));
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
         using var visitor = factory.CreateClient();
 
         var page = await admin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
@@ -124,7 +122,7 @@ internal sealed class SpecialPageWebTests
         await File.WriteAllTextAsync(settings, (await File.ReadAllTextAsync(settings)).Replace("\"privacyPage\": \"pages/privacy.md\"", "\"privacyPage\": \"privacy\"", StringComparison.Ordinal));
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var page = await admin.GetStringAsync(new Uri("/admin/settings", UriKind.Relative));
         using var content = new FormUrlEncodedContent(Forms.Values(page, "settings"));
@@ -141,7 +139,7 @@ internal sealed class SpecialPageWebTests
         using var copy = new SiteCopy();
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var form = await admin.GetStringAsync(new Uri("/admin/new/page", UriKind.Relative));
         var values = Forms.Values(form, "editor").Where(f => f.Key is not ("Form.Title" or "Form.Slug" or "Form.Body" or "Form.Special" or "Form.Status")).ToList();
@@ -168,7 +166,7 @@ internal sealed class SpecialPageWebTests
         await File.WriteAllTextAsync(Path.Combine(copy.Root, "content", "pages", "unplaced.md"), "---\nkind: page\ntitle: Unplaced\n---\n\nNowhere yet.\n");
         await using var root = new SiteFactory(copy.Root);
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var privacy = await admin.GetStringAsync(new Uri("/admin/edit?path=pages%2Fprivacy.md", UriKind.Relative));
         var unplaced = await admin.GetStringAsync(new Uri("/admin/edit?path=pages%2Funplaced.md", UriKind.Relative));
@@ -184,7 +182,7 @@ internal sealed class SpecialPageWebTests
     {
         await using var root = new SiteFactory();
         await using var factory = root.WithTestSignIn();
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var page = await admin.GetStringAsync(new Uri("/admin/edit?path=pages%2Fabout.md", UriKind.Relative));
         var post = await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md", UriKind.Relative));
@@ -192,12 +190,5 @@ internal sealed class SpecialPageWebTests
         await Assert.That(page).Contains("<a href=\"/admin/pages\" aria-current=\"page\">");
         await Assert.That(page).DoesNotContain("<a href=\"/admin/posts\" aria-current=\"page\">");
         await Assert.That(post).Contains("<a href=\"/admin/posts\" aria-current=\"page\">");
-    }
-
-    private static HttpClient Admin(WebApplicationFactory<Program> factory)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", EditorRole.Admin.ToString());
-        return client;
     }
 }

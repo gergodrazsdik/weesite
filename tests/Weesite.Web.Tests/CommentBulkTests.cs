@@ -15,7 +15,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (first, _) = await SendAsync(client, site, "Ada", "First of a flood");
         var (second, _) = await SendAsync(client, site, "Bob", "Second of a flood");
@@ -50,7 +50,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (decided, _) = await SendAsync(client, site, "Ada", "Decided by someone else");
         var (waiting, _) = await SendAsync(client, site, "Bob", "Still waiting");
@@ -75,7 +75,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (one, _) = await SendAsync(client, site, "Ada", "One");
         var (two, _) = await SendAsync(client, site, "Bob", "Two");

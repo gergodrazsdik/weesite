@@ -21,6 +21,8 @@
   <!-- Helpers shared by the test projects (F-0118). -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\Web\*.cs" LinkBase="Shared\Web" />
+    <Using Include="Weesite.Tests" />
   </ItemGroup>
 
 </Project>

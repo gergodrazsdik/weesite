@@ -2,10 +2,8 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 
 namespace Weesite.Web.Tests;
@@ -435,13 +433,6 @@ internal sealed partial class ImportTests
         var token = Forms.Token().Match(page).Groups[1].Value;
         using var form = new FormUrlEncodedContent([.. fields.Select(f => new KeyValuePair<string, string>(f.Name, f.Value)), new("__RequestVerificationToken", token)]);
         return await client.PostAsync(new Uri(path, UriKind.Relative), form);
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role = EditorRole.Admin)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 
     // Media in files, but one name can't be written, as when storage gives up partway.

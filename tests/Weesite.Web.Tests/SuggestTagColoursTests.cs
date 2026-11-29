@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Content;
 using Weesite.Web.Admin;
@@ -129,12 +128,5 @@ internal sealed class SuggestTagColoursTests
 
         await Assert.That(applied.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(stored.ColourOf(firstTag)).IsEqualTo(other);
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 }

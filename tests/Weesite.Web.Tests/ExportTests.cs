@@ -130,11 +130,4 @@ internal sealed class ExportTests(SharedSite shared)
         await Assert.That(saved).Contains("<div class=\"changed-elsewhere\" role=\"status\" data-changed-elsewhere></div>");
         await Assert.That(fresh).DoesNotContain("changed-elsewhere");
     }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
 }

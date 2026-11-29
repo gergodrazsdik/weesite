@@ -1,6 +1,5 @@
 using Azure.Storage.Blobs;
 using Weesite.Search;
-using Weesite.Tests;
 
 namespace Weesite.Web.Tests;
 

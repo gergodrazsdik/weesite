@@ -148,13 +148,6 @@ internal sealed class VersionsTests
 
     private static int Count(string text, string part) => (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
-    }
-
     // The file store keeps no versions; this one reports some for every post, the newest current.
     private static WebApplicationFactory<Program> WithVersions(SiteFactory site, int count, bool listOlder = false) =>
         site.WithTestSignIn().WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>

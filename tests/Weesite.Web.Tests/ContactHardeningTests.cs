@@ -76,7 +76,7 @@ internal sealed partial class ContactFormTests
         var now = DateTimeOffset.UtcNow;
         var message = new ContactMessage(ContactMessage.NewId(now), "Ada", Tricky, "Hello.", now, Read: false, Unverified: false);
         await store.AddAsync(message, CancellationToken.None);
-        using var admin = Admin(factory);
+        using var admin = AdminClient(factory);
 
         var view = await admin.GetStringAsync(new Uri("/admin/messages/view?id=" + message.Id, UriKind.Relative));
         var mail = MessagesDigest.Build(factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site, "owner@example.com", [message], link: null);

@@ -1,11 +1,9 @@
 using System.Net;
 using System.Text.RegularExpressions;
 using Azure.Storage.Blobs;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Content.Sources;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Agents.OAuth;
 using Weesite.Web.Analytics;
@@ -380,13 +378,6 @@ internal sealed partial class SiteResetTests
     {
         using var form = new FormUrlEncodedContent([new("confirm", confirm), new("__RequestVerificationToken", Token().Match(page).Groups[1].Value), .. parts.Select(p => new KeyValuePair<string, string>("part", p))]);
         return await client.PostAsync(new Uri("/admin/reset", UriKind.Relative), form);
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 
     [GeneratedRegex("""action="/admin/reset">\s*<input type="hidden" name="__RequestVerificationToken" value="([^"]+)" """, RegexOptions.NonBacktracking)]

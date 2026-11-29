@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Admin;
 
@@ -131,13 +130,6 @@ internal sealed partial class TagsAdminTests
         {
             await Assert.That(WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync())).Contains(error);
         }
-    }
-
-    private static HttpClient Client(WebApplicationFactory<Program> factory, EditorRole role)
-    {
-        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        client.DefaultRequestHeaders.Add("X-Test-Role", role.ToString());
-        return client;
     }
 
     // The form's fields as the page filled them: inputs (text and hidden) and selected options.

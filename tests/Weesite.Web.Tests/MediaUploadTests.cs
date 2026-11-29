@@ -6,7 +6,6 @@ using Azure.Data.Tables;
 using Microsoft.Extensions.DependencyInjection;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using Weesite.Tests;
 using Weesite.Web.Admin;
 using Weesite.Web.Agents.OAuth;
 
@@ -22,7 +21,7 @@ internal sealed class MediaUploadTests
     public async Task An_upload_address_stores_the_file_once()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         using var http = site.Client(role: null);
 
@@ -52,7 +51,7 @@ internal sealed class MediaUploadTests
     [Test]
     public async Task An_upload_address_needs_a_known_type_and_an_image_s_description()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var noAlt = await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "square.png" });
@@ -74,7 +73,7 @@ internal sealed class MediaUploadTests
     [Test]
     public async Task An_app_holds_at_most_five_unused_addresses()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
         var arguments = new Dictionary<string, object?> { ["fileName"] = "notes.txt" };
 
@@ -97,7 +96,7 @@ internal sealed class MediaUploadTests
     public async Task An_expired_address_or_a_revoked_app_s_address_takes_nothing()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         using var http = site.Client(role: null);
         var text = "Some notes."u8.ToArray();
@@ -127,7 +126,7 @@ internal sealed class MediaUploadTests
     {
         // F-0228: the address was made for an editor; a grant that now names another takes nothing.
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         using var http = site.Client(role: null);
 
@@ -151,10 +150,10 @@ internal sealed class MediaUploadTests
     public async Task The_upload_endpoint_takes_only_an_upload_token()
     {
         // Neither a signed-in editor's cookie nor the app's own access token will do.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var browser = site.Client();
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId)).GetProperty("access_token").GetString();
         using var app = site.Client(role: null);
         app.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         using var anonymous = site.Client(role: null);
@@ -178,7 +177,7 @@ internal sealed class MediaUploadTests
     public async Task A_wrong_length_keeps_the_address_and_a_wrong_file_uses_it_up()
     {
         using var copy = new SiteCopy();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site);
         using var http = site.Client(role: null);
         var address = JsonElement.Parse(Text(await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "photo.png", ["alt"] = "A photo" })));
@@ -210,7 +209,7 @@ internal sealed class MediaUploadTests
     public async Task A_browser_page_on_another_site_cannot_send_to_the_upload_endpoint()
     {
         // No CORS headers: a browser stops a cross-origin PUT at its preflight.
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         using var http = site.Client(role: null);
         using var preflight = new HttpRequestMessage(HttpMethod.Options, new Uri("/mcp/editor/upload", UriKind.Relative));
         preflight.Headers.Add("Origin", "https://elsewhere.example");
@@ -225,7 +224,7 @@ internal sealed class MediaUploadTests
     [Test]
     public async Task The_clean_up_deletes_expired_upload_addresses()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
         await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "notes.txt" });
         var cleanUp = site.Services.GetRequiredService<OAuthCleanUp>();
@@ -243,7 +242,7 @@ internal sealed class MediaUploadTests
     {
         // T-0138: the sample image is in a published post, so the app needs edits allowed.
         using var copy = CopyWithSample();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, choice: "edit");
         using var http = site.Client(role: null);
 
@@ -264,9 +263,9 @@ internal sealed class MediaUploadTests
     [Test]
     public async Task A_replacing_address_follows_replace_media_s_rules_when_made()
     {
-        await using var site = new OAuthTests.OAuthSite();
+        await using var site = new OAuthSite();
         await using var draftsOnly = await ConnectAsync(site);
-        await using var authorSite = new OAuthTests.OAuthSite(role: EditorRole.Author);
+        await using var authorSite = new OAuthSite(role: EditorRole.Author);
         await using var author = await ConnectAsync(authorSite, EditorRole.Author, choice: "edit");
         await using var editing = await ConnectAsync(site, choice: "edit");
         Dictionary<string, object?> Replace(string fileName, string name) => new() { ["fileName"] = fileName, ["replaces"] = name };
@@ -290,7 +289,7 @@ internal sealed class MediaUploadTests
     public async Task A_replacing_address_checks_the_editor_s_role_again_at_upload()
     {
         using var copy = CopyWithSample();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, choice: "edit");
         using var http = site.Client(role: null);
         var address = JsonElement.Parse(Text(await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "lake.jpg", ["replaces"] = "b368a21f9e93-sample.png" })));
@@ -309,7 +308,7 @@ internal sealed class MediaUploadTests
     {
         // T-0177: the file became the favicon after the address was made; apps never change site settings.
         using var copy = CopyWithSample();
-        await using var site = new OAuthTests.OAuthSite(contentPath: copy.Root);
+        await using var site = new OAuthSite(contentPath: copy.Root);
         await using var mcp = await ConnectAsync(site, choice: "publish");
         using var http = site.Client(role: null);
         var address = JsonElement.Parse(Text(await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "lake.jpg", ["replaces"] = "b368a21f9e93-sample.png" })));
@@ -379,11 +378,11 @@ internal sealed class MediaUploadTests
     }
 
     [SuppressMessage("Reliability", "CA2000", Justification = "The client owns the transport and disposes it with itself.")]
-    private static async Task<McpClient> ConnectAsync(OAuthTests.OAuthSite site, EditorRole role = EditorRole.Admin, string? choice = null)
+    private static async Task<McpClient> ConnectAsync(OAuthSite site, EditorRole role = EditorRole.Admin, string? choice = null)
     {
         using var browser = site.Client(role);
         var clientId = await site.RegisterAsync("http://127.0.0.1:5555/callback");
-        var access = (await OAuthTests.OAuthSite.GrantAsync(browser, clientId, choice: choice)).GetProperty("access_token").GetString();
+        var access = (await OAuthSite.GrantAsync(browser, clientId, choice: choice)).GetProperty("access_token").GetString();
         var http = site.Client(role: null);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
         var transport = new HttpClientTransport(

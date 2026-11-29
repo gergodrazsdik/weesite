@@ -12,7 +12,7 @@ internal sealed partial class CommentTests
     {
         await using var root = new SiteFactory();
         await using var site = Site(root);
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         using var sent = await admin.PostAsJsonAsync(new Uri("/visitor/comments", UriKind.Relative), new { post = Post, name = "Someone else", text = "From the editor." });
         var answer = await Json(sent);
@@ -61,7 +61,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var visitor = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
         using var author = Client(site, EditorRole.Author);
 
         var (first, _) = await SendAsync(visitor, site, "Ada", "First waiting.");
@@ -98,7 +98,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var visitor = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         // A reply to a reply, as Reply quotes it (the maintainer's UAT, 2026-11-20), and a thread five deep.
         var (reply, _) = await SendAsync(visitor, site, "Ada", "Bob wrote on 20 November 2026:\n> Ada wrote on 20 November 2026:\n> > hi there!!\n> \n> Hi\n\nwhatsup");
@@ -117,7 +117,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root, perHour: 50);
         using var visitor = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (quoted, _) = await SendAsync(visitor, site, "Ada", "> You wrote this\n| and this\nI agree.\n\nAlso, this.");
         await Moderate(admin, "approve", quoted);
@@ -145,7 +145,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root, perHour: 50);
         using var visitor = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         // Thirteen comments; their writers delete the first two, which leave markers (F-0206).
         var sent = new List<(string Id, string Token)>();

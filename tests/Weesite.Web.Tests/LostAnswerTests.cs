@@ -2,7 +2,6 @@ using Azure.Core;
 using Azure.Core.Pipeline;
 using Azure.Data.Tables;
 using Testcontainers.Azurite;
-using Weesite.Tests;
 using Weesite.Web.Visitors;
 
 namespace Weesite.Web.Tests;

@@ -44,7 +44,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         var (id, token) = await SendAsync(client, site, "Ada", "What the moderator reads");
         var seen = VersionOn(await admin.GetStringAsync(new Uri("/admin/comments", UriKind.Relative)), id);
@@ -78,7 +78,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         // A published one with an edit waiting: deleted, it leaves its marker.
         var (published, publishedToken) = await SendAsync(client, site, "Ada", "Published, then taken back");
@@ -110,7 +110,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory();
         await using var site = Site(root, more: b => b.ConfigureTestServices(s => s.AddSingleton<ICommentStore>(racing)));
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         // A moderator approves it while its writer saves an edit: the edit waits beside it.
         var (id, token) = await SendAsync(client, site, "Ada", "Before");
@@ -151,7 +151,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var client = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
         using var author = Client(site, EditorRole.Author);
 
         var (id, token) = await SendAsync(client, site, "Ada", "Published words");
@@ -198,7 +198,7 @@ internal sealed partial class CommentTests
         await using var root = new SiteFactory(copy.Root);
         await using var site = Site(root);
         using var visitor = site.CreateClient();
-        using var admin = Admin(site);
+        using var admin = AdminClient(site);
 
         using var forbidden = await visitor.GetAsync(new Uri($"/visitor/comments/moderation?post={Post}", UriKind.Relative));
         using var decided = await visitor.PostAsJsonAsync(new Uri("/visitor/comments/moderation", UriKind.Relative), new { post = Post, id = "x", decision = "approve" });
@@ -236,7 +236,7 @@ internal sealed partial class CommentTests
     {
         var inner = new MemoryCommentStore();
         var racing = new RacingStore(inner);
-        var clock = new OAuthTests.TestClock();
+        var clock = new TestClock();
         var now = clock.GetUtcNow();
         var id = Comment.NewId(now);
         await inner.SaveAsync(new Comment(id, PostPath, "Ada", "Removed words", null, CommentStatus.Removed, now, null, now, "x"), CancellationToken.None);
