@@ -10,7 +10,7 @@ internal sealed class NoScriptTests(SiteServer site) : BrowserTest
     [Test]
     public async Task Pages_work_with_JavaScript_disabled()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
 
         await page.OpenAsync(site.At("/"));
@@ -23,7 +23,7 @@ internal sealed class NoScriptTests(SiteServer site) : BrowserTest
     [Test]
     public async Task A_post_has_no_share_button_without_javascript()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
 
         await page.OpenAsync(site.At("/blog/hello-world"));
@@ -37,7 +37,7 @@ internal sealed class NoScriptTests(SiteServer site) : BrowserTest
     [Test]
     public async Task The_theme_switch_posts_its_form_without_javascript()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
 
         await page.OpenAsync(site.At("/about"));

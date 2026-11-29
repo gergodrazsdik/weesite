@@ -202,7 +202,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await form.GetByRole(AriaRole.Button, new() { Name = "Send comment" }).ClickAsync();
         await Expect(Page.Locator(".own-comments article")).ToContainTextAsync("Approve me on the post.");
 
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -303,7 +303,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Expect(Page.Locator(".own-comments article")).ToContainTextAsync("Lovely photos.");
 
         // An admin approves it in the admin.
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -335,7 +335,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Page.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
         await Expect(Page.Locator("ws-comments [data-status]")).ToContainTextAsync("Saved");
 
-        var moderator = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var moderator = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (moderator)
         {
             var admin = await moderator.NewPageAsync();
@@ -367,7 +367,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Expect(Page.Locator(".own-comments article")).ToContainTextAsync("I'll take this back.");
 
         // An admin approves it on the post and replies, public at once.
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -427,7 +427,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
     public async Task A_published_comment_a_moderator_removes_leaves_a_marker()
     {
         // T-0180: the admin removes a published comment on the post (F-0210); a reply follows it.
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -451,7 +451,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
     [Test]
     public async Task Without_javascript_comments_read_and_there_is_no_form()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
         await page.OpenAsync(site.At("/blog/notes-on-static-rendering"));
 
@@ -487,7 +487,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await form.GetByRole(AriaRole.Button, new() { Name = "Send comment" }).ClickAsync();
         await Expect(Page.Locator(".own-comments article")).ToContainTextAsync("Waiting while the admin tidies up.");
 
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -558,7 +558,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         // without it; now it goes into the list from the server's answer, in its place by ID, where
         // the server would put it (before the one dated tomorrow), Show more opens up to it, and the
         // focus is on it.
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -600,7 +600,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
     {
         // U-23: an admin removes the comment before another one removed; the two markers become one
         // line. U-14: the count beside React follows in place.
-        var context = await Browser.NewContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
         await using (context)
         {
             var admin = await context.NewPageAsync();
@@ -674,7 +674,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         {
             foreach (var (scheme, label) in new[] { (ColorScheme.Light, "light"), (ColorScheme.Dark, "dark") })
             {
-                await using var context = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = width, Height = 900 }, ColorScheme = scheme });
+                await using var context = await Browser.NewOwnContextAsync(new() { ViewportSize = new() { Width = width, Height = 900 }, ColorScheme = scheme });
                 var page = await context.NewPageAsync();
                 await page.OpenAsync(site.At(Post));
                 var form = page.GetByRole(AriaRole.Form, new() { Name = "Leave a comment" });

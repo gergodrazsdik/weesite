@@ -20,10 +20,9 @@ namespace Weesite.Web.EndToEnd;
 /// </summary>
 /// <remarks>
 /// V8 keeps the counts until they're taken, across navigations in the same renderer, but they go
-/// with the page: so the counts are taken after each load (a context a test closes itself keeps
-/// at least what its loads ran) and, when the test's body ends, from the pages still open, before
-/// TUnit.Playwright closes them. What a test does on a page of its own after its last load, in a
-/// context it closes itself, isn't counted. Workers (the visitor proof's) aren't either: they're
+/// with the page: so the counts are taken after each load, when a context the test closes itself
+/// closes (<see cref="OwnContext"/>, F-0305), and, when the test's body ends, from the pages still
+/// open, before TUnit.Playwright closes them. Workers (the visitor proof's) aren't counted: they're
 /// targets of their own.
 /// </remarks>
 internal static class ScriptCoverage
@@ -51,6 +50,25 @@ internal static class ScriptCoverage
     /// <returns>A task that completes once the counts are taken.</returns>
     public static Task AfterLoadAsync(IPage page) =>
         Enabled && Recorders.TryGetValue(page, out var recorder) ? recorder.TakeAsync() : Task.CompletedTask;
+
+    /// <summary>Takes what a context's pages have run, before it closes; nothing when coverage is off.</summary>
+    /// <param name="context">The context.</param>
+    /// <returns>A task that completes once the counts are taken.</returns>
+    public static async Task BeforeCloseAsync(IBrowserContext context)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        foreach (var page in context.Pages)
+        {
+            if (Recorders.TryGetValue(page, out var recorder))
+            {
+                await recorder.TakeAsync();
+            }
+        }
+    }
 
     private static async Task StartAsync(IPage page)
     {

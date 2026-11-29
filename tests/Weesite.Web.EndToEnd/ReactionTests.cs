@@ -229,7 +229,7 @@ internal sealed class ReactionTests(ReactionSite site) : PageTest
     [Test]
     public async Task Without_javascript_there_are_no_reactions()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
 
         await page.OpenAsync(site.At("/blog/walking-the-south-coast-of-crete"));
@@ -250,7 +250,7 @@ internal sealed class ReactionTests(ReactionSite site) : PageTest
         {
             foreach (var (scheme, label) in new[] { (ColorScheme.Light, "light"), (ColorScheme.Dark, "dark") })
             {
-                await using var context = await Browser.NewContextAsync(new() { ViewportSize = new() { Width = width, Height = 900 }, ColorScheme = scheme });
+                await using var context = await Browser.NewOwnContextAsync(new() { ViewportSize = new() { Width = width, Height = 900 }, ColorScheme = scheme });
                 var page = await context.NewPageAsync();
                 await page.OpenAsync(site.At("/blog/a-weekend-with-haskell-type-classes"));
                 var reactions = page.Locator("ws-reactions");

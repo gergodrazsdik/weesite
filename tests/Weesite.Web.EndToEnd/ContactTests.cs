@@ -50,7 +50,7 @@ internal sealed class ContactTests(ContactSite site) : PageTest
     [Test]
     public async Task Without_javascript_a_message_is_still_sent_but_unverified()
     {
-        await using var context = await Browser.NewContextAsync(new() { JavaScriptEnabled = false });
+        await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
         await page.OpenAsync(site.At("/contact"));
 

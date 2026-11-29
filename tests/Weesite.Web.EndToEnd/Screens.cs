@@ -103,7 +103,7 @@ internal sealed class Screens(SiteServer site) : BrowserTest
     public async Task CapturePrinted(string name, string path)
     {
         Directory.CreateDirectory(OutputDirectory);
-        await using var context = await Browser.NewContextAsync(new()
+        await using var context = await Browser.NewOwnContextAsync(new()
         {
             ViewportSize = new() { Width = 794, Height = 1123 },
             ColorScheme = ColorScheme.Dark,
@@ -125,7 +125,7 @@ internal sealed class Screens(SiteServer site) : BrowserTest
         {
             foreach (var (scheme, label) in new[] { (ColorScheme.Light, "light"), (ColorScheme.Dark, "dark") })
             {
-                await using var context = await Browser.NewContextAsync(new()
+                await using var context = await Browser.NewOwnContextAsync(new()
                 {
                     ViewportSize = new() { Width = width, Height = 900 },
                     ColorScheme = scheme,
