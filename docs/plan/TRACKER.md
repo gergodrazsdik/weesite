@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0231, F-0307, Q-0013, MT-0001.
+Next free IDs: T-0231, F-0308, Q-0013, MT-0001.
 
 ## Now
 
@@ -163,6 +163,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [-] F-0303 The table visitor store refuses a count after 5 colliding tries even below the limit, as flood protection; the memory store never does. By design, and memory can't reproduce contention; the contract checks only that the limit isn't passed (T-0218) — 2026-11-29, branch `test/store-contracts-2`
 - [-] F-0304 The Blob vector store drops vectors whose length differs from the first's; the memory store keeps them. One model always gives one length, so no caller reaches it (T-0218) — 2026-11-29, branch `test/store-contracts-2`
 - [x] F-0305 The JavaScript coverage misses what a browser test does in a context of its own after its last page load: the counts go with the page when the test disposes the context, before any hook. `comments-moderation.js` reads 25–54 % between runs for that reason; a shared base for such tests, taking the counts at disposal, would fix it (T-0218) — fixed: a test's own context comes from `Browser.NewOwnContextAsync`, which takes its pages' counts before it closes; `comments-moderation.js` 83 % in two runs — 2026-11-29, branch `test/coverage-contexts`
+- [x] F-0307 The JavaScript coverage changed from run to run (`comments.js`, 2 lines) and read wrong both ways: a page loaded again, such as on a reload, reported its functions without block ranges, as Chromium's RenderDocument restarts coverage in a new frame after the scripts compiled; a coverage run now launches Chromium without RenderDocument, and the summary warns about functions that ran without block ranges; two runs 91.2 %, the same lines in every file — 2026-11-29, branch `test/js-coverage-blocks`
 - [x] F-0306 A commenter's name with a `$` sequence in it, such as `$&`, showed wrong in the comments' reply, quote and "commenting as" texts: `comment-text.js`'s `fill` passed the value to `replace` as a string, which reads `$` patterns; it uses `texts.js`'s now (T-0229) — 2026-11-29, branch `refactor/frontend-follow-ups`
 
 ## Open questions

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Playwright;
 using TUnit.Core.Executors;
 using TUnit.Core.Interfaces;
+using TUnit.Playwright;
 using Weesite.Web.EndToEnd;
 
 [assembly: TestExecutor<ScriptCoverage.Executor>]
@@ -23,7 +24,8 @@ namespace Weesite.Web.EndToEnd;
 /// with the page: so the counts are taken after each load, when a context the test closes itself
 /// closes (<see cref="OwnContext"/>, F-0305), and, when the test's body ends, from the pages still
 /// open, before TUnit.Playwright closes them. Workers (the visitor proof's) aren't counted: they're
-/// targets of their own.
+/// targets of their own. A coverage run launches Chromium without RenderDocument, so a page loaded
+/// again keeps its block ranges (<see cref="LaunchForCoverage"/>, F-0307).
 /// </remarks>
 internal static class ScriptCoverage
 {
@@ -38,6 +40,24 @@ internal static class ScriptCoverage
 
     /// <summary>Gets a value indicating whether coverage is recorded in this run.</summary>
     public static bool Enabled => Directory is not null;
+
+    /// <summary>
+    /// In a coverage run, launches Chromium without RenderDocument (F-0307). With it, each document
+    /// gets a frame of its own, and a page loaded again, such as on a reload, reported its functions
+    /// with a count but without block ranges: every line of a function that ran counted as covered,
+    /// its untaken branches too, and which loads did changed from run to run.
+    /// </summary>
+    /// <param name="context">The discovery context, whose Playwright settings the tests launch with.</param>
+    [Before(HookType.TestDiscovery)]
+    public static void LaunchForCoverage(BeforeTestDiscoveryContext context)
+    {
+        if (Enabled)
+        {
+            // Replaces TUnit.Playwright's defaults, which set nothing more: Headless stays unset,
+            // so HEADED=1 still opens a visible browser.
+            context.Settings.PlaywrightSettings.DefaultBrowserTypeLaunchOptions = new() { Args = ["--disable-features=RenderDocument"] };
+        }
+    }
 
     /// <summary>Starts recording on a page before its first load; nothing when coverage is off.</summary>
     /// <param name="page">The page.</param>

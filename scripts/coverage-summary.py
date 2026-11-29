@@ -122,10 +122,20 @@ class Script:
             unit += sum(units)
         self.size = unit
         self.ran = 0  # A bit per unit: 1 when it ran in some entry.
+        # Functions that ran but came without block ranges: all their lines count as covered,
+        # untaken branches too (F-0307).
+        self.without_blocks = 0
 
     def add(self, functions: list[dict]) -> bool:
         """Adds one V8 entry for the script; False when its offsets don't fit the file."""
         ranges = [r for f in functions for r in f.get("ranges", [])]
+        self.without_blocks += sum(
+            1
+            for f in functions
+            if not f.get("isBlockCoverage", True)
+            and f.get("ranges")
+            and f["ranges"][0]["count"]
+        )
         if any(r["endOffset"] > self.size for r in ranges) or any(
             r["startOffset"] == 0 and r["endOffset"] != self.size for r in ranges
         ):
@@ -192,6 +202,15 @@ def js_lines(root: Path, dirs: list[str]) -> dict[str, list[bool]]:
             f"warning: {name}: coverage offsets don't fit the file (changed since the run?)",
             file=sys.stderr,
         )
+    # A browser that compiled a script before its coverage started gives only function counts:
+    # the figures then read high, and change from run to run (F-0307).
+    for name, script in scripts.items():
+        if script.without_blocks:
+            print(
+                f"warning: {name}: {script.without_blocks} functions ran without block ranges"
+                " (counted as wholly covered)",
+                file=sys.stderr,
+            )
     return {name: script.covered() for name, script in scripts.items()}
 
 
