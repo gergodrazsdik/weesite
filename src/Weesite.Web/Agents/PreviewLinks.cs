@@ -18,8 +18,8 @@ internal sealed record EditorPreviewLink(string Url, string? ExpiresAt, string N
 
 /// <summary>
 /// Preview links for the editor MCP endpoint (T-0187, ADR 0007 amendment of 2026-11-26): the
-/// preview page of a saved draft or scheduled item, for an app to open in its own browser or fetch,
-/// without signing in to <c>/admin</c>. The token is a Data Protection payload with the item's path,
+/// preview page of a saved draft or scheduled item, or of a public item's pending changes (ADR
+/// 0013), for an app to open in its own browser or fetch, without signing in to <c>/admin</c>. The token is a Data Protection payload with the item's path,
 /// the app's grant, the editor and when it expires: nothing is stored. Each visit checks it again:
 /// the grant must still exist and belong to the editor, who must still be an editor who may edit
 /// the item, so revoking the app or removing the editor ends its links. A link shows the last saved
@@ -94,10 +94,17 @@ internal sealed class PreviewLinks(
             "PreviewLink",
             ClaimTypes.Email,
             ClaimTypes.Role));
-        return content.Current.AllItems.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } item
-            && EditorRights.CanEdit(editor, item.Kind, item.AuthorId, isNew: false)
-            ? new PreviewLinkResult.Found(item, DateTimeOffset.FromUnixTimeSeconds(seconds))
-            : new PreviewLinkResult.Refused(PreviewLinkProblem.Unknown);
+        var catalog = content.Current;
+        if (catalog.AllItems.FirstOrDefault(i => i.SourcePath == path) is not { Status: not ContentStatus.Archived } item
+            || !EditorRights.CanEdit(editor, item.Kind, item.AuthorId, isNew: false))
+        {
+            return new PreviewLinkResult.Refused(PreviewLinkProblem.Unknown);
+        }
+
+        // A public item's pending changes, when it has some (ADR 0013): the public page shows the rest.
+        return !catalog.Unpublished.Contains(item) && catalog.PendingOf(path) is { } changes
+            ? new PreviewLinkResult.Found(changes, DateTimeOffset.FromUnixTimeSeconds(seconds), Pending: true)
+            : new PreviewLinkResult.Found(item, DateTimeOffset.FromUnixTimeSeconds(seconds));
     }
 
     /// <summary>
@@ -137,7 +144,8 @@ internal closed record PreviewLinkResult
     /// <summary>The link shows an item.</summary>
     /// <param name="Item">The item.</param>
     /// <param name="ExpiresAt">When the link stops working.</param>
-    internal sealed record Found(ContentItem Item, DateTimeOffset ExpiresAt) : PreviewLinkResult;
+    /// <param name="Pending">Whether it's a public item's pending changes (ADR 0013), not the item itself.</param>
+    internal sealed record Found(ContentItem Item, DateTimeOffset ExpiresAt, bool Pending = false) : PreviewLinkResult;
 
     /// <summary>The link shows nothing.</summary>
     /// <param name="Problem">Why.</param>

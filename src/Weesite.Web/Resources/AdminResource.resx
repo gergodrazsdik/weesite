@@ -889,6 +889,9 @@
   <data name="PreviewLinkScheduled" xml:space="preserve">
     <value>Preview, as last saved: public from {0}. This app's preview link works without signing in until {1}.</value>
   </data>
+  <data name="PreviewLinkPending" xml:space="preserve">
+    <value>Preview of changes not published yet, as last saved: visitors still see the public version. This app's preview link works without signing in until {0}.</value>
+  </data>
   <data name="PreviewLinkExpiredTitle" xml:space="preserve">
     <value>This preview link has expired</value>
   </data>

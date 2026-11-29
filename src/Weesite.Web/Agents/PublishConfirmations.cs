@@ -15,13 +15,14 @@ namespace Weesite.Web.Agents;
 /// <param name="GrantId">The grant of the app that asked.</param>
 /// <param name="Path">The item.</param>
 /// <param name="Version">Its version when the editor was asked.</param>
-/// <param name="Status"><c>published</c> or <c>scheduled</c>.</param>
+/// <param name="Status"><c>published</c>, <c>scheduled</c> or <c>changes</c> (publish_changes).</param>
 /// <param name="PublishAt">For scheduled: when, in UTC, round-trip format.</param>
 /// <param name="ExpiresAt">When the question stops being answerable.</param>
 internal sealed record PublishQuestion(string GrantId, string Path, string Version, string Status, string? PublishAt, DateTimeOffset ExpiresAt);
 
 /// <summary>
-/// Asks the editor in their app before <c>set_status</c> publishes or schedules, when they chose so
+/// Asks the editor in their app before <c>set_status</c> publishes or schedules, or
+/// <c>publish_changes</c> publishes a public item's pending changes (ADR 0013), when they chose so
 /// on the consent page (T-0198). The server is stateless, so it asks through MCP's multi round-trip
 /// requests (MRTR): the first call answers with an elicitation for the client to show and a request
 /// state, and the client calls again with the editor's answer and that state. The state is a Data
@@ -37,6 +38,9 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
 
     /// <summary>The input request's key.</summary>
     public const string Key = "confirm_publish";
+
+    /// <summary>The change <c>publish_changes</c> asks about: a public item's pending changes (ADR 0013).</summary>
+    public const string Changes = "changes";
 
     /// <summary>The refusal when the app can't ask.</summary>
     public const string CannotAsk =
@@ -55,7 +59,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
     /// <param name="path">The item.</param>
     /// <param name="version">The version it's saved at, which is the stored one.</param>
     /// <param name="title">Its title, for the question.</param>
-    /// <param name="status"><c>published</c> or <c>scheduled</c>.</param>
+    /// <param name="status"><c>published</c>, <c>scheduled</c>, or <see cref="Changes"/> for pending changes.</param>
     /// <param name="publishAt">For scheduled: when.</param>
     /// <returns>A task that completes when the editor confirmed.</returns>
     public async Task ConfirmAsync(McpServer server, RequestContext<CallToolRequestParams> request, ClaimsPrincipal user, string path, string version, string title, string status, DateTimeOffset? publishAt)
@@ -66,21 +70,23 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
         var grantId = user.FindFirstValue(EditorBearerHandler.GrantClaim) ?? throw new McpException("Not signed in.");
         var at = publishAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
         var target = $"{path} ({status}, via {EditorPrincipal.App(user)})";
+        var changes = status == Changes;
+        var tool = changes ? "publish_changes" : "set_status";
 
         // The retry, with the editor's answer.
         if (request.Params?.RequestState is { } state)
         {
             var question = Read(state)
-                ?? throw new McpException("This confirmation isn't valid, or the 10 minutes to answer it are over: call set_status again to be asked again. Nothing changed.");
+                ?? throw new McpException($"This confirmation isn't valid, or the 10 minutes to answer it are over: call {tool} again to be asked again. Nothing changed.");
             if (question.GrantId != grantId || question.Path != path || question.Status != status || question.PublishAt != at)
             {
-                throw new McpException("This confirmation is for another item or another change: call set_status again to be asked about this one. Nothing changed.");
+                throw new McpException($"This confirmation is for another item or another change: call {tool} again to be asked about this one. Nothing changed.");
             }
 
             // Every save makes a new version, so an answer is used once.
             if (question.Version != version)
             {
-                throw new McpException("The item changed since you were asked, or this confirmation was used already: call set_status again to be asked about the current version. Nothing changed.");
+                throw new McpException($"The item changed since you were asked, or this confirmation was used already: call {tool} again to be asked about the current version. Nothing changed.");
             }
 
             var answer = request.Params.InputResponses?.TryGetValue(Key, out var response) == true
@@ -93,7 +99,9 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
             }
 
             await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishDeclined, target), CancellationToken.None);
-            throw new McpException($"You declined in the app, so '{title}' wasn't {(status == "scheduled" ? "scheduled" : "published")}. Nothing changed.");
+            throw new McpException(changes
+                ? $"You declined in the app, so the changes to '{title}' weren't published. Nothing changed."
+                : $"You declined in the app, so '{title}' wasn't {(status == "scheduled" ? "scheduled" : "published")}. Nothing changed.");
         }
 
         // The first call: ask, if the client can.
@@ -103,9 +111,11 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
             throw new McpException(CannotAsk);
         }
 
-        var message = publishAt is { } when
-            ? $"Schedule '{title}' for {when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
-            : $"Publish '{title}' now?";
+        var message = changes
+            ? $"Publish the changes to '{title}' now?"
+            : publishAt is { } when
+                ? $"Schedule '{title}' for {when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
+                : $"Publish '{title}' now?";
         throw new InputRequiredException(
             new Dictionary<string, InputRequest>
             {

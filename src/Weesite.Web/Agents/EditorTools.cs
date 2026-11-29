@@ -16,8 +16,12 @@ namespace Weesite.Web.Agents;
 /// <param name="Url">Its public address, once it's public and has one.</param>
 /// <param name="PreviewUrl">Its unlisted preview for editors, while it isn't public or has no address.</param>
 /// <param name="Unchanged">True when the item already had this text: nothing was written and no version was made (F-0174).</param>
-/// <param name="Note">Why a published item has no address, if it has none (F-0233).</param>
-internal sealed record EditorSaved(string Path, string Version, string Status, string? Url, string? PreviewUrl, bool Unchanged = false, string? Note = null);
+/// <param name="Note">Why a published item has no address, if it has none (F-0233), and what pending changes mean.</param>
+/// <param name="PendingChanges">
+/// True when the item is public and the changes wait in its pending copy (ADR 0013): visitors see the
+/// public version until they're published or discarded, and <paramref name="Version"/> is the changes'.
+/// </param>
+internal sealed record EditorSaved(string Path, string Version, string Status, string? Url, string? PreviewUrl, bool Unchanged = false, string? Note = null, bool PendingChanges = false);
 
 /// <summary>
 /// The editor MCP tools (ADR 0007), served at <c>/mcp/editor</c> to apps an editor allowed: the
@@ -55,7 +59,7 @@ internal sealed partial class EditorTools(
     private const int MaxLimit = 200;
 
     // What the editor let the app do (the consent, F-0070): drafts only can't change what visitors
-    // see; edits can change any item but not its status.
+    // see; edits can change any item but not its status, and a public item's changes wait (ADR 0013).
     internal const string DraftsOnly =
         "This app may write drafts only: it can't change published, scheduled or archived items, or any item's status. Do that in /admin, or connect the app again and allow edits or publishing.";
 
@@ -67,7 +71,15 @@ internal sealed partial class EditorTools(
         "Someone saved this item since the version you have: get_item again, then make your change to the new version.";
 
     private const string EditsOnly =
-        "This app may edit but not publish: it can't change any item's status. Publish, schedule, unpublish or archive in /admin, or connect the app again and allow publishing.";
+        "This app may edit but not publish: it can't change any item's status or publish an item's pending changes. Publish, schedule, unpublish or archive in /admin, or connect the app again and allow publishing.";
+
+    // A public item's changes, saved but not public (ADR 0013).
+    internal const string PendingNote =
+        "The item is public, so these changes wait: visitors see the public version until the changes are published (publish_changes, for an app allowed to publish, or in /admin) or discarded (discard_changes). get_item reads them; create_preview_link shows them.";
+
+    // Publishing pending changes over a public copy that changed since they were started (ADR 0013).
+    internal const string PublicChanged =
+        "The public version of this item changed since its pending changes were started (someone published a change meanwhile), so publishing the changes would undo that, and nothing was changed. Leave it to the editor in /admin, or discard_changes, get_item for what's public now and make the changes again on it.";
 
     private static bool Has(ClaimsPrincipal user, string claim) => user.HasClaim(c => c.Type == claim);
 
@@ -91,9 +103,10 @@ internal sealed partial class EditorTools(
     }
 
     // An item to change, as the app's consent allows: an app allowed drafts only changes drafts only.
+    // A public item's pending changes when it has some, as the editor opens it (ADR 0013).
     private async Task<OpenedItem> OpenEditableAsync(string path, CancellationToken cancellationToken)
     {
-        var stored = await OpenAsync(path, cancellationToken);
+        var stored = await OpenForEditingAsync(path, cancellationToken);
         return !Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) && stored.Draft.Status != ContentStatus.Draft
             ? throw new McpException(DraftsOnly)
             : stored;
@@ -130,13 +143,18 @@ internal sealed partial class EditorTools(
         }
     }
 
-    private async Task<OpenedItem> OpenAsync(string path, CancellationToken cancellationToken)
-    {
-        var opened = await editor.OpenAsync(path, cancellationToken);
-        return opened is not null && EditorRights.CanEdit(User(), opened.Draft.Kind, opened.Draft.AuthorId, isNew: false)
+    // The item's own file: for a public item, the public copy.
+    private async Task<OpenedItem> OpenAsync(string path, CancellationToken cancellationToken) =>
+        Editable(await editor.OpenAsync(path, cancellationToken), path);
+
+    // What the editor opens (ADR 0013): a public item's pending changes when it has some, else the item.
+    private async Task<OpenedItem> OpenForEditingAsync(string path, CancellationToken cancellationToken) =>
+        Editable(await editor.OpenForEditingAsync(path, cancellationToken), path);
+
+    private OpenedItem Editable(OpenedItem? opened, string path) =>
+        opened is not null && EditorRights.CanEdit(User(), opened.Draft.Kind, opened.Draft.AuthorId, isNew: false)
             ? opened
             : throw new McpException($"No post or page you may edit at {path}.");
-    }
 
     // firstLine: where the text starts in the file the app sent, so problems name its lines.
     private async Task<EditorSaved> SaveAsync(string? path, ContentDraft draft, string? version, string action, CancellationToken cancellationToken, int firstLine = 1) =>
@@ -153,16 +171,21 @@ internal sealed partial class EditorTools(
 
         var user = User();
         // Another item's title and its earlier addresses only for an editor who may change it (T-0177).
-        switch (await editor.SaveAsync(path, draft, version, firstLine, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), cancellationToken))
+        // A public item's changes wait in its pending copy; a status change off the site acts at
+        // once (ADR 0013).
+        switch (await editor.SaveAsync(path, draft, version, firstLine, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), SaveMode.Pending, cancellationToken))
         {
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174).
                 return Describe(same);
             case ContentSaved saved:
                 // Saved: the entry isn't stopped with the request, or the app would see an error for
-                // a save that happened, and try again (F-0115).
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), action, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
+                // a save that happened, and try again (F-0115). Changes that wait say so.
+                var logged = saved.Pending ? AuditActions.ByApp + AuditActions.ChangesSaved : action;
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), logged, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
                 return Describe(saved);
+            case ContentConflict { PublicChanged: true }:
+                throw new McpException(PublicChanged);
             case ContentConflict:
                 return null;
             case ContentInvalid invalid:
@@ -173,8 +196,17 @@ internal sealed partial class EditorTools(
         }
     }
 
-    // The saved item as the reloaded catalog has it: public, or waiting with an unlisted preview.
+    // The saved item as the reloaded catalog has it: public, or waiting with an unlisted preview;
+    // changes to a public item that wait say so (ADR 0013).
     private EditorSaved Describe(ContentSaved saved)
+    {
+        var described = DescribeItem(saved);
+        return saved.Pending
+            ? described with { PendingChanges = true, Note = described.Note is { } note ? $"{note} {PendingNote}" : PendingNote }
+            : described;
+    }
+
+    private EditorSaved DescribeItem(ContentSaved saved)
     {
         var catalog = content.Current;
         var request = http.HttpContext!.Request;

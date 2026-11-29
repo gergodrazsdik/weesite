@@ -10,7 +10,8 @@
 @* An app's preview link (T-0187): the preview page of a saved draft or scheduled item without
 signing in, while the link lasts and the app's access and the editor's rights hold. It lives under
 /admin, so it's never cached or indexed (UseAdminHeaders), and it sends no referrer, so the token
-doesn't travel with the page's requests. A public item redirects to its address. *@
+doesn't travel with the page's requests. A public item redirects to its address, unless it has
+pending changes, which the link shows (ADR 0013). *@
 <HeadContent>
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
@@ -19,9 +20,11 @@ doesn't travel with the page's requests. A public item redirects to its address.
 {
     <PageTitle>@T["PreviewTitle", item.Title]</PageTitle>
     <p class="notice preview-note">
-        @(item.Status == ContentStatus.Scheduled && item.PublishAt is { } at
-            ? T["PreviewLinkScheduled", Content.Current.Site.FormatTime(at), Content.Current.Site.FormatTime(ExpiresAt)]
-            : T["PreviewLinkDraft", Content.Current.Site.FormatTime(ExpiresAt)])
+        @(Pending
+            ? T["PreviewLinkPending", Content.Current.Site.FormatTime(ExpiresAt)]
+            : item.Status == ContentStatus.Scheduled && item.PublishAt is { } at
+                ? T["PreviewLinkScheduled", Content.Current.Site.FormatTime(at), Content.Current.Site.FormatTime(ExpiresAt)]
+                : T["PreviewLinkDraft", Content.Current.Site.FormatTime(ExpiresAt)])
     </p>
     <ItemPreview Item="item" />
 }
@@ -48,13 +51,15 @@ else if (Problem is PreviewLinkProblem.Expired or PreviewLinkProblem.AccessEnded
 
     private DateTimeOffset ExpiresAt { get; set; }
 
+    private bool Pending { get; set; }
+
     private PreviewLinkProblem? Problem { get; set; }
 
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
         var found = await Links.ResolveAsync(Token, HttpContext?.RequestAborted ?? CancellationToken.None);
-        if (found is not PreviewLinkResult.Found { Item: var item, ExpiresAt: var expiresAt })
+        if (found is not PreviewLinkResult.Found { Item: var item, ExpiresAt: var expiresAt, Pending: var pending })
         {
             Problem = ((PreviewLinkResult.Refused)found).Problem;
             if (Problem == PreviewLinkProblem.Unknown)
@@ -69,8 +74,8 @@ else if (Problem is PreviewLinkProblem.Expired or PreviewLinkProblem.AccessEnded
             return;
         }
 
-        // Already public: the real page is the preview, if it has an address.
-        if (!Content.Current.Unpublished.Contains(item) && ContentUrls.PathOf(item) is { Length: > 0 } address)
+        // Already public: the real page is the preview, if it has an address; not of its changes.
+        if (!pending && !Content.Current.Unpublished.Contains(item) && ContentUrls.PathOf(item) is { Length: > 0 } address)
         {
             Navigation.NavigateTo(address);
             return;
@@ -78,5 +83,6 @@ else if (Problem is PreviewLinkProblem.Expired or PreviewLinkProblem.AccessEnded
 
         Item = item;
         ExpiresAt = expiresAt;
+        Pending = pending;
     }
 }

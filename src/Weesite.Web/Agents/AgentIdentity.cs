@@ -46,6 +46,9 @@ internal static class AgentIdentity
                 + "update_item saves a whole new file at the version you read; for small changes, edit_item replaces "
                 + "exact text in it, so you needn't send the whole file. set_status publishes, schedules, "
                 + "unpublishes or archives, if they allowed this app to publish; otherwise they do it in /admin. "
+                + "Saving a public item keeps the changes pending: visitors see the public version until publish_changes "
+                + "publishes them (if they allowed this app to publish) or discard_changes drops them; list_items and "
+                + "get_item say when an item has pending changes (pendingChanges). "
                 + "list_media lists images and files. To add one, create_media_upload gives a one-time address to send it to "
                 + "with curl from a shell, so its bytes needn't pass through you; upload_media takes it as base64, for tiny files "
                 + "or when you can't run commands. Every image needs alt text. "
@@ -77,10 +80,10 @@ internal static class AgentIdentity
                 + "Admin and author are the only roles; author IDs such as editor-1a2b3c4d5e6f name a person, not a role. ";
         var access = user.HasClaim(c => c.Type == EditorBearerHandler.PublishClaim)
             ? user.HasClaim(c => c.Type == EditorBearerHandler.AskBeforePublishingClaim)
-                ? "They let this app write drafts, edit and publish, and asked to be asked first: set_status asks them in this app before it publishes or schedules, and changes nothing if they decline. "
+                ? "They let this app write drafts, edit and publish, and asked to be asked first: set_status asks them in this app before it publishes or schedules, and publish_changes before it publishes an item's changes; neither changes anything if they decline. "
                 : "They let this app write drafts, edit and publish. "
             : user.HasClaim(c => c.Type == EditorBearerHandler.EditClaim)
-                ? "They let this app write drafts and edit, but not publish: set_status and moderating comments are theirs. "
+                ? "They let this app write drafts and edit, but not publish: set_status and moderating comments are theirs, and this app's changes to public items wait for them to publish. "
                 : "They let this app write drafts only: changing published, scheduled or archived items, set_status and moderating comments are theirs. ";
         return role + access;
     }

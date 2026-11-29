@@ -22,7 +22,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The link, or the public address of a public item.</returns>
     [McpServerTool(Name = "create_preview_link", ReadOnly = false, Destructive = false, Idempotent = false, OpenWorld = false)]
-    [Description("Get a link to a saved post's or page's preview page that you can open in a browser or fetch without signing in, to see it as visitors will: the site's layout, styles, images and code highlighting. It shows the last saved version, so save first, and reload it after each save. It works for an hour, for anyone who has it, until this app is disconnected: don't share it. For an item that's already public it gives its public address. Not for archived items. (preview_item's previewUrl needs a browser signed in to /admin.)")]
+    [Description("Get a link to a saved post's or page's preview page that you can open in a browser or fetch without signing in, to see it as visitors will: the site's layout, styles, images and code highlighting. It shows the last saved version, so save first, and reload it after each save. It works for an hour, for anyone who has it, until this app is disconnected: don't share it. For an item that's already public it gives its public address, or, when it has pending changes, a link that shows them. Not for archived items. (preview_item's previewUrl needs a browser signed in to /admin.)")]
     public async Task<EditorPreviewLink> CreatePreviewLinkAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         CancellationToken cancellationToken)
@@ -38,7 +38,9 @@ internal sealed partial class EditorTools
             throw new McpException("This item is archived: it has no preview. Bring it back as a draft in /admin first.");
         }
 
-        if (!catalog.Unpublished.Contains(item) && ContentUrls.PathOf(item) is { Length: > 0 } address)
+        // A public item's pending changes get a link; without them its address shows it (ADR 0013).
+        var pending = !catalog.Unpublished.Contains(item) && catalog.PendingOf(item.SourcePath) is not null;
+        if (!pending && !catalog.Unpublished.Contains(item) && ContentUrls.PathOf(item) is { Length: > 0 } address)
         {
             return new EditorPreviewLink(urls.Absolute(request, address), null, "The item is public: this is its address.");
         }
@@ -48,7 +50,9 @@ internal sealed partial class EditorTools
         return new EditorPreviewLink(
             urls.Absolute(request, link),
             expiresAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
-            "The preview page as last saved, without signing in, until expiresAt. It needs no cookies; reload it after each save.");
+            pending
+                ? "The item's pending changes as last saved, which visitors don't see yet, without signing in, until expiresAt. It needs no cookies; reload it after each save. Once the changes are published or discarded, it shows the public page."
+                : "The preview page as last saved, without signing in, until expiresAt. It needs no cookies; reload it after each save.");
     }
 
     /// <summary>Lists an item's stored versions.</summary>

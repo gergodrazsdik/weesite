@@ -19,6 +19,7 @@ namespace Weesite.Web.Agents;
 /// <param name="PublishAt">When a scheduled item goes public, in UTC.</param>
 /// <param name="Tags">The tags.</param>
 /// <param name="Summary">The summary, if any.</param>
+/// <param name="PendingChanges">True when the item is public and has changes that wait to be published (ADR 0013).</param>
 internal sealed record EditorItem(
     string Path,
     string Kind,
@@ -28,13 +29,19 @@ internal sealed record EditorItem(
     string? Date,
     string? PublishAt,
     IReadOnlyList<string> Tags,
-    string? Summary);
+    string? Summary,
+    bool PendingChanges);
 
 /// <summary>A post or page in full, as stored.</summary>
 /// <param name="Path">Its file.</param>
 /// <param name="Version">The stored version: give it back when saving, so a save never overwrites someone else's.</param>
 /// <param name="Markdown">The file: YAML front matter, then the Markdown text.</param>
-internal sealed record EditorDocument(string Path, string Version, string Markdown);
+/// <param name="PendingChanges">
+/// True when the item is public and this is its pending changes (ADR 0013), not what visitors see:
+/// <paramref name="Version"/> is the changes'.
+/// </param>
+/// <param name="Note">What pending changes mean, when there are some.</param>
+internal sealed record EditorDocument(string Path, string Version, string Markdown, bool PendingChanges = false, string? Note = null);
 
 /// <summary>A page of list_items (F-0163).</summary>
 /// <param name="Items">The items on this page.</param>
@@ -51,8 +58,9 @@ internal sealed record EditorItemPage(IReadOnlyList<EditorItem> Items, int Total
 /// <param name="Unchanged">True when the edits left the file as it was: nothing was written and no version was made.</param>
 /// <param name="Rebased">True when someone saved the item since the version given, and the edits were applied to theirs.</param>
 /// <param name="Diff">The lines that changed, with three around each; null when none did, or the file is too long to compare.</param>
-/// <param name="Note">Why a published item has no address, if it has none.</param>
-internal sealed record EditorEdited(string Path, string Version, string Status, string? Url, string? PreviewUrl, bool Unchanged, bool Rebased, string? Diff, string? Note = null);
+/// <param name="Note">Why a published item has no address, if it has none, and what pending changes mean.</param>
+/// <param name="PendingChanges">True when the item is public and the edits wait in its pending changes (ADR 0013).</param>
+internal sealed record EditorEdited(string Path, string Version, string Status, string? Url, string? PreviewUrl, bool Unchanged, bool Rebased, string? Diff, string? Note = null, bool PendingChanges = false);
 
 /// <summary>An item's tags after <c>set_tags</c> (T-0186).</summary>
 /// <param name="Path">Its file.</param>
@@ -60,7 +68,8 @@ internal sealed record EditorEdited(string Path, string Version, string Status, 
 /// <param name="Tags">Its tags now, in order.</param>
 /// <param name="NewTags">Those of them no other post or page carries: check they aren't misspellings of a tag in use.</param>
 /// <param name="Unchanged">True when it already had these tags: nothing was written.</param>
-internal sealed record EditorTagsSaved(string Path, string Version, IReadOnlyList<string> Tags, IReadOnlyList<string> NewTags, bool Unchanged);
+/// <param name="PendingChanges">True when the item is public and the tags wait in its pending changes (ADR 0013).</param>
+internal sealed record EditorTagsSaved(string Path, string Version, IReadOnlyList<string> Tags, IReadOnlyList<string> NewTags, bool Unchanged, bool PendingChanges = false);
 
 /// <summary>A tag of the site's posts (T-0140).</summary>
 /// <param name="Name">The tag, exactly as posts carry it.</param>
@@ -76,7 +85,7 @@ internal sealed record EditorTag(string Name, int Posts, int NotPublic, string? 
 /// <param name="Words">The number of words.</param>
 /// <param name="ReadingMinutes">The reading time the site shows.</param>
 /// <param name="Problems">What the site would skip or warn about: images without alt text, unknown media, unsafe links.</param>
-/// <param name="PreviewUrl">The stored item's preview page, for the editor to look at in a browser; null for unsaved text.</param>
+/// <param name="PreviewUrl">The stored item's preview page, for the editor to look at in a browser; null for unsaved text and for pending changes.</param>
 internal sealed record EditorPreview(string Title, string Html, int Words, int ReadingMinutes, IReadOnlyList<string> Problems, string? PreviewUrl);
 
 // The item tools: list, read, preview, create, change, tag and publish posts and pages.
@@ -90,7 +99,7 @@ internal sealed partial class EditorTools
     /// <param name="offset">How many matching items to skip, for the next page.</param>
     /// <returns>A page of the items, newest posts first, then pages by title.</returns>
     [McpServerTool(Name = "list_items", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("List the site's posts and pages you may edit, drafts and scheduled ones included: path (the ID other tools take), title, slug, status, dates, tags and summary. Authors see only their own posts. Archived items appear only when asked for with status=archived. Returns a page: total says how many match, and nextOffset, when there are more, is the offset to ask for next.")]
+    [Description("List the site's posts and pages you may edit, drafts and scheduled ones included: path (the ID other tools take), title, slug, status, dates, tags, summary, and pendingChanges: true when a public item has changes that wait to be published. Authors see only their own posts. Archived items appear only when asked for with status=archived. Returns a page: total says how many match, and nextOffset, when there are more, is the offset to ask for next.")]
     public EditorItemPage ListItems(
         [Description("post, page, or empty for both.")] string? kind = null,
         [Description("draft, scheduled, published or archived; empty for everything but archived.")] string? status = null,
@@ -117,6 +126,7 @@ internal sealed partial class EditorTools
         };
         var user = User();
         var catalog = content.Current;
+        var now = time.GetUtcNow();
         var items = catalog.AllItems
             .Where(i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false))
             .Where(i => kind is null || i.Kind == (kind == "post" ? ContentKind.Post : ContentKind.Page))
@@ -145,7 +155,8 @@ internal sealed partial class EditorTools
                 i.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 i.Status == ContentStatus.Scheduled ? i.PublishAt?.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm'Z'", CultureInfo.InvariantCulture) : null,
                 i.Tags,
-                i.Summary))];
+                i.Summary,
+                catalog.PendingOf(i.SourcePath) is not null && i.IsPublicAt(now)))];
         return new EditorItemPage(page, matching.Count, NextOffset(skip, page.Count, matching.Count));
     }
 
@@ -154,13 +165,14 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The file and its version.</returns>
     [McpServerTool(Name = "get_item", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Get a post or page as stored: its front matter (title, slug, status, dates, tags, summary, image) and Markdown text, with the version to give back when saving it. Takes the path from list_items.")]
+    [Description("Get a post or page as stored: its front matter (title, slug, status, dates, tags, summary, image) and Markdown text, with the version to give back when saving it. Takes the path from list_items. For a public item with changes that wait to be published, it gives those changes (pendingChanges: true) and their version; visitors still see the public version.")]
     public async Task<EditorDocument> GetItemAsync(
         [Description("The item's path from list_items, such as posts/hello-world.md.")] string path,
         CancellationToken cancellationToken)
     {
-        var opened = await OpenAsync(path, cancellationToken);
-        return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown());
+        // What the editor opens: a public item's pending changes, when it has some (ADR 0013).
+        var opened = await OpenForEditingAsync(path, cancellationToken);
+        return new EditorDocument(opened.Path, opened.ETag, opened.Draft.ToMarkdown(), opened.Pending, opened.Pending ? PendingNote : null);
     }
 
     /// <summary>Renders a post or page as the site would show it.</summary>
@@ -169,7 +181,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The rendered item.</returns>
     [McpServerTool(Name = "preview_item", ReadOnly = true, Idempotent = true, OpenWorld = false)]
-    [Description("Preview a post or page as the site would show it, before publishing: the HTML the site renders (sanitized, headings shifted under the title, code highlighted), its word count and reading time, and the problems the site would warn about, each with its line in the file (images without alt text, media that isn't in Media, images from other sites, braces after an image that aren't a placement, links whose scheme isn't allowed, relative links, the front matter image, a summary over 160 characters). Give a stored item's path, or a whole file to check text before saving it. For a stored item it also gives its preview page, for a person to look at in a browser signed in to /admin; to look at the page yourself, use create_preview_link.")]
+    [Description("Preview a post or page as the site would show it, before publishing: the HTML the site renders (sanitized, headings shifted under the title, code highlighted), its word count and reading time, and the problems the site would warn about, each with its line in the file (images without alt text, media that isn't in Media, images from other sites, braces after an image that aren't a placement, links whose scheme isn't allowed, relative links, the front matter image, a summary over 160 characters). Give a stored item's path (for a public item with pending changes, those changes, as get_item gives them), or a whole file to check text before saving it. For a stored item it also gives its preview page, for a person to look at in a browser signed in to /admin; to look at the page yourself, use create_preview_link.")]
     public async Task<EditorPreview> PreviewItemAsync(
         [Description("A stored item's path, such as posts/hello-world.md; or leave it out and give markdown.")] string? path = null,
         [Description("A whole file (--- front matter --- then the text) to preview without saving it.")] string? markdown = null,
@@ -184,15 +196,19 @@ internal sealed partial class EditorTools
         }
         else if (!string.IsNullOrWhiteSpace(path))
         {
-            draft = (await OpenAsync(path, cancellationToken)).Draft;
+            var opened = await OpenForEditingAsync(path, cancellationToken);
+            draft = opened.Draft;
             var catalog = content.Current;
             var request = http.HttpContext!.Request;
             // A special page Site settings don't place has no address: its preview page, not "/" (F-0233).
-            previewUrl = catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == path) is { } item
-                ? urls.Absolute(request, ContentUrls.PathOf(item) is { Length: > 0 } address ? address : PreviewUrls.Of(item))
-                : catalog.Unpublished.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } waiting
-                    ? urls.Absolute(request, PreviewUrls.Of(waiting))
-                    : null;
+            // The public address doesn't show pending changes; create_preview_link does (ADR 0013).
+            previewUrl = opened.Pending
+                ? null
+                : catalog.PublishedItems.FirstOrDefault(i => i.SourcePath == path) is { } item
+                    ? urls.Absolute(request, ContentUrls.PathOf(item) is { Length: > 0 } address ? address : PreviewUrls.Of(item))
+                    : catalog.Unpublished.FirstOrDefault(i => i.SourcePath == path) is { Status: not ContentStatus.Archived } waiting
+                        ? urls.Absolute(request, PreviewUrls.Of(waiting))
+                        : null;
         }
         else
         {
@@ -304,7 +320,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The new version.</returns>
     [McpServerTool(Name = "update_item", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Replace a post's or page's front matter and text with a whole new file, saved only if nobody saved it since the version you read (get_item). Its kind, author and status stay as they are: use set_status to publish, schedule, unpublish or archive. Changing a public item's slug keeps the old address as a redirect. An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status. For small changes, use edit_item: it replaces exact text without sending the whole file.")]
+    [Description("Replace a post's or page's front matter and text with a whole new file, saved only if nobody saved it since the version you read (get_item). Its kind, author and status stay as they are: use set_status to publish, schedule, unpublish or archive. On a public item (published, or scheduled and due) the changes wait (pendingChanges: true): visitors see the public version until publish_changes publishes them, and a changed slug keeps the old address as a redirect from then. An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status. For small changes, use edit_item: it replaces exact text without sending the whole file.")]
     public async Task<EditorSaved> UpdateItemAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version from get_item (or from your last save).")] string version,
@@ -323,7 +339,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The new version, whether the edits were rebased, and the lines that changed.</returns>
     [McpServerTool(Name = "edit_item", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Change part of a post or page without sending the whole file: each edit replaces an old_text with a new_text in the file as get_item returns it (front matter included), in order, each in the text the edits before it left. Every old_text must appear exactly once, spaces and line breaks included: give enough of the text around it. If one doesn't apply, nothing is saved and the error says which edit and why. 1 to 50 edits. Saved at the version you read; if someone saved the item since, the edits are applied to their version when every old_text still matches once (rebased: true), and refused otherwise. Its kind, author and status stay as they are, as with update_item: use set_status to change the status. Returns the new version and the lines that changed (diff). An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status.")]
+    [Description("Change part of a post or page without sending the whole file: each edit replaces an old_text with a new_text in the file as get_item returns it (front matter included), in order, each in the text the edits before it left. Every old_text must appear exactly once, spaces and line breaks included: give enough of the text around it. If one doesn't apply, nothing is saved and the error says which edit and why. 1 to 50 edits. Saved at the version you read; if someone saved the item since, the edits are applied to their version when every old_text still matches once (rebased: true), and refused otherwise. Its kind, author and status stay as they are, as with update_item: use set_status to change the status. On a public item the edits wait in its pending changes until publish_changes publishes them (pendingChanges: true). Returns the new version and the lines that changed (diff). An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status.")]
     public async Task<EditorEdited> EditItemAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version from get_item (or from your last save).")] string version,
@@ -358,7 +374,7 @@ internal sealed partial class EditorTools
 
             var lines = saved.Unchanged ? null : LineDiff.Compare(before, draft.ToMarkdown());
             var diff = lines is null || lines.All(l => l.Kind == DiffKind.Same) ? null : LineDiff.Text(LineDiff.Around(lines, 3));
-            return new EditorEdited(saved.Path, saved.Version, saved.Status, saved.Url, saved.PreviewUrl, saved.Unchanged, rebased, diff, saved.Note);
+            return new EditorEdited(saved.Path, saved.Version, saved.Status, saved.Url, saved.PreviewUrl, saved.Unchanged, rebased, diff, saved.Note, saved.PendingChanges);
         });
     }
 
@@ -372,7 +388,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>The new version and status.</returns>
     [McpServerTool(Name = "set_status", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Change a post's or page's status: published (public now, in feeds and search), scheduled (public at publishAt), draft (seen only in /admin and its previews) or archived (off the site, kept in /admin). Saved only if nobody saved it since the version you give. Only for apps allowed to publish; others get an error that says so. If the editor asked to be asked first, publishing and scheduling wait for their answer in the app; when they decline, nothing changes.")]
+    [Description("Change a post's or page's status: published (public now, in feeds and search), scheduled (public at publishAt), draft (seen only in /admin and its previews) or archived (off the site, kept in /admin). Saved only if nobody saved it since the version you give. Only for apps allowed to publish; others get an error that says so. If the editor asked to be asked first, publishing and scheduling wait for their answer in the app; when they decline, nothing changes. A public item's pending changes: unpublishing, scheduling for later or archiving takes them as the item's text, at their version from get_item; publishing an item that's already public leaves them pending: publish them with publish_changes.")]
     public async Task<EditorSaved> SetStatusAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version from get_item or your last save.")] string version,
@@ -387,7 +403,14 @@ internal sealed partial class EditorTools
             throw new McpException(Has(User(), Agents.OAuth.EditorBearerHandler.EditClaim) ? EditsOnly : DraftsOnly);
         }
 
-        var stored = await OpenAsync(path, cancellationToken);
+        // At a public item's pending changes, when it has some: a status change that takes it off
+        // the site takes them as its text (ADR 0013). At the public version they'd be left behind.
+        var stored = await OpenForEditingAsync(path, cancellationToken);
+        if (stored.Pending && !string.Equals(stored.ETag, version, StringComparison.Ordinal))
+        {
+            throw new McpException(Conflict);
+        }
+
         var (newStatus, at) = status switch
         {
             "published" => (ContentStatus.Published, (DateTimeOffset?)null),
@@ -427,7 +450,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The tags now and the new version.</returns>
     [McpServerTool(Name = "set_tags", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Add tags to a post or page and remove others, without sending the file again: the title, text and every other field stay as they are. Applied to the current version, so it needs no get_item and no version, and keeps a tag someone else added meanwhile. Tags are lowercase slugs (a leading # is dropped); reuse the ones list_tags gives, and an item has at most 20. Removing a tag the item doesn't have changes nothing. Returns the item's tags now, and newTags: those no other item carries, to check for typos. An app allowed drafts only can change drafts only.")]
+    [Description("Add tags to a post or page and remove others, without sending the file again: the title, text and every other field stay as they are. Applied to the current version, so it needs no get_item and no version, and keeps a tag someone else added meanwhile. Tags are lowercase slugs (a leading # is dropped); reuse the ones list_tags gives, and an item has at most 20. Removing a tag the item doesn't have changes nothing. Returns the item's tags now, and newTags: those no other item carries, to check for typos. On a public item the tags wait in its pending changes until publish_changes publishes them (pendingChanges: true). An app allowed drafts only can change drafts only.")]
     public async Task<EditorTagsSaved> SetTagsAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("Tags to add, such as [\"travel\", \"photography\"].")] string[]? add = null,
@@ -462,7 +485,7 @@ internal sealed partial class EditorTools
             }
 
             var inUse = content.Current.AllItems.Where(i => i.SourcePath != saved.Path).SelectMany(i => i.Tags).ToHashSet(StringComparer.Ordinal);
-            return new EditorTagsSaved(saved.Path, saved.Version, tags, [.. tags.Where(t => !inUse.Contains(t))], saved.Unchanged);
+            return new EditorTagsSaved(saved.Path, saved.Version, tags, [.. tags.Where(t => !inUse.Contains(t))], saved.Unchanged, saved.PendingChanges);
         });
     }
 
