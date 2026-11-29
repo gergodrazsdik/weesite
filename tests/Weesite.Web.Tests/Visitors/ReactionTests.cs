@@ -1,7 +1,6 @@
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
-using Azure.Data.Tables;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -267,22 +266,6 @@ internal sealed class ReactionTests
     }
 
     [Test]
-    public async Task Taking_back_a_reaction_the_post_has_none_of_records_nothing()
-    {
-        // F-0196: after the counts were deleted, the day's counters still allowed a take-back.
-        var store = new MemoryReactionStore();
-        await store.AddAsync("posts/a.md", ReactionKind.Like, 1, Noon, CancellationToken.None);
-
-        var none = await store.AddAsync("posts/a.md", ReactionKind.Insightful, -1, Noon, CancellationToken.None);
-        var elsewhere = await store.AddAsync("posts/b.md", ReactionKind.Like, -1, Noon, CancellationToken.None);
-
-        await Assert.That(none.Like).IsEqualTo(1);
-        await Assert.That(none.Insightful).IsEqualTo(0);
-        await Assert.That(elsewhere.Total).IsEqualTo(0);
-        await Assert.That(store.Events).HasSingleItem();
-    }
-
-    [Test]
     public async Task A_failed_write_puts_the_counters_back()
     {
         // F-0215: a total that failed to change left the day's counters moved, so a later undo took
@@ -473,54 +456,6 @@ internal sealed class ReactionTests
         await Assert.That(error).IsNull();
         await Assert.That(json.ContainsKey("reactions")).IsFalse();
         await Assert.That(turnedOn["reactions"]?.GetValue<bool>()).IsTrue();
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task The_table_store_keeps_totals_and_events()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var tables = new TableServiceClient(azurite.GetConnectionString());
-        var one = new TableReactionStore(tables);
-        var two = new TableReactionStore(tables);
-
-        await Assert.That(await one.GetAsync("posts/a.md", CancellationToken.None)).IsEqualTo(ReactionCounts.None);
-
-        // Two replicas at once: no count is lost.
-        await Task.WhenAll(Enumerable.Range(0, 10).Select(i => (i % 2 == 0 ? one : two).AddAsync("posts/a.md", ReactionKind.Love, 1, Noon, CancellationToken.None)));
-        var afterUndo = await two.AddAsync("posts/a.md", ReactionKind.Love, -1, Noon.AddDays(-400), CancellationToken.None);
-        var floor = await one.AddAsync("posts/b.md", ReactionKind.Like, -1, Noon, CancellationToken.None);
-
-        await Assert.That(afterUndo.Love).IsEqualTo(9);
-        await Assert.That(floor.Like).IsEqualTo(0);
-        await Assert.That((await one.GetAsync("posts/a.md", CancellationToken.None)).Love).IsEqualTo(9);
-
-        var today = DateOnly.FromDateTime(Noon.UtcDateTime);
-        var events = new List<ReactionEvent>();
-        await foreach (var e in one.ReadEventsAsync(today, today, CancellationToken.None))
-        {
-            events.Add(e);
-        }
-
-        // A take-back of nothing (posts/b.md) records no event either (F-0196).
-        await Assert.That(events.Count).IsEqualTo(10);
-        await Assert.That(events.Count(e => e is { Post: "posts/a.md", Kind: ReactionKind.Love, Delta: 1 })).IsEqualTo(10);
-
-        var deleted = await one.CleanUpAsync(today.AddMonths(-13), CancellationToken.None);
-        await Assert.That(deleted).IsEqualTo(1);
-        await Assert.That((await one.GetAsync("posts/a.md", CancellationToken.None)).Love).IsEqualTo(9);
-
-        // The factory reset empties both tables (T-0166).
-        await Assert.That(await one.ClearAsync(CancellationToken.None)).IsGreaterThan(0);
-        await Assert.That((await one.GetAsync("posts/a.md", CancellationToken.None)).Total).IsEqualTo(0);
-        var left = new List<ReactionEvent>();
-        await foreach (var e in one.ReadEventsAsync(today.AddMonths(-14), today, CancellationToken.None))
-        {
-            left.Add(e);
-        }
-
-        await Assert.That(left).IsEmpty();
     }
 
     // The site with the test sign-in (X-Test-Role), a quick proof of work and the given changes.

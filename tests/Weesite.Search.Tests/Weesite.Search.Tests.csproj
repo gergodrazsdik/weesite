@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Unit tests of the search index. -->
+  <!-- Unit tests of the search index, and the vector store's contract against Azurite
+  (Testcontainers: needs Docker or Podman). -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Testcontainers.Azurite" />
     <PackageReference Include="TUnit" />
   </ItemGroup>
 
@@ -22,6 +24,7 @@
   <!-- Helpers shared by the test projects (F-0118). -->
   <ItemGroup>
     <Compile Include="..\Shared\*.cs" LinkBase="Shared" />
+    <Compile Include="..\Shared\Containers\*.cs" LinkBase="Shared" />
   </ItemGroup>
 
 </Project>

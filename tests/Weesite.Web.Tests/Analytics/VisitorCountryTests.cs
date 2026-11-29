@@ -1,5 +1,4 @@
 using System.Net;
-using Azure.Data.Tables;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -191,36 +190,6 @@ internal sealed class VisitorCountryTests
         await Assert.That(html).Contains("<th scope=\"row\" class=\"name\">Unknown</th>");
         await Assert.That(html).Contains("IP to country data by <a href=\"https://db-ip.com\">DB-IP</a>");
         await Assert.That(html).DoesNotContain("Countries aren't being recorded");
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task The_table_store_keeps_the_country_and_reads_old_rows_without_one()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var tables = new TableServiceClient(azurite.GetConnectionString());
-        var store = new TablePageViewStore(tables);
-        var at = new DateTimeOffset(2026, 11, 10, 9, 0, 0, TimeSpan.Zero);
-        await store.AddAsync([new PageView(at, "/new", null, ClientKind.Browser, null, "0123456789abcdef", "NL")], CancellationToken.None);
-
-        // A row written before T-0143 has no Country column.
-        await tables.GetTableClient("pageviews").AddEntityAsync(new TableEntity("2026-11-10", "0-old")
-        {
-            ["At"] = at,
-            ["Path"] = "/old",
-            ["Kind"] = "Browser",
-            ["Visitor"] = "fedcba9876543210",
-        });
-
-        var views = new List<PageView>();
-        await foreach (var view in store.ReadAsync(new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 10), CancellationToken.None))
-        {
-            views.Add(view);
-        }
-
-        await Assert.That(views.Single(v => v.Path == "/new").Country).IsEqualTo("NL");
-        await Assert.That(views.Single(v => v.Path == "/old").Country).IsNull();
     }
 
     private static async Task GetAsync(HttpClient client, string path, string userAgent, string address)

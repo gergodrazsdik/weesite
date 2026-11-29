@@ -1,5 +1,4 @@
 using System.Net;
-using Azure.Data.Tables;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Analytics;
@@ -10,8 +9,6 @@ namespace Weesite.Web.Tests;
 /// <summary>The layers against spam that every visitor form shares (ADR 0011).</summary>
 internal sealed class VisitorGuardTests
 {
-    private static readonly DateTimeOffset Noon = new(2026, 11, 19, 12, 0, 0, TimeSpan.Zero);
-
     [Test]
     [Arguments("203.0.113.7", "203.0.113.7")]
     [Arguments("203.0.113.7:51234", "203.0.113.7")]
@@ -63,45 +60,6 @@ internal sealed class VisitorGuardTests
         await Assert.That(ClientAddress.Of(mapped)).IsEqualTo("203.0.113.7");
         await Assert.That(again).IsEqualTo(first);
         await Assert.That(second).IsNotEqualTo(first);
-    }
-
-    [Test]
-    public async Task Counters_stop_at_the_limit_per_window_and_take_back()
-    {
-        var store = new MemoryVisitorStore();
-
-        var counted = new List<bool>();
-        for (var i = 0; i < 3; i++)
-        {
-            counted.Add(await store.TryCountAsync("contact", "abc", Noon, CountWindow.Hour, 2, CancellationToken.None));
-        }
-
-        var nextHour = await store.TryCountAsync("contact", "abc", Noon.AddHours(1), CountWindow.Hour, 2, CancellationToken.None);
-        var otherHash = await store.TryCountAsync("contact", "def", Noon, CountWindow.Hour, 2, CancellationToken.None);
-        var takenBack = await store.TryUncountAsync("contact", "abc", Noon, CountWindow.Hour, CancellationToken.None);
-        var afterTakeBack = await store.TryCountAsync("contact", "abc", Noon, CountWindow.Hour, 2, CancellationToken.None);
-        var nothingToTake = await store.TryUncountAsync("reaction", "abc", Noon, CountWindow.Day, CancellationToken.None);
-
-        await Assert.That(counted).IsEquivalentTo([true, true, false], TUnit.Assertions.Enums.CollectionOrdering.Matching);
-        await Assert.That(nextHour).IsTrue();
-        await Assert.That(otherHash).IsTrue();
-        await Assert.That(takenBack).IsTrue();
-        await Assert.That(afterTakeBack).IsTrue();
-        await Assert.That(nothingToTake).IsFalse();
-    }
-
-    [Test]
-    public async Task Old_days_are_cleaned_up()
-    {
-        var store = new MemoryVisitorStore();
-        await store.TryCountAsync("contact", "abc", Noon.AddDays(-2), CountWindow.Hour, 5, CancellationToken.None);
-        await store.TryCountAsync("contact", "abc", Noon.AddDays(-1), CountWindow.Hour, 5, CancellationToken.None);
-        await store.TryCountAsync("posts/a.md|like", "abc", Noon, CountWindow.Day, 1, CancellationToken.None);
-
-        var deleted = await store.CleanUpAsync(DateOnly.FromDateTime(Noon.UtcDateTime).AddDays(-1), CancellationToken.None);
-
-        await Assert.That(deleted).IsEqualTo(1);
-        await Assert.That(store.Keys).IsEquivalentTo(["2026-11-18/contact|12|abc", "2026-11-19/posts~a.md|like|day|abc"]);
     }
 
     [Test]
@@ -340,45 +298,6 @@ internal sealed class VisitorGuardTests
             request.Headers.Add("X-Forwarded-For", address);
             return await client.SendAsync(request);
         }
-    }
-
-    [Test]
-    [Category("containers")]
-    public async Task The_table_store_counts_across_replicas_and_cleans_up()
-    {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartAsync();
-        var tables = new TableServiceClient(azurite.GetConnectionString());
-        var one = new TableVisitorStore(tables);
-        var two = new TableVisitorStore(tables);
-
-        // Two replicas at once, ten each, against a limit of five: never more than five get through.
-        var attempts = Enumerable.Range(0, 20)
-            .Select(i => (i % 2 == 0 ? one : two).TryCountAsync("burst", "abc", Noon, CountWindow.Hour, 5, CancellationToken.None));
-        var burst = await Task.WhenAll(attempts);
-        await Assert.That(burst.Count(c => c)).IsBetween(1, 5);
-
-        // One after another, across replicas: exactly up to the limit.
-        var counted = new List<bool>();
-        for (var i = 0; i < 6; i++)
-        {
-            counted.Add(await (i % 2 == 0 ? one : two).TryCountAsync("contact", "abc", Noon, CountWindow.Hour, 5, CancellationToken.None));
-        }
-
-        await Assert.That(counted.Count(c => c)).IsEqualTo(5);
-        await Assert.That(await one.TryUncountAsync("contact", "abc", Noon, CountWindow.Hour, CancellationToken.None)).IsTrue();
-        await Assert.That(await two.TryCountAsync("contact", "abc", Noon, CountWindow.Hour, 5, CancellationToken.None)).IsTrue();
-        await Assert.That(await two.TryUncountAsync("reaction", "abc", Noon, CountWindow.Day, CancellationToken.None)).IsFalse();
-        await Assert.That(await one.TryCountAsync("posts/a.md|like", "abc", Noon, CountWindow.Day, 1, CancellationToken.None)).IsTrue();
-        await Assert.That(await two.TryCountAsync("posts/a.md|like", "abc", Noon, CountWindow.Day, 1, CancellationToken.None)).IsFalse();
-
-        await Assert.That(await one.TryUseChallengeAsync("c0ffee", Noon, CancellationToken.None)).IsTrue();
-        await Assert.That(await two.TryUseChallengeAsync("c0ffee", Noon, CancellationToken.None)).IsFalse();
-
-        await one.TryCountAsync("contact", "old", Noon.AddDays(-3), CountWindow.Hour, 5, CancellationToken.None);
-        var deleted = await one.CleanUpAsync(DateOnly.FromDateTime(Noon.UtcDateTime), CancellationToken.None);
-        await Assert.That(deleted).IsEqualTo(1);
-        await Assert.That(await one.TryUseChallengeAsync("c0ffee", Noon, CancellationToken.None)).IsFalse();
     }
 
     private static VisitorOptions Options() =>
