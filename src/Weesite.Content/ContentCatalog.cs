@@ -14,6 +14,7 @@ public sealed partial class ContentCatalog
     private readonly FrozenDictionary<string, ContentItem> _pages;
     private readonly FrozenDictionary<string, string> _postRedirects;
     private readonly FrozenDictionary<string, string> _pageRedirects;
+    private readonly FrozenDictionary<string, ContentItem> _pending;
     private FrozenDictionary<string, IReadOnlyList<ContentItem>>? _mediaUses;
 
     private ContentCatalog(
@@ -23,9 +24,11 @@ public sealed partial class ContentCatalog
         IReadOnlyList<ContentItem> specialPages,
         IReadOnlyList<string> problems,
         MediaIndex media,
-        IReadOnlyList<ContentItem> unpublished)
+        IReadOnlyList<ContentItem> unpublished,
+        FrozenDictionary<string, ContentItem> pending)
     {
         Site = site;
+        _pending = pending;
         Media = media;
         Unpublished = unpublished;
         NextPublishAt = unpublished
@@ -46,7 +49,7 @@ public sealed partial class ContentCatalog
     }
 
     /// <summary>Gets an empty catalog, before content is loaded.</summary>
-    public static ContentCatalog Empty { get; } = new(SiteSettings.Empty, [], [], [], [], MediaIndex.Empty, []);
+    public static ContentCatalog Empty { get; } = new(SiteSettings.Empty, [], [], [], [], MediaIndex.Empty, [], []);
 
     /// <summary>Gets the site settings.</summary>
     public SiteSettings Site { get; }
@@ -82,8 +85,12 @@ public sealed partial class ContentCatalog
     /// <param name="results">The parse results of every content file.</param>
     /// <param name="media">The media index, if images were indexed.</param>
     /// <param name="now">The moment that decides which scheduled items are public (default: now).</param>
+    /// <param name="pending">
+    /// The parse results of the items' pending copies (ADR 0013), each parsed at its item's path:
+    /// kept apart, for the admin, never shown.
+    /// </param>
     /// <returns>The catalog; skipped items are listed in <see cref="Problems"/>.</returns>
-    public static ContentCatalog Build(SiteSettings site, IEnumerable<ParseResult> results, MediaIndex? media = null, DateTimeOffset? now = null)
+    public static ContentCatalog Build(SiteSettings site, IEnumerable<ParseResult> results, MediaIndex? media = null, DateTimeOffset? now = null, IEnumerable<ParseResult>? pending = null)
     {
         var moment = now ?? DateTimeOffset.UtcNow;
         ArgumentNullException.ThrowIfNull(site);
@@ -146,6 +153,19 @@ public sealed partial class ContentCatalog
             .OrderBy(p => p.Title, byTitle)
             .ToList();
         var unpublished = orderedPosts.Concat(orderedPages).Concat(orderedSpecial).Where(i => !i.IsPublicAt(moment)).ToList();
+        var changes = new Dictionary<string, ContentItem>(StringComparer.Ordinal);
+        foreach (var result in pending ?? [])
+        {
+            if (result.Item is { } item)
+            {
+                changes[item.SourcePath] = item;
+            }
+            else
+            {
+                problems.Add($"{ContentPaths.PendingFolder}{result.Error ?? "unknown error"}");
+            }
+        }
+
         return new ContentCatalog(
             site,
             [.. orderedPosts.Where(i => i.IsPublicAt(moment))],
@@ -153,13 +173,26 @@ public sealed partial class ContentCatalog
             [.. orderedSpecial.Where(i => i.IsPublicAt(moment))],
             problems,
             media ?? MediaIndex.Empty,
-            unpublished);
+            unpublished,
+            changes.ToFrozenDictionary(StringComparer.Ordinal));
     }
 
     /// <summary>
+    /// Gets the pending changes to an item (ADR 0013): its pending copy, parsed at the item's path,
+    /// for the admin; the public site never shows it.
+    /// </summary>
+    /// <param name="path">The item's path, such as <c>posts/hello-world.md</c>.</param>
+    /// <returns>The pending copy, or null when the item has none.</returns>
+    public ContentItem? PendingOf(string path) => _pending.GetValueOrDefault(path);
+
+    /// <summary>Gets the paths of the items that have pending changes (ADR 0013).</summary>
+    public IEnumerable<string> WithPendingChanges => _pending.Keys;
+
+    /// <summary>
     /// Gets the posts and pages, drafts and scheduled ones included, that use each media file
-    /// (T-0112): a <c>/media/</c> address in their text or as their image. Keyed by the file's
-    /// name; files nothing uses aren't in it. Worked out on first use, once per catalog.
+    /// (T-0112): a <c>/media/</c> address in their text or as their image, or in their pending
+    /// changes' (ADR 0013). Keyed by the file's name; files nothing uses aren't in it. Worked out on
+    /// first use, once per catalog.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<ContentItem>> MediaUses => _mediaUses ??= FindMediaUses();
 
@@ -261,10 +294,11 @@ public sealed partial class ContentCatalog
         var uses = new Dictionary<string, List<ContentItem>>(StringComparer.Ordinal);
         foreach (var item in Posts.Concat(Pages).Concat(SpecialPages).Concat(Unpublished).OrderBy(i => i.Kind))
         {
-            var names = MediaAddress().Matches(item.Markdown).Select(m => m.Groups[1].Value);
-            if (item.Image is { } image && MediaAddress().Match(image) is { Success: true } match)
+            // What its pending changes use counts as the item's: they'll be public once published.
+            var names = MediaOf(item);
+            if (PendingOf(item.SourcePath) is { } changes)
             {
-                names = names.Append(match.Groups[1].Value);
+                names = names.Concat(MediaOf(changes));
             }
 
             foreach (var name in names.Distinct(StringComparer.Ordinal))
@@ -280,6 +314,13 @@ public sealed partial class ContentCatalog
         }
 
         return uses.ToFrozenDictionary(u => u.Key, u => (IReadOnlyList<ContentItem>)u.Value, StringComparer.Ordinal);
+    }
+
+    // The media files an item's text and image use, by name.
+    private static IEnumerable<string> MediaOf(ContentItem item)
+    {
+        var names = MediaAddress().Matches(item.Markdown).Select(m => m.Groups[1].Value);
+        return item.Image is { } image && MediaAddress().Match(image) is { Success: true } match ? names.Append(match.Groups[1].Value) : names;
     }
 
     // A stored file's address, as the media endpoint serves them: /media/{hash}-{name}.

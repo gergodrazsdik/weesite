@@ -89,7 +89,10 @@ public sealed partial class ContentLoader(
         var now = services.GetService<TimeProvider>()?.GetUtcNow() ?? DateTimeOffset.UtcNow;
         // Each text renders once (T-0177): a file the last load rendered, unchanged, isn't again.
         var renders = new RenderLoad();
-        var catalog = ContentCatalog.Build(site, [.. files.Select(f => ParseAndRender(f, site, media, renders))], media, now);
+        // Pending copies (ADR 0013) parse at their item's path, and stay apart from the items.
+        var items = files.Where(f => !ContentPaths.IsPending(f.Path)).Select(f => ParseAndRender(f, site, media, renders));
+        var pending = files.Where(f => ContentPaths.IsPending(f.Path)).Select(f => ParseAndRender(f with { Path = ContentPaths.ItemOf(f.Path) }, site, media, renders));
+        var catalog = ContentCatalog.Build(site, [.. items], media, now, [.. pending]);
         renderer.Finish(renders);
 
         foreach (var problem in catalog.Problems)

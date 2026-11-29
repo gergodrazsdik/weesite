@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Weesite.Content.Sources;
 
 namespace Weesite.Content;
@@ -9,10 +11,15 @@ public closed record SaveOutcome;
 /// <param name="Path">Its path in the content store.</param>
 /// <param name="ETag">Its new ETag, for the next save.</param>
 /// <param name="Unchanged">Whether the stored file already had this text, so nothing was written and no version was made.</param>
-public sealed record ContentSaved(string Path, string ETag, bool Unchanged = false) : SaveOutcome;
+/// <param name="Pending">Whether the changes wait in the item's pending copy (ADR 0013), and <paramref name="ETag"/> is that copy's.</param>
+public sealed record ContentSaved(string Path, string ETag, bool Unchanged = false, bool Pending = false) : SaveOutcome;
 
 /// <summary>Someone saved the item since it was opened; nothing was written.</summary>
-public sealed record ContentConflict : SaveOutcome;
+/// <param name="PublicChanged">
+/// Whether it's the public copy that changed since the pending changes were started (ADR 0013):
+/// publishing them would undo that change.
+/// </param>
+public sealed record ContentConflict(bool PublicChanged = false) : SaveOutcome;
 
 /// <summary>The draft isn't valid; nothing was written.</summary>
 /// <param name="Message">What's wrong.</param>
@@ -23,7 +30,25 @@ public sealed record ContentInvalid(string Message, ContentField Field = Content
 /// <param name="Path">Its path in the content store.</param>
 /// <param name="Draft">Its fields.</param>
 /// <param name="ETag">The version opened, for the conflict check on save.</param>
-public sealed record OpenedItem(string Path, ContentDraft Draft, string ETag);
+/// <param name="Pending">Whether it's the item's pending copy that was opened (ADR 0013), and <paramref name="ETag"/> is that copy's.</param>
+public sealed record OpenedItem(string Path, ContentDraft Draft, string ETag, bool Pending = false);
+
+/// <summary>How a save treats an item visitors can see now (ADR 0013).</summary>
+public enum SaveMode
+{
+    /// <summary>
+    /// The changes go public at once ("Save and publish"), as every save did before pending
+    /// copies. Saved at the pending copy's ETag, the pending changes go too, and the copy is deleted.
+    /// </summary>
+    Publish,
+
+    /// <summary>
+    /// A public item's changes wait in its pending copy, and the public site doesn't change
+    /// ("Save"). A status change that takes the item off the site acts at once, and takes the
+    /// changes with it. Other items save in place.
+    /// </summary>
+    Pending,
+}
 
 /// <summary>
 /// Told about each post or page a save or delete changed (T-0146), after it's written and loaded:
@@ -43,7 +68,8 @@ public interface IContentChanges
 /// the public site uses, keeps slugs unique, turns a changed slug of a public item into a redirect,
 /// writes only if nobody saved meanwhile (ETag), bumps the version marker for other replicas and
 /// reloads this one at once. A file keeps the path it was created with, so its revisions stay one
-/// history when its slug changes.
+/// history when its slug changes. An item visitors can see can keep its changes in a pending copy
+/// beside it, to publish or discard later (ADR 0013, <see cref="SaveMode.Pending"/>).
 /// </summary>
 public sealed class ContentEditor(
     IContentStore store,
@@ -53,7 +79,7 @@ public sealed class ContentEditor(
     Markdown.MarkdownRenderer renderer,
     IEnumerable<IContentChanges> changes)
 {
-    /// <summary>Opens an item.</summary>
+    /// <summary>Opens an item: its own file, the public copy when it has pending changes.</summary>
     /// <param name="path">Its path.</param>
     /// <param name="cancellationToken">Stops the read.</param>
     /// <returns>The item, or null when there's none or it doesn't parse.</returns>
@@ -71,6 +97,31 @@ public sealed class ContentEditor(
         }
 
         return new OpenedItem(path, ContentDraft.From(item), file.ETag);
+    }
+
+    /// <summary>
+    /// Opens an item for editing (ADR 0013): its pending changes when it's public and has some,
+    /// with the public copy's status, else the item itself.
+    /// </summary>
+    /// <param name="path">Its path.</param>
+    /// <param name="cancellationToken">Stops the read.</param>
+    /// <returns>The item, or null when there's none or it doesn't parse.</returns>
+    public async Task<OpenedItem?> OpenForEditingAsync(string path, CancellationToken cancellationToken)
+    {
+        if (await OpenAsync(path, cancellationToken) is not { } opened)
+        {
+            return null;
+        }
+
+        var language = content.Current.Site.Language;
+        if (ContentParser.Parse(path, opened.Draft.ToMarkdown(), language).Item is not { } item || !item.IsPublicAt(time.GetUtcNow())
+            || await store.ReadAsync(ContentPaths.PendingOf(path), cancellationToken) is not { } pending
+            || ContentDraft.Read(path, pending.Text).Item is not { } changes)
+        {
+            return opened;
+        }
+
+        return new OpenedItem(path, ContentDraft.From(changes) with { Status = opened.Draft.Status, PublishAt = opened.Draft.PublishAt }, pending.ETag, Pending: true);
     }
 
     /// <summary>Saves a draft.</summary>
@@ -104,7 +155,22 @@ public sealed class ContentEditor(
     /// </param>
     /// <param name="cancellationToken">Stops the save.</param>
     /// <returns>What happened.</returns>
-    public async Task<SaveOutcome> SaveAsync(string? path, ContentDraft draft, string? etag, int firstLine, Func<ContentItem, bool>? mayEdit, CancellationToken cancellationToken)
+    public Task<SaveOutcome> SaveAsync(string? path, ContentDraft draft, string? etag, int firstLine, Func<ContentItem, bool>? mayEdit, CancellationToken cancellationToken) =>
+        SaveAsync(path, draft, etag, firstLine, mayEdit, SaveMode.Publish, cancellationToken);
+
+    /// <summary>Saves a draft, publishing a public item's changes or keeping them pending (ADR 0013).</summary>
+    /// <param name="path">The item's path, or null for a new item.</param>
+    /// <param name="draft">The fields.</param>
+    /// <param name="etag">
+    /// The ETag it was opened at: the pending copy's when the editor opened that
+    /// (<see cref="OpenForEditingAsync"/>), else the item's; ignored for a new item.
+    /// </param>
+    /// <param name="firstLine">The line the text starts on in what the editor sent: 1 for the text alone, after the front matter for a whole file.</param>
+    /// <param name="mayEdit">Whether the editor may change another item; null for every item (T-0177).</param>
+    /// <param name="mode">Whether a public item's changes go public now or wait in its pending copy.</param>
+    /// <param name="cancellationToken">Stops the save.</param>
+    /// <returns>What happened.</returns>
+    public async Task<SaveOutcome> SaveAsync(string? path, ContentDraft draft, string? etag, int firstLine, Func<ContentItem, bool>? mayEdit, SaveMode mode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(draft);
         var catalog = content.Current;
@@ -122,6 +188,8 @@ public sealed class ContentEditor(
 
         StoredFile? current = null;
         ContentItem? before = null;
+        StoredFile? pending = null;
+        var toPending = false;
         if (path is not null)
         {
             current = await store.ReadAsync(path, cancellationToken);
@@ -130,9 +198,22 @@ public sealed class ContentEditor(
                 return new ContentInvalid("The item no longer exists.");
             }
 
-            // A public item's old slug keeps working as a redirect.
             before = ContentParser.Parse(path, current.Text, catalog.Site.Language).Item;
-            if (before is not null && before.Slug != draft.Slug && before.IsPublicAt(now) && !before.IsSpecial && draft.Slug.Length > 0)
+            if (before is not null && before.IsPublicAt(now))
+            {
+                // A public item's changes wait in its pending copy, unless they take it off the
+                // site: a status change acts at once (ADR 0013). The copy keeps the item's status.
+                pending = await store.ReadAsync(ContentPaths.PendingOf(path), cancellationToken);
+                var staysPublic = draft.Status == ContentStatus.Published || (draft.Status == ContentStatus.Scheduled && draft.PublishAt <= now);
+                toPending = mode == SaveMode.Pending && staysPublic;
+                if (toPending)
+                {
+                    draft = draft with { Status = before.Status, PublishAt = before.PublishAt };
+                }
+            }
+
+            // A public item's old slug keeps working as a redirect, from when the change goes public.
+            if (!toPending && before is not null && before.Slug != draft.Slug && before.IsPublicAt(now) && !before.IsSpecial && draft.Slug.Length > 0)
             {
                 draft = draft with { RedirectFrom = [.. draft.RedirectFrom, before.Slug] };
             }
@@ -210,26 +291,159 @@ public sealed class ContentEditor(
             return new ContentInvalid($"The slug '{draft.Slug}' still leads to another item, which had it before; choose another.", ContentField.Slug);
         }
 
+        if (toPending)
+        {
+            return await SavePendingAsync(target, text, etag, current!, pending, cancellationToken);
+        }
+
+        // Saved at the pending copy's ETag, the pending changes go public with this save, provided
+        // the public copy is still what they were started from (ADR 0013).
+        var publishing = pending is not null && pending.ETag == etag && current is not null;
+        if (publishing && pending!.BasedOn is { } basedOn && basedOn != BaseOf(target, current!.Text))
+        {
+            return new ContentConflict(PublicChanged: true);
+        }
+
         // The version opened already says this: a write would only add a version that's the same as
         // the last, and an audit entry for nothing (F-0174). At an older ETag it's still a conflict,
         // as any save there is. A file written by hand or by an app counts as the editor would write
         // it: quotes, the order of the fields or a list's style alone aren't a change (F-0177).
-        if (current is not null && current.ETag == etag
-            && (string.Equals(current.Text, text, StringComparison.Ordinal) || string.Equals(AsWritten(target, current.Text), text, StringComparison.Ordinal)))
+        if (current is not null && (current.ETag == etag || publishing) && SameText(target, current.Text, text))
         {
+            if (publishing)
+            {
+                await DropPendingAsync(target, pending!, cancellationToken);
+            }
+
             return new ContentSaved(target, current.ETag, Unchanged: true);
         }
 
-        var saved = await store.WriteAsync(target, text, path is null ? null : etag, cancellationToken);
+        var saved = await store.WriteAsync(target, text, path is null ? null : publishing ? current!.ETag : etag, cancellationToken);
         if (saved is null)
         {
             return new ContentConflict();
+        }
+
+        if (publishing)
+        {
+            // If this fails, the copy is left holding what's now public: equal, it's dropped later.
+            await store.DeleteAsync(ContentPaths.PendingOf(target), pending!.ETag, CancellationToken.None);
         }
 
         // Written: the rest isn't stopped with the request, or no replica would reload (F-0114).
         await reloader.ReloadAfterWriteAsync(store);
         Tell(before, parsed.Item);
         return new ContentSaved(target, saved);
+    }
+
+    /// <summary>
+    /// Publishes an item's pending changes (ADR 0013): its pending copy becomes the public one, with
+    /// the public copy's status, and is deleted. A changed slug leaves a redirect now.
+    /// </summary>
+    /// <param name="path">The item's path.</param>
+    /// <param name="etag">The pending copy's ETag, as opened.</param>
+    /// <param name="mayEdit">Whether the editor may change another item; null for every item (T-0177).</param>
+    /// <param name="cancellationToken">Stops the save.</param>
+    /// <returns>
+    /// What happened: a conflict when the pending copy changed or is gone, or when the public copy
+    /// changed since the changes were started (<see cref="ContentConflict.PublicChanged"/>).
+    /// </returns>
+    public async Task<SaveOutcome> PublishChangesAsync(string path, string etag, Func<ContentItem, bool>? mayEdit, CancellationToken cancellationToken)
+    {
+        if (!ContentPaths.IsValid(path))
+        {
+            return new ContentInvalid("That isn't a post's or page's file.");
+        }
+
+        if (await OpenForEditingAsync(path, cancellationToken) is not { Pending: true } opened || opened.ETag != etag)
+        {
+            return new ContentConflict();
+        }
+
+        return await SaveAsync(path, opened.Draft, etag, 1, mayEdit, SaveMode.Publish, cancellationToken);
+    }
+
+    /// <summary>Discards an item's pending changes (ADR 0013): its pending copy is deleted, and the public copy stays.</summary>
+    /// <param name="path">The item's path.</param>
+    /// <param name="etag">The pending copy's ETag, as opened: newer changes aren't discarded.</param>
+    /// <param name="cancellationToken">Stops the delete.</param>
+    /// <returns>True when they were discarded; false when they changed or were gone.</returns>
+    public async Task<bool> DiscardChangesAsync(string path, string etag, CancellationToken cancellationToken)
+    {
+        if (!ContentPaths.IsValid(path) || !await store.DeleteAsync(ContentPaths.PendingOf(path), etag, cancellationToken))
+        {
+            return false;
+        }
+
+        await reloader.ReloadAfterWriteAsync(store);
+        return true;
+    }
+
+    // A public item's changes, into its pending copy (ADR 0013). Opened at the public copy's ETag,
+    // the copy is started (or a copy left behind equal to the public one is replaced); opened at
+    // the copy's, it's updated. Changes undone, back to the public text, drop the copy.
+    private async Task<SaveOutcome> SavePendingAsync(string path, string text, string? etag, StoredFile current, StoredFile? pending, CancellationToken cancellationToken)
+    {
+        var leftOver = pending is not null && SameText(path, current.Text, pending.Text);
+        if (etag != current.ETag && etag != pending?.ETag)
+        {
+            return new ContentConflict();
+        }
+
+        if (etag == current.ETag && pending is not null && !leftOver)
+        {
+            // Someone started changes since this was opened.
+            return new ContentConflict();
+        }
+
+        if (SameText(path, current.Text, text))
+        {
+            if (pending is not null)
+            {
+                await DropPendingAsync(path, pending, cancellationToken);
+            }
+
+            return new ContentSaved(path, current.ETag, Unchanged: pending is null);
+        }
+
+        if (pending is not null && etag == pending.ETag && SameText(path, pending.Text, text))
+        {
+            return new ContentSaved(path, pending.ETag, Unchanged: true, Pending: true);
+        }
+
+        var basedOn = !leftOver && pending?.BasedOn is { } kept ? kept : BaseOf(path, current.Text);
+        var saved = await store.WriteAsync(ContentPaths.PendingOf(path), text, pending?.ETag, basedOn, cancellationToken);
+        if (saved is null)
+        {
+            return new ContentConflict();
+        }
+
+        await reloader.ReloadAfterWriteAsync(store);
+        return new ContentSaved(path, saved, Pending: true);
+    }
+
+    // Deletes a pending copy that holds nothing new, and reloads so the admin stops showing it.
+    private async Task DropPendingAsync(string path, StoredFile pending, CancellationToken cancellationToken)
+    {
+        if (await store.DeleteAsync(ContentPaths.PendingOf(path), pending.ETag, cancellationToken))
+        {
+            await reloader.ReloadAfterWriteAsync(store);
+        }
+    }
+
+    // Whether a stored text and a new one say the same, as the editor writes them.
+    private static bool SameText(string path, string stored, string text) =>
+        string.Equals(stored, text, StringComparison.Ordinal) || string.Equals(AsWritten(path, stored), text, StringComparison.Ordinal);
+
+    // What a pending copy is based on (ADR 0013): the public copy as the editor writes it, without
+    // its status, which changes without changing what the copy was started from (a scheduled item
+    // that comes due is saved as published).
+    private static string BaseOf(string path, string text)
+    {
+        var written = ContentDraft.Read(path, text).Item is { } item
+            ? (ContentDraft.From(item) with { Status = ContentStatus.Published, PublishAt = null }).ToMarkdown()
+            : text;
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(written)))[..32];
     }
 
     /// <summary>
@@ -251,6 +465,12 @@ public sealed class ContentEditor(
         if (!await store.DeleteAsync(path, etag, cancellationToken))
         {
             return false;
+        }
+
+        // Its pending changes go with it (ADR 0013).
+        if (await store.ReadAsync(ContentPaths.PendingOf(path), CancellationToken.None) is { } pending)
+        {
+            await store.DeleteAsync(pending.Path, pending.ETag, CancellationToken.None);
         }
 
         await reloader.ReloadAfterWriteAsync(store);

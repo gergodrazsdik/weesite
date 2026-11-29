@@ -14,7 +14,12 @@ namespace Weesite.Content.Sources;
 /// <param name="Path">The path in the content container, such as <c>posts/hello-world.md</c>.</param>
 /// <param name="Text">The Markdown with its front matter.</param>
 /// <param name="ETag">The version this text is, for conflict checks on save.</param>
-public sealed record StoredFile(string Path, string Text, string ETag);
+/// <param name="BasedOn">
+/// For an item's pending copy (ADR 0013), what its public copy was when the changes were started,
+/// as <see cref="IContentStore.WriteAsync(string, string, string?, string?, CancellationToken)"/>
+/// was given it; null for other files, and where the store doesn't keep it.
+/// </param>
+public sealed record StoredFile(string Path, string Text, string ETag, string? BasedOn = null);
 
 /// <summary>An earlier version of a content file (Blob versioning).</summary>
 /// <param name="VersionId">The version's ID.</param>
@@ -43,7 +48,21 @@ public interface IContentStore
     /// <param name="ifMatch">The expected ETag, or null for a new file.</param>
     /// <param name="cancellationToken">Stops the write.</param>
     /// <returns>The new ETag, or null when the file changed (or exists) meanwhile.</returns>
-    Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken);
+    Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken) =>
+        WriteAsync(path, text, ifMatch, null, cancellationToken);
+
+    /// <summary>
+    /// Writes a content file as <see cref="WriteAsync(string, string, string?, CancellationToken)"/>
+    /// does, and keeps what it's based on with it: for an item's pending copy, what its public copy
+    /// was when the changes were started (ADR 0013), which <see cref="ReadAsync"/> gives back.
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <param name="text">The new text.</param>
+    /// <param name="ifMatch">The expected ETag, or null for a new file.</param>
+    /// <param name="basedOn">What it's based on, or null for nothing.</param>
+    /// <param name="cancellationToken">Stops the write.</param>
+    /// <returns>The new ETag, or null when the file changed (or exists) meanwhile.</returns>
+    Task<string?> WriteAsync(string path, string text, string? ifMatch, string? basedOn, CancellationToken cancellationToken);
 
     /// <summary>Changes the version marker, so other replicas reload.</summary>
     /// <param name="cancellationToken">Stops the write.</param>
@@ -80,7 +99,7 @@ public interface IContentStore
     /// <returns>The file, or null when there's none.</returns>
     Task<StoredFile?> ReadSettingsFileAsync(string name, CancellationToken cancellationToken);
 
-    /// <summary>Writes a file of the settings container if it's still the version that was read (as <see cref="WriteAsync"/>).</summary>
+    /// <summary>Writes a file of the settings container if it's still the version that was read (as <see cref="WriteAsync(string, string, string?, CancellationToken)"/>).</summary>
     /// <param name="name">The file's name.</param>
     /// <param name="text">The new text.</param>
     /// <param name="ifMatch">The expected ETag, or null for a new file.</param>
@@ -180,11 +199,12 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
             return [];
         }
 
-        // Item files only (T-0201): another .md in the container isn't an item, and would load as one.
+        // Items and their pending copies only (T-0201): another .md in the container isn't an
+        // item, and would load as one.
         var names = new List<string>();
         await foreach (var blob in Content.GetBlobsAsync(cancellationToken: cancellationToken))
         {
-            if (ContentPaths.IsValid(blob.Name))
+            if (ContentPaths.IsValid(blob.Name) || ContentPaths.IsPending(blob.Name))
             {
                 names.Add(blob.Name);
             }
@@ -230,8 +250,15 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
     /// <summary>The metadata that ties a content file's versions to one life of the file (F-0054).</summary>
     internal const string LifeKey = "life";
 
+    /// <summary>The metadata that holds what a pending copy is based on (ADR 0013).</summary>
+    internal const string BasedOnKey = "basedon";
+
     /// <inheritdoc />
-    public async Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken)
+    public Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken) =>
+        WriteAsync(path, text, ifMatch, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<string?> WriteAsync(string path, string text, string? ifMatch, string? basedOn, CancellationToken cancellationToken)
     {
         // A new file starts a life with its own ID; every later save carries it on, so the
         // versions of one life share it, and a file deleted and written again starts a new one
@@ -254,8 +281,18 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
             }
         }
 
-        var metadata = life is null ? null : new Dictionary<string, string> { [LifeKey] = life };
-        var etag = await WriteAsync(Content, path, text, "text/markdown; charset=utf-8", ifMatch, cancellationToken, metadata);
+        var metadata = new Dictionary<string, string>();
+        if (life is not null)
+        {
+            metadata[LifeKey] = life;
+        }
+
+        if (basedOn is not null)
+        {
+            metadata[BasedOnKey] = basedOn;
+        }
+
+        var etag = await WriteAsync(Content, path, text, "text/markdown; charset=utf-8", ifMatch, cancellationToken, metadata.Count > 0 ? metadata : null);
         if (etag is not null)
         {
             await PruneVersionsAsync(Content, path, retention, cancellationToken);
@@ -331,7 +368,8 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
         try
         {
             var download = await container.GetBlobClient(path).DownloadContentAsync(cancellationToken);
-            return new StoredFile(path, download.Value.Content.ToString(), download.Value.Details.ETag.ToString());
+            var basedOn = download.Value.Details.Metadata is { } metadata && metadata.TryGetValue(BasedOnKey, out var value) ? value : null;
+            return new StoredFile(path, download.Value.Content.ToString(), download.Value.Details.ETag.ToString(), basedOn);
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
@@ -446,12 +484,14 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
 }
 
 /// <summary>
-/// Content files in a directory (tests): ETags are content hashes, no revisions, and the version
-/// marker lives in memory (only one app reads a directory).
+/// Content files in a directory (tests, <c>Content:Path</c>): ETags are content hashes, no
+/// revisions, and the version marker lives in memory (only one app reads a directory), as does what
+/// a pending copy is based on (ADR 0013): after a restart that's unknown.
 /// </summary>
 public sealed class FileContentStore(string root) : IContentStore, IContentSource
 {
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _basedOn = new(StringComparer.Ordinal);
     private int _version;
 
     // As a content source (T-0208): the same directory, so one class reads and writes it, and
@@ -470,8 +510,8 @@ public sealed class FileContentStore(string root) : IContentStore, IContentSourc
         foreach (var file in Directory.EnumerateFiles(content, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             var path = Path.GetRelativePath(content, file).Replace('\\', '/');
-            // Item files only, .md in any case, as the blob store reads them (T-0201).
-            if (!ContentPaths.IsValid(path))
+            // Items and their pending copies only, .md in any case, as the blob store reads them (T-0201).
+            if (!ContentPaths.IsValid(path) && !ContentPaths.IsPending(path))
             {
                 continue;
             }
@@ -495,11 +535,34 @@ public sealed class FileContentStore(string root) : IContentStore, IContentSourc
         Task.FromResult<string?>(Volatile.Read(ref _version).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <inheritdoc />
-    public Task<StoredFile?> ReadAsync(string path, CancellationToken cancellationToken) => ReadFileAsync(path, FullPath(path), cancellationToken);
+    public async Task<StoredFile?> ReadAsync(string path, CancellationToken cancellationToken) =>
+        await ReadFileAsync(path, FullPath(path), cancellationToken) is { } file
+            ? file with { BasedOn = _basedOn.TryGetValue(path, out var basedOn) && basedOn.StartsWith(file.ETag + " ", StringComparison.Ordinal) ? basedOn[(file.ETag.Length + 1)..] : null }
+            : null;
 
     /// <inheritdoc />
     public Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken) =>
-        WriteFileAsync(FullPath(path), text, ifMatch, cancellationToken);
+        WriteAsync(path, text, ifMatch, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<string?> WriteAsync(string path, string text, string? ifMatch, string? basedOn, CancellationToken cancellationToken)
+    {
+        var etag = await WriteFileAsync(FullPath(path), text, ifMatch, cancellationToken);
+        if (etag is not null)
+        {
+            // Kept with the ETag it was written at: a file changed by hand since isn't based on it.
+            if (basedOn is null)
+            {
+                _basedOn.TryRemove(path, out _);
+            }
+            else
+            {
+                _basedOn[path] = $"{etag} {basedOn}";
+            }
+        }
+
+        return etag;
+    }
 
     /// <inheritdoc />
     public Task<StoredFile?> ReadSettingsFileAsync(string name, CancellationToken cancellationToken)
@@ -571,6 +634,7 @@ public sealed class FileContentStore(string root) : IContentStore, IContentSourc
             }
 
             File.Delete(file);
+            _basedOn.TryRemove(path, out _);
             return true;
         }
         finally
