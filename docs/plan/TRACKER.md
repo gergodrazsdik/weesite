@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0229, F-0300, Q-0013, MT-0001.
+Next free IDs: T-0229, F-0305, Q-0013, MT-0001.
 
 ## Now
 
@@ -87,6 +87,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] `just coverage`: every suite's Cobertura report merged, lines and branches by area; done: `scripts/coverage-summary.py` merges them (lines exactly, branches as a lower bound: Microsoft's merges lose a fifth of the branches), the app's assemblies without generated code (`tests/code-coverage.xml`), no new tool; 92.9 % of lines and at least 85.3 % of branches — 2026-11-29, branch `test/coverage`
   - [x] The seed command (0 %), against Azurite: `SeedCommandTests` (a first seed, a second run that writes nothing, editor saves kept, the version bump and the queue message, a missing directory), `SeedCommand` 27 of 27 lines; F-0295 found on the way — 2026-11-29, branch `test/coverage`
   - [x] Contract tests: the same cases against both implementations of each store, instead of the few ad hoc ones; done for the editors, the audit log, the OAuth store, comments, contact messages, the digests' state, and the import and upload staging (112 cases, `ContractStorage`: one Azurite per class), replacing ten ad hoc tests; left: reactions, page views, the visitor counters, the vector store; F-0287–F-0294 found on the way — 2026-11-29, branch `test/store-contracts`
+  - [x] Contract tests, second round: reactions, page views and the day's salt, the visitor counters and challenges, the vector store (`Weesite.Search.Tests` gets Azurite through `ContractBlobs`), replacing seven ad hoc tests; F-0300–F-0304 found on the way — 2026-11-29, branch `test/store-contracts-2`
   - [x] `BoundedCache`'s eviction, `CountryDatabaseLoader`'s failures (nothing wrong found), `ImportStaging` (in the contract tests) — 2026-11-29, branch `test/store-contracts`
   - [ ] JavaScript: unit tests in T-0223; coverage from the browser tests still open (Q-0010)
 - [x] T-0219 Test runs: parallelism measured at a few `--maximum-parallel-tests` values (wall time and flakes) before changing it, one `Eventually` helper for the four polling loops; done: measured at 4 to 64 (web and browser tests, 20 runs, no failures; lower limits slower), TUnit's default of twice the processors kept; one `Eventually` helper for the five polling loops; F-0285 found on the way — 2026-11-29, branch `test/runs`
@@ -154,6 +155,11 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0297 `EditorTools.GetItemAsync` repeats `OpenAsync`'s open-and-check inline, and the editor tools write both `Seo.ContentUrls.PathOf` and `ContentUrls.PathOf` (T-0215); fixed: `GetItemAsync` opens through `OpenAsync`, and `ContentUrls.PathOf` is written one way — 2026-11-29, branch `fix/review-findings`
 - [x] F-0298 `BlobVectorStore` and `CodeHighlighter` still take an optional logger and check it for null at each use, where `SearchIndexProvider` now defaults to `NullLogger` (T-0215); fixed: both default to `NullLogger` — 2026-11-29, branch `fix/review-findings`
 - [x] F-0299 The image renderer's comment on file links (T-0105, T-0113) sits above the wrong branch; the autolink problem text repeats `LinkPolicy.Check`'s wording instead of sharing it; `CultureInfo` written in full beside its using (T-0215); fixed: the comment above the file-link branch, one `LinkPolicy.ShowsAsText` for the three problem texts, `CultureInfo` short — 2026-11-29, branch `fix/review-findings`
+- [x] F-0300 The memory vector store saved keys that aren't items, which the Blob store refuses; it refuses them now (T-0218) — 2026-11-29, branch `test/store-contracts-2`
+- [x] F-0301 The memory page view store's clean-up emptied its queue and put back what it kept without a lock, so a view added meanwhile could be lost and a read could miss kept views (its test failed 4 runs in 5); one list under one lock now (T-0218) — 2026-11-29, branch `test/store-contracts-2`
+- [x] F-0302 The memory reaction store read its events without the lock, so a read during a clean-up could miss kept events; reads copy under the lock now (T-0218) — 2026-11-29, branch `test/store-contracts-2`
+- [-] F-0303 The table visitor store refuses a count after 5 colliding tries even below the limit, as flood protection; the memory store never does. By design, and memory can't reproduce contention; the contract checks only that the limit isn't passed (T-0218) — 2026-11-29, branch `test/store-contracts-2`
+- [-] F-0304 The Blob vector store drops vectors whose length differs from the first's; the memory store keeps them. One model always gives one length, so no caller reaches it (T-0218) — 2026-11-29, branch `test/store-contracts-2`
 
 ## Open questions
 
