@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The admin's scripts take their texts from `AdminResource.resx`** with the rest of the admin: the editor's toolbar and dialogs, the media picker, the menu and theme editors, and the copy and confirm messages. A translation of the admin now covers them too ([languages](docs/languages.md)).
 - **Code scanning runs from the `codeql` workflow** instead of GitHub's default setup, and now covers the browser scripts too; pull requests that change only docs skip it. `just github-settings` turns default setup off, so run it once after updating (`docs/deploy.md`).
 - **The admin's media picker is built with [Lit](https://lit.dev)** (BSD 3-Clause), a small library for web components, served from the site like its other scripts. It looks and works as before. Lit's files are in `src/Weesite.Web/wwwroot/lib/`, copied from npm by `just vendor` (NOTICE); `/lib/` serves them, so a page can no longer have the slug `lib`.
 - **Scripts that other scripts load are cached as long as the pages' own** (an import map sends them to their fingerprinted addresses), and a first visit fetches them at once instead of one after another (`modulepreload`). The map is one small inline script, which the Content Security Policy allows by its hash.
