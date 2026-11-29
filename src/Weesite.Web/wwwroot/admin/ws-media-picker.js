@@ -13,12 +13,14 @@
 //
 // Written with Lit (T-0226, a trial): the button and the dialog render from the picker's state,
 // in the light DOM, so the admin's styles apply. The dialog renders into document.body with
-// lit-html's render(), outside the editor's form.
+// lit-html's render(), outside the editor's form. The dialog controller opens and closes it, and
+// gives the focus back to the button (T-0228).
 //
 // Its texts are the element's data attributes, written by the page from its resources (T-0222),
 // read through text().
 import { LitElement, html, nothing, render } from "lit";
 import { live } from "lit/directives/live.js";
+import { DialogController } from "./dialog-controller.js";
 import { acceptDrops, preview } from "./files.js";
 
 // How many stored files the dialog shows before Show more (T-0131).
@@ -73,6 +75,8 @@ class WsMediaPicker extends LitElement {
     this.altNote = "";
     this.chosen = "";
     this.message = "";
+    // Back to the button, unless something went into the text: then the text keeps the focus (F-0114).
+    this.modal = new DialogController(this, () => this.dialog);
   }
 
   // Light DOM, the button before the element's own content (the link for pages without JavaScript).
@@ -163,7 +167,7 @@ class WsMediaPicker extends LitElement {
       <form method="dialog" @submit=${this.submitted}>
         <div class="picker-head">
           <h2 id="${id}-heading">${this.heading}</h2>
-          <button type="button" class="close" aria-label=${this.text("close")} @click=${() => this.dialog.close()}>×</button>
+          <button type="button" class="close" aria-label=${this.text("close")} @click=${() => this.modal.close()}>×</button>
         </div>
         <div class="picker-body">
           <p class="notice" role="alert" ?hidden=${!this.message}>${this.message}</p>
@@ -198,7 +202,7 @@ class WsMediaPicker extends LitElement {
           <button type="button" class="btn small more" ?hidden=${!more} @click=${this.showMore}>${this.text("more")}</button>
         </div>
         <div class="picker-foot">
-          <button type="button" class="btn cancel" @click=${() => this.dialog.close()}>${this.text("cancel")}</button>
+          <button type="button" class="btn cancel" @click=${() => this.modal.close()}>${this.text("cancel")}</button>
           <button type="submit" class="btn primary">${this.text(this.fieldMode ? "use" : "insert")}</button>
         </div>
       </form>`;
@@ -218,15 +222,6 @@ class WsMediaPicker extends LitElement {
     this.altInput = this.dialog.querySelector(`#${this.ids}-alt`);
     this.drop = this.dialog.querySelector(".drop");
     acceptDrops(this.drop, this.fileInput);
-    // Back to the button, unless something went into the text: then the text keeps the focus
-    // (the close event comes after insert() has focused it) (F-0114).
-    this.dialog.addEventListener("close", () => {
-      if (this.inserted) {
-        this.inserted = false;
-        return;
-      }
-      this.querySelector('button[aria-haspopup="dialog"]')?.focus();
-    });
   }
 
   // Opens the dialog with a file already chosen (dropped on the editor) and asks for its description.
@@ -252,7 +247,7 @@ class WsMediaPicker extends LitElement {
     // The card's description so far: kept, unless another image is chosen or one is typed.
     this.alt = this.altField?.value ?? "";
     this.prefilled = this.alt;
-    this.dialog.showModal();
+    this.modal.open(this.querySelector('button[aria-haspopup="dialog"]'));
     this.load();
   }
 
@@ -376,7 +371,7 @@ class WsMediaPicker extends LitElement {
     this.textarea.dispatchEvent(new Event("input", { bubbles: true }));
     this.textarea.dispatchEvent(new Event("change", { bubbles: true }));
     this.alt = "";
-    this.dialog.close();
+    this.modal.close();
   }
 
   async upload() {
@@ -439,9 +434,7 @@ class WsMediaPicker extends LitElement {
     this.hadCursor = true;
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
     this.alt = "";
-    this.inserted = true;
-    this.dialog.close();
-    textarea.focus();
+    this.modal.close(textarea);
   }
 }
 
