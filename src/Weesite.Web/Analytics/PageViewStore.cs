@@ -32,21 +32,35 @@ internal interface IPageViewStore : IDaySalts
 }
 
 /// <summary>Page views in memory: content from files (tests), where nothing persists.</summary>
+/// <remarks>
+/// The views are under one lock: a clean-up takes the old ones out while the writer adds and the
+/// analytics read, and neither loses or misses a view the clean-up keeps, as with the table.
+/// </remarks>
 internal sealed class MemoryPageViewStore : IPageViewStore
 {
-    private readonly ConcurrentQueue<PageView> _views = new();
+    private readonly Lock _lock = new();
+    private readonly List<PageView> _views = [];
     private readonly ConcurrentDictionary<DateOnly, byte[]> _salts = new();
 
     /// <summary>Gets every view kept, oldest first.</summary>
-    public IReadOnlyList<PageView> All => [.. _views];
+    public IReadOnlyList<PageView> All
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _views];
+            }
+        }
+    }
 
     /// <inheritdoc />
     public Task AddAsync(IReadOnlyList<PageView> views, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(views);
-        foreach (var view in views)
+        lock (_lock)
         {
-            _views.Enqueue(view);
+            _views.AddRange(views);
         }
 
         return Task.CompletedTask;
@@ -56,7 +70,7 @@ internal sealed class MemoryPageViewStore : IPageViewStore
     public async IAsyncEnumerable<PageView> ReadAsync(DateOnly from, DateOnly to, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await Task.Yield();
-        foreach (var view in _views.Where(v => DayOf(v.At) >= from && DayOf(v.At) <= to).OrderBy(v => v.At))
+        foreach (var view in All.Where(v => DayOf(v.At) >= from && DayOf(v.At) <= to).OrderBy(v => v.At))
         {
             yield return view;
         }
@@ -69,12 +83,10 @@ internal sealed class MemoryPageViewStore : IPageViewStore
     /// <inheritdoc />
     public Task<int> CleanUpAsync(DateOnly viewsFrom, DateOnly saltsFrom, CancellationToken cancellationToken)
     {
-        var kept = _views.Where(v => DayOf(v.At) >= viewsFrom).ToList();
-        var deleted = _views.Count - kept.Count;
-        _views.Clear();
-        foreach (var view in kept)
+        int deleted;
+        lock (_lock)
         {
-            _views.Enqueue(view);
+            deleted = _views.RemoveAll(v => DayOf(v.At) < viewsFrom);
         }
 
         foreach (var day in _salts.Keys.Where(d => d < saltsFrom))
@@ -91,15 +103,10 @@ internal sealed class MemoryPageViewStore : IPageViewStore
     public int RemoveWhere(Func<PageView, bool> match)
     {
         ArgumentNullException.ThrowIfNull(match);
-        var kept = _views.Where(v => !match(v)).ToList();
-        var removed = _views.Count - kept.Count;
-        _views.Clear();
-        foreach (var view in kept)
+        lock (_lock)
         {
-            _views.Enqueue(view);
+            return _views.RemoveAll(v => match(v));
         }
-
-        return removed;
     }
 
     private static DateOnly DayOf(DateTimeOffset at) => DateOnly.FromDateTime(at.UtcDateTime);
