@@ -1,10 +1,20 @@
 // The edit page's smaller enhancements (ADR 0006): the summary's and the SEO title's character
-// counts, the social card preview following the image field, <ws-tag-input>, which shows the
-// comma-separated tags as removable labels with suggestions from the tags already in use, and a question before leaving
-// with unsaved changes. Without JavaScript the plain fields work as before. The texts are the data
-// attributes of the elements they're for, written by the page from its resources (T-0222).
-
-const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
+// counts, the social card preview following the image field, the slug following the title, the
+// publish time following the status, Ctrl+S, the unsaved-changes note, a notice when someone else
+// saved the item meanwhile, and a question before leaving with unsaved changes. The tags are
+// <ws-tag-input> (ws-tag-input.js). Without JavaScript the plain fields work as before. The texts
+// are the data attributes of the elements they're for, written by the page from its resources
+// (T-0222).
+//
+// The form is the server's, and posts without JavaScript, so it isn't a component (T-0228). Lit
+// renders what the script owns all of: the saved-elsewhere notice, into its empty live region.
+// The rest sets one property of an element the server rendered (a count's text and class, a
+// field's value or disabled, the card's src and hidden): lit-html's render() fills an element's
+// children, not its own attributes, so it would have to take over the markup around them. The
+// unsaved note keeps the server's text until it changes, so a screen reader doesn't hear it again
+// on load.
+import { html, render } from "lit";
+import "./ws-tag-input.js";
 
 // "45 / 160": search engines show about 160 characters of a summary. The SEO title's count is the
 // whole <title>: the field, or its fallback (the title) while it's empty, plus the site's name
@@ -49,120 +59,6 @@ if (card && note && image) {
     note.hidden = Boolean(src);
   });
 }
-
-class WsTagInput extends HTMLElement {
-  connectedCallback() {
-    this.field = this.querySelector("input");
-    if (!this.field || this.box) {
-      return;
-    }
-    this.colours = new Map(
-      [...this.querySelectorAll("datalist option")].map((option) => [option.value, option.dataset.colour ?? ""]),
-    );
-
-    // The original field stays in the form, hidden, and holds the comma-separated value.
-    this.box = document.createElement("div");
-    this.box.className = "chips";
-    this.entry = document.createElement("input");
-    this.entry.type = "text";
-    this.entry.id = `${this.field.id}-entry`;
-    this.entry.placeholder = this.dataset.placeholder ?? "";
-    this.entry.autocomplete = "off";
-    this.entry.setAttribute("list", this.field.getAttribute("list") ?? "");
-    this.entry.setAttribute("aria-describedby", this.field.getAttribute("aria-describedby") ?? "");
-    const label = this.querySelector("label");
-    if (label) {
-      label.htmlFor = this.entry.id;
-      label.textContent = this.dataset.label ?? "";
-    }
-    // A tag error marks the field the server rendered; the visible entry carries it now, and the
-    // notice's "Go to field" link leads to it (F-0119).
-    if (this.field.getAttribute("aria-invalid") === "true") {
-      this.entry.setAttribute("aria-invalid", "true");
-    }
-    for (const link of document.querySelectorAll(`a[href="#${this.field.id}"]`)) {
-      link.setAttribute("href", `#${this.entry.id}`);
-    }
-    this.field.hidden = true;
-    this.field.removeAttribute("list");
-    this.field.after(this.box);
-    this.box.append(this.entry);
-    // Says which tag went in or out, for screen readers (F-0091 L29).
-    this.announcer = document.createElement("span");
-    this.announcer.className = "visually-hidden";
-    this.announcer.setAttribute("role", "status");
-    this.box.after(this.announcer);
-
-    this.entry.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === ",") {
-        event.preventDefault();
-        this.add(this.entry.value);
-      } else if (event.key === "Backspace" && this.entry.value === "") {
-        const tags = this.tags;
-        const removed = tags.pop();
-        this.tags = tags;
-        if (removed) {
-          this.announcer.textContent = fill(this.dataset.removed, `#${removed}`);
-        }
-      }
-    });
-    this.entry.addEventListener("blur", () => this.add(this.entry.value));
-    this.render();
-  }
-
-  get tags() {
-    return this.field.value.split(",").map((t) => t.trim()).filter(Boolean);
-  }
-
-  set tags(tags) {
-    this.field.value = [...new Set(tags)].join(", ");
-    this.render();
-    // The hidden field changed: the editor's autosave and leave check listen for input.
-    this.field.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-
-  add(text) {
-    // As the server takes tags: lowercase, composed, spaces as hyphens (F-0091 L1). Text with
-    // commas, as pasted, is several tags (F-0119).
-    const added = text
-      .split(",")
-      .map((part) => part.trim().replace(/^#/u, "").normalize("NFC").toLowerCase().replace(/\s+/gu, "-"))
-      .filter((tag) => tag && !this.tags.includes(tag));
-    this.entry.value = "";
-    if (added.length > 0) {
-      this.tags = [...this.tags, ...added];
-      this.announcer.textContent = fill(this.dataset.added, added.map((tag) => `#${tag}`).join(", "));
-    }
-  }
-
-  // Only the chips are replaced: the entry stays where it is, so it keeps the focus and the next
-  // tag can be typed straight away (F-0090).
-  render() {
-    for (const chip of this.box.querySelectorAll(".tag")) {
-      chip.remove();
-    }
-    this.entry.before(
-      ...this.tags.map((tag) => {
-        const chip = document.createElement("span");
-        chip.className = `tag ${this.colours.get(tag) ?? ""}`.trim();
-        chip.textContent = `#${tag}`;
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.textContent = "×";
-        remove.setAttribute("aria-label", fill(this.dataset.remove, tag));
-        remove.addEventListener("click", () => {
-          this.tags = this.tags.filter((t) => t !== tag);
-          this.announcer.textContent = fill(this.dataset.removed, `#${tag}`);
-          this.entry.focus();
-        });
-        chip.append(remove);
-        return chip;
-      }),
-    );
-  }
-}
-
-customElements.define("ws-tag-input", WsTagInput);
 
 // A special page has no slug (T-0159): the box turns the slug off, and back on with what it held.
 const special = document.getElementById("special");
@@ -339,51 +235,28 @@ if (editor) {
     let state = "current"; // then "changed" or "deleted", for the rest of the visit
     // The live region the server rendered, empty, so filling it is announced (F-0224).
     const region = editor.querySelector("[data-changed-elsewhere]");
-    let notice = null;
     let timer = 0;
 
-    const newTab = (href, text) => {
-      const link = document.createElement("a");
-      link.href = href;
-      link.target = "_blank";
-      const hint = document.createElement("span");
-      hint.className = "visually-hidden";
-      hint.textContent = ` ${region?.dataset.newTab ?? ""}`;
-      link.append(text, hint);
-      return link;
+    const newTab = (href, text) => html`<a href=${href} target="_blank">${text}<span class="visually-hidden"> ${region?.dataset.newTab ?? ""}</span></a>`;
+
+    // What the notice says: whether a save would meet the conflict, with the links for it.
+    const says = (words, unsaved) => {
+      if (state === "deleted") {
+        return words.deleted ?? "";
+      }
+      if (unsaved) {
+        return html`${words.unsaved ?? ""} ${newTab(`/admin/edit${query}`, words.openSaved ?? "")} · ${newTab(`/admin/versions${query}`, words.versions ?? "")}`;
+      }
+      return html`${words.changed ?? ""} <a href="/admin/edit${query}">${words.loadSaved ?? ""}</a>`;
     };
 
+    // Rendered again on every change to the form; Lit changes the notice only when what it says does.
     const show = () => {
       if (state === "current" || !region) {
         return;
       }
       const unsaved = saved !== null && (editor.dataset.unsaved === "true" || fields() !== saved);
-      const key = `${state} ${unsaved}`;
-      if (notice?.dataset.key === key) {
-        return;
-      }
-      if (!notice) {
-        notice = document.createElement("p");
-        notice.className = "notice";
-        region.append(notice);
-      }
-      notice.dataset.key = key;
-      const words = region.dataset;
-      if (state === "deleted") {
-        notice.replaceChildren(words.deleted ?? "");
-      } else if (unsaved) {
-        notice.replaceChildren(
-          `${words.unsaved ?? ""} `,
-          newTab(`/admin/edit${query}`, words.openSaved ?? ""),
-          " · ",
-          newTab(`/admin/versions${query}`, words.versions ?? ""),
-        );
-      } else {
-        const load = document.createElement("a");
-        load.href = `/admin/edit${query}`;
-        load.textContent = words.loadSaved ?? "";
-        notice.replaceChildren(`${words.changed ?? ""} `, load);
-      }
+      render(html`<p class="notice">${says(region.dataset, unsaved)}</p>`, region);
     };
 
     const check = async () => {

@@ -91,6 +91,9 @@ internal sealed partial class ModuleMapTests(SharedSite shared)
         await Assert.That(map.PreloadsOf("admin/ws-menu-editor.js")).IsEquivalentTo([imports.GetProperty("/admin/menu-rows.js").GetString()]);
         await Assert.That(map.PreloadsOf("admin/ws-media-picker.js")).Contains(imports.GetProperty("lit").GetString()!)
             .And.Contains(imports.GetProperty("lit-html").GetString()!).And.Contains(imports.GetProperty("/admin/files.js").GetString()!);
+        // The editor's form imports its tag input, a Lit component (T-0228).
+        await Assert.That(map.PreloadsOf("admin/editor-form.js")).Contains(imports.GetProperty("/admin/ws-tag-input.js").GetString()!)
+            .And.Contains(imports.GetProperty("lit").GetString()!).And.Contains(imports.GetProperty("lit/directives/live.js").GetString()!);
         await Assert.That(map.PreloadsOf("post-contents.js")).IsEmpty();
         await Assert.That(map.PreloadsOf("article.js")).IsEquivalentTo([imports.GetProperty("/dialog.js").GetString()]);
         await Assert.That(map.PreloadsOf("no-such-script.js")).IsEmpty();
