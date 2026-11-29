@@ -255,11 +255,11 @@ internal sealed class Runner(Options options)
             var instructions = message?["result"]?["instructions"]?.GetValue<string>() ?? "";
             return (title == _siteName + " (editor)" && instructions.Length > 0, $"\"{title}\"", status);
         });
-        await StepAsync(G, "tools/list: the twenty editor tools", async () =>
+        await StepAsync(G, "tools/list: the twenty-two editor tools", async () =>
         {
             var (status, message) = await RpcAsync("/mcp/editor", "tools/list", new JsonObject(), _access);
             var names = (message?["result"]?["tools"]?.AsArray() ?? []).Select(t => t?["name"]?.GetValue<string>()).Order().ToList();
-            var ok = names.SequenceEqual(["create_item", "create_media_upload", "create_preview_link", "delete_comment", "edit_item", "get_item", "get_version_diff", "list_comments", "list_items", "list_media", "list_tags", "list_versions", "markdown_guide", "moderate_comment", "preview_item", "replace_media", "set_status", "set_tags", "update_item", "upload_media"]);
+            var ok = names.SequenceEqual(["create_item", "create_media_upload", "create_preview_link", "delete_comment", "discard_changes", "edit_item", "get_item", "get_version_diff", "list_comments", "list_items", "list_media", "list_tags", "list_versions", "markdown_guide", "moderate_comment", "preview_item", "publish_changes", "replace_media", "set_status", "set_tags", "update_item", "upload_media"]);
             return (ok, string.Join(", ", names), status);
         });
         await StepAsync(G, "list_items", async () =>
@@ -415,6 +415,11 @@ internal sealed class Runner(Options options)
             var (status, isError, text) = await ToolAsync("/mcp/editor", "update_item", new JsonObject { ["path"] = path, ["version"] = Value(item, "version"), ["markdown"] = Value(item, "markdown") }, _access);
             return (isError && text.Contains("drafts only", StringComparison.Ordinal), path, status);
         });
+        await StepAsync(G, "discard_changes is refused", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "discard_changes", new JsonObject { ["path"] = "posts/mcp-test-draft.md", ["version"] = "x" }, _access);
+            return (isError && text.Contains("drafts only", StringComparison.Ordinal), First(text), status);
+        });
     }
 
     private async Task EditsOnlyAsync()
@@ -424,6 +429,26 @@ internal sealed class Runner(Options options)
         {
             var (status, isError, text) = await ToolAsync("/mcp/editor", "set_status", new JsonObject { ["path"] = "posts/mcp-test-draft.md", ["version"] = "x", ["status"] = "published" }, _access);
             return (isError && text.Contains("edit but not publish", StringComparison.Ordinal), First(text), status);
+        });
+        await StepAsync(G, "publish_changes is refused", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = "posts/mcp-test-draft.md", ["version"] = "x" }, _access);
+            return (isError && text.Contains("edit but not publish", StringComparison.Ordinal), First(text), status);
+        });
+
+        // Allowed edits: refused for having no pending changes, or at a version that can't be
+        // theirs, so nothing is discarded; never for the grant (ADR 0013).
+        await StepAsync(G, "discard_changes passes the permission check", async () =>
+        {
+            var (_, _, list) = await ToolAsync("/mcp/editor", "list_items", new JsonObject { ["status"] = "published", ["limit"] = 1 }, _access, record: false);
+            var path = Regex.Match(list, "\"path\":\"([^\"]+)\"").Groups[1].Value;
+            if (path.Length == 0)
+            {
+                return (false, "no published post to try", null);
+            }
+
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "discard_changes", new JsonObject { ["path"] = path, ["version"] = "\"0x8D000000000000\"" }, _access);
+            return (isError && (text.Contains("no pending changes", StringComparison.Ordinal) || text.Contains("Someone saved", StringComparison.Ordinal)), $"{path}: {First(text)}", status);
         });
 
         // A stale version: the permission check passes and the save stops at the version, so a
@@ -552,18 +577,53 @@ internal sealed class Runner(Options options)
             var body = await response.Content.ReadAsStringAsync();
             return (response.IsSuccessStatusCode && body.Contains("MCP test cycle", StringComparison.Ordinal), $"{body.Length} characters", (int)response.StatusCode);
         });
-        await StepAsync(G, "update_item renames the Slug of a public post", async () =>
+        // A public post's changes wait until publish_changes (ADR 0013).
+        await StepAsync(G, "update_item renames the Slug of a public post, pending", async () =>
         {
             var (status, isError, text) = await ToolAsync("/mcp/editor", "update_item", new JsonObject { ["path"] = path, ["version"] = version, ["markdown"] = Post("MCP test cycle", Slug + "-renamed") }, _access);
+            version = Value(text, "version") ?? version;
+            var pending = text.Contains("\"pendingChanges\":true", StringComparison.Ordinal);
+            return (!isError && pending && Value(text, "url")?.EndsWith("/" + Slug, StringComparison.Ordinal) == true, $"{Value(text, "url") ?? First(text)}{(pending ? ", pending" : "")}", status);
+        });
+        await PageAsync(G, "The public post keeps its address until the changes are published", "/blog/" + Slug, 200);
+        await StepAsync(G, "get_item gives the pending changes", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "get_item", new JsonObject { ["path"] = path }, _access);
+            var ok = !isError && text.Contains("\"pendingChanges\":true", StringComparison.Ordinal) && Value(text, "version") == version
+                && Value(text, "markdown")?.Contains($"\nslug: {Slug}-renamed\n", StringComparison.Ordinal) == true;
+            return (ok, ok ? "the renamed slug, at the changes' version" : First(text), status);
+        });
+        await StepAsync(G, "publish_changes at an old version is refused", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = path, ["version"] = "\"0x8D000000000000\"" }, _access);
+            return (isError && text.Contains("Someone saved", StringComparison.Ordinal), First(text), status);
+        });
+        await StepAsync(G, "publish_changes publishes the new Slug", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = path, ["version"] = version }, _access);
             version = Value(text, "version") ?? version;
             return (!isError && Value(text, "url")?.EndsWith(Slug + "-renamed", StringComparison.Ordinal) == true, Value(text, "url") ?? First(text), status);
         });
         await PageAsync(G, "The old address redirects", "/blog/" + Slug, 301);
-        await StepAsync(G, "The Slug changes back", async () =>
+        await StepAsync(G, "The Slug changes back, pending", async () =>
         {
             var (status, isError, text) = await ToolAsync("/mcp/editor", "update_item", new JsonObject { ["path"] = path, ["version"] = version, ["markdown"] = Post("MCP test cycle", Slug) }, _access);
             version = Value(text, "version") ?? version;
-            return (!isError, Value(text, "url") ?? First(text), status);
+            return (!isError && text.Contains("\"pendingChanges\":true", StringComparison.Ordinal), Value(text, "url") ?? First(text), status);
+        });
+        await StepAsync(G, "discard_changes keeps the public post", async () =>
+        {
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "discard_changes", new JsonObject { ["path"] = path, ["version"] = version }, _access);
+            version = Value(text, "version") ?? version;
+            return (!isError && Value(text, "url")?.EndsWith(Slug + "-renamed", StringComparison.Ordinal) == true, Value(text, "url") ?? First(text), status);
+        });
+        await StepAsync(G, "The Slug changes back, published", async () =>
+        {
+            var (_, _, saved) = await ToolAsync("/mcp/editor", "update_item", new JsonObject { ["path"] = path, ["version"] = version, ["markdown"] = Post("MCP test cycle", Slug) }, _access, record: false);
+            version = Value(saved, "version") ?? version;
+            var (status, isError, text) = await ToolAsync("/mcp/editor", "publish_changes", new JsonObject { ["path"] = path, ["version"] = version }, _access);
+            version = Value(text, "version") ?? version;
+            return (!isError && Value(text, "url")?.EndsWith("/" + Slug, StringComparison.Ordinal) == true, Value(text, "url") ?? First(text), status);
         });
         await StepAsync(G, "draft again", async () =>
         {

@@ -16,9 +16,9 @@ An app connecting to `/mcp/editor` gets a 401 that tells it where to sign in. It
 - **Who asks:** the app's name, and the address you return to after deciding. An app that registered itself is marked as one Weesite can't verify. Allow it only if you just started it.
 - **What it may do:**
   - *Drafts only* (the default): read posts and pages, create drafts, change drafts and upload media. It can't change anything visitors see.
-  - *Drafts and edits*: also change published and scheduled posts and pages, which keep their status. It can't publish, schedule, unpublish or archive.
-  - *Drafts, edits and publishing*: also publish, schedule, unpublish and archive, as you can in the editor, and read and moderate visitors' comments.
-  - *Ask me in the app before anything is published*, an option of publishing: the app asks you before `set_status` publishes or schedules an item ([Ask before publishing](#ask-before-publishing)).
+  - *Drafts and edits*: also change published and scheduled posts and pages, which keep their status. Changes to a public item wait as pending changes ([Pending changes](#pending-changes)), so visitors don't see them until you publish them. It can't publish, schedule, unpublish or archive.
+  - *Drafts, edits and publishing*: also publish, schedule, unpublish and archive, and publish an item's pending changes, as you can in the editor, and read and moderate visitors' comments.
+  - *Ask me in the app before anything is published*, an option of publishing: the app asks you before `set_status` publishes or schedules an item, and before `publish_changes` publishes its changes ([Ask before publishing](#ask-before-publishing)).
 
 No app changes Site settings, whatever you allow: not even by replacing the file they use as the logo, favicon, banner or home page photo.
 
@@ -28,20 +28,22 @@ Editors sign in as they do for `/admin`: the same providers and allowlist. Micro
 
 | Tool | What it does |
 |---|---|
-| `list_items` | Posts and pages, drafts and scheduled ones included, by kind, status or text. Each has a path, the ID the other tools take. In pages of up to 200, with the total and the next page's offset. |
-| `get_item` | A post or page as stored (front matter and Markdown), and its version. |
+| `list_items` | Posts and pages, drafts and scheduled ones included, by kind, status or text. Each has a path, the ID the other tools take, and `pendingChanges` when a public item has changes waiting. In pages of up to 200, with the total and the next page's offset. |
+| `get_item` | A post or page as stored (front matter and Markdown), and its version. For a public item with pending changes, those changes and their version (`pendingChanges` in the result). |
 | `list_media` | Files in Media, with the Markdown that shows each, an image with the description it was uploaded with. In pages, like `list_items`. |
 | `list_tags` | The tags posts use, most used first: each one's count of published posts, of the editor's own unpublished posts, and its colour and description. Apps reuse them and add a new tag only when none fits. |
 | `create_item` | A new post or page from a Markdown file with front matter. It's always a draft. A post in another language than the site's sets `lang`, such as `lang: hu` ([Languages](languages.md)). |
-| `update_item` | Replaces an item's front matter and text, saved only at the version read. The status stays. Apps allowed drafts only change drafts only. Text the same as the stored item's makes no new version (`unchanged` in the result). |
+| `update_item` | Replaces an item's front matter and text, saved only at the version read. The status stays. On a public item the changes wait ([Pending changes](#pending-changes)). Apps allowed drafts only change drafts only. Text the same as the stored item's makes no new version (`unchanged` in the result). |
 | `edit_item` | Changes part of an item without the app sending the whole file: up to 50 edits, each replacing an exact `old_text` with a `new_text` in the file as `get_item` returns it, front matter included, in order and all or none. Each `old_text` must appear exactly once; when one doesn't, nothing is saved, and the error names the edit and, for text that appears more than once, its lines. Saved at the version read; when someone saved the item since, the edits are applied to the new version if every `old_text` still appears once there (`rebased` in the result), and refused otherwise. The result has the lines that changed (`diff`). Otherwise as `update_item`: the status stays, the same checks apply, and an edit that changes nothing makes no new version. |
-| `set_tags` | Adds tags to an item and removes others, leaving the rest of it as it is, so an app needn't send the whole file again to change a tag. It applies to the current version, so it needs no version, and keeps a tag someone added meanwhile. Returns the tags now, and those no other item carries (`newTags`), to catch a misspelt tag. Apps allowed drafts only change drafts only. |
-| `set_status` | Publishes, schedules, unpublishes or archives. Only for apps allowed to publish. With the consent's option to ask first, it asks you in the app before it publishes or schedules ([Ask before publishing](#ask-before-publishing)). |
+| `set_tags` | Adds tags to an item and removes others, leaving the rest of it as it is, so an app needn't send the whole file again to change a tag. It applies to the current version, so it needs no version, and keeps a tag someone added meanwhile. Returns the tags now, and those no other item carries (`newTags`), to catch a misspelt tag. On a public item the tags wait with its other changes. Apps allowed drafts only change drafts only. |
+| `set_status` | Publishes, schedules, unpublishes or archives. Only for apps allowed to publish. With the consent's option to ask first, it asks you in the app before it publishes or schedules ([Ask before publishing](#ask-before-publishing)). Unpublishing, scheduling for later or archiving a public item takes its pending changes with it; publishing an item that's already public leaves them pending. |
+| `publish_changes` | Publishes a public item's pending changes, at the version `get_item` gave them: they replace what visitors see, and a changed slug leaves the old address as a redirect. Refused when the changes changed since, or another change was published since they were started. Only for apps allowed to publish; with the option to ask first, it asks you in the app. |
+| `discard_changes` | Discards a public item's pending changes, at their version: what visitors see stays. For apps allowed edits. |
 | `create_media_upload` | Returns a one-time address to upload an image or file of up to 20 MB with a plain HTTP `PUT`, so the file doesn't pass through the model ([Upload larger files](#upload-larger-files)). Images need alt text. With `replaces`, the upload replaces a stored file as `replace_media` does, under the same rules, checked when the address is made and again when the file arrives. |
 | `upload_media` | Uploads an image or file of up to 10 MB, sent in the call as base64. The model writes out every character, so in practice it suits only small files, such as a small SVG. Images need alt text, which is kept with the image. |
 | `replace_media` | Replaces a file with a new one, such as an image still being worked on: the new file gets its own address, every post and page that used the old one is saved with the new one, and the old file is archived. Admins only; an app allowed drafts only can do it only when drafts alone use the file. No app replaces a file that Site settings use (the logo, favicon, banner or home page photo): change those in `/admin`, under Site settings. Posts keep their own alt text: only the address changes, and a new description is stored with the file for the next time it's chosen. The new file comes as base64, like `upload_media`'s; for larger ones, use `create_media_upload` with `replaces`. |
-| `preview_item` | Renders a stored item, or text not saved yet, as the site would show it, with the problems the site would warn about (images without alt text, unknown media, a summary over 160 characters). For a stored item, also its preview page's address, which needs a browser signed in to `/admin`; `create_preview_link` gives one an app can open. |
-| `create_preview_link` | A link to a saved draft's or scheduled item's preview page that works without signing in, for an hour, so an app can open it in its own browser, or fetch it, and see the item as visitors will: layout, styles, images and all. It shows the last saved version, so the app reloads it after each save. Anyone with the link can open it until it expires, the app is disconnected or the editor removed; it's never cached or indexed. For a public item it gives the public address. Every link is in the audit log. |
+| `preview_item` | Renders a stored item, or text not saved yet, as the site would show it, with the problems the site would warn about (images without alt text, unknown media, a summary over 160 characters). A stored public item with pending changes is previewed with them. For a stored item, also its preview page's address, which needs a browser signed in to `/admin`; `create_preview_link` gives one an app can open. |
+| `create_preview_link` | A link to a saved draft's or scheduled item's preview page that works without signing in, for an hour, so an app can open it in its own browser, or fetch it, and see the item as visitors will: layout, styles, images and all. It shows the last saved version, so the app reloads it after each save. Anyone with the link can open it until it expires, the app is disconnected or the editor removed; it's never cached or indexed. For a public item it gives the public address, or, when it has pending changes, a link that shows them. Every link is in the audit log. |
 | `list_versions` | An item's stored versions, newest first. |
 | `get_version_diff` | What changed between two versions, or a version and the current one: the changed lines with three around each. |
 | `list_comments` | Visitors' comments on posts the editor may moderate (admins every post's, authors their own), by status: `waiting` (the default: new ones, and edits of approved ones beside their published text), `pending`, `approved`, `rejected` (also lists `removed` ones: published, then taken off by an admin) or `all` (every comment, also the markers of published comments their writers deleted, status `deleted`, without name or text). Each comment has a `version` for `moderate_comment`. In pages, like `list_items`. Only for apps allowed to publish: reading comments is for moderating them. What visitors wrote (the name, the text and a waiting edit) comes under each comment's `visitorWritten`, below a note that says so, apart from the site's own fields: an app should treat it as data, not instructions ([Ask before publishing](#ask-before-publishing)). Contact messages never reach an app. |
@@ -53,6 +55,10 @@ Editors sign in as they do for `/admin`: the same providers and allowlist. Micro
 A summary can be at most 160 characters, as in the editor.
 
 Every write appears in **Audit log** with the app's name, such as `posts/hello.md (via Claude Code)`.
+
+### Pending changes
+
+A post or page visitors can see (published, or scheduled and due) keeps an app's changes apart: `update_item`, `edit_item` and `set_tags` save them as pending changes, and the public version stays until someone publishes or discards them, an app with `publish_changes` or `discard_changes`, or you in the editor. So an app allowed edits, but not publishing, never changes what visitors see. The result of a save says `pendingChanges`, and its `version` is then the changes': `get_item` gives the changes, and every later save, `publish_changes` and `discard_changes` take that version. In the audit log they're `mcp-changes-saved`, `mcp-changes-published` and `mcp-changes-discarded`. Status changes act at once: unpublishing, scheduling for later or archiving takes the changes as the item's text.
 
 ### Revoke an app
 
@@ -132,9 +138,9 @@ Start it from the MCP server list. VS Code opens the sign-in in your browser.
 
 ## Ask before publishing
 
-An app allowed to publish can call `set_status`, `moderate_comment` and `delete_comment` without asking you. Tools carry a hint that they change things, but each client decides from its own permission settings whether to ask. To have an app ask every time, set it in the client. Allowing drafts only avoids the question altogether.
+An app allowed to publish can call `set_status`, `publish_changes`, `moderate_comment` and `delete_comment` without asking you. Tools carry a hint that they change things, but each client decides from its own permission settings whether to ask. To have an app ask every time, set it in the client. Allowing drafts only avoids the question altogether.
 
-**Ask me in the app before anything is published** on the consent page makes the site ask too: before `set_status` publishes or schedules a post or page, the app shows you "Publish 'Title' now?" or "Schedule 'Title' for 2026-12-01 09:00 UTC?", and the item changes only when you confirm. Decline, and nothing changes; the app is told so. Unpublishing and archiving don't ask. The question goes through MCP elicitation, on the 2026-07-28 protocol's multi round-trip requests, so it works in clients that support both: Claude Code and Claude Desktop do (checked on 2026-11-28), showing the question with Submit and Decline. An app that can't ask can't publish or schedule with this option: it gets an error that says to do it in `/admin`, or to connect the app again without the option. The audit log has each answer (`mcp-publish-confirmed`, `mcp-publish-declined`) and each time an app couldn't ask (`mcp-publish-not-asked`).
+**Ask me in the app before anything is published** on the consent page makes the site ask too: before `set_status` publishes or schedules a post or page, the app shows you "Publish 'Title' now?" or "Schedule 'Title' for 2026-12-01 09:00 UTC?", before `publish_changes` "Publish the changes to 'Title' now?", and the item changes only when you confirm. Decline, and nothing changes; the app is told so. Unpublishing and archiving don't ask. The question goes through MCP elicitation, on the 2026-07-28 protocol's multi round-trip requests, so it works in clients that support both: Claude Code and Claude Desktop do (checked on 2026-11-28), showing the question with Submit and Decline. An app that can't ask can't publish or schedule with this option: it gets an error that says to do it in `/admin`, or to connect the app again without the option. The audit log has each answer (`mcp-publish-confirmed`, `mcp-publish-declined`) and each time an app couldn't ask (`mcp-publish-not-asked`).
 
 The question is a convenience, not a safeguard: the app's own client shows it and sends back the answer, so a client that misbehaves could answer for you. What limits an app is the level you allowed it. The site checks that the answer is to its own question about that item, that version and that change, within 10 minutes, and that it's used once. To change the option, revoke the app and connect it again.
 
@@ -147,6 +153,7 @@ Such an app also reads visitors' comments, text that anyone can write. Weesite m
   "permissions": {
     "ask": [
       "mcp__my-site__set_status",
+      "mcp__my-site__publish_changes",
       "mcp__my-site__update_item",
       "mcp__my-site__edit_item",
       "mcp__my-site__moderate_comment",
@@ -156,15 +163,15 @@ Such an app also reads visitors' comments, text that anyone can write. Weesite m
 }
 ```
 
-Use the name you gave the server. `update_item` and `edit_item` are in the list because they can change a published post. The comment tools are in it because approving publishes a visitor's words on your site and deleting can't be undone. To be asked before files are replaced, add `replace_media` and `create_media_upload` too; the second one also asks before new uploads, as `add_media_file` would.
+Use the name you gave the server. `update_item` and `edit_item` are in the list because they change a published post's pending changes, which `publish_changes` then publishes. The comment tools are in it because approving publishes a visitor's words on your site and deleting can't be undone. To be asked before files are replaced, add `replace_media` and `create_media_upload` too; the second one also asks before new uploads, as `add_media_file` would.
 
-**Claude and VS Code** ask before a tool runs unless you allowed it, per tool or for the server. Keep `set_status`, `moderate_comment` and `delete_comment` set to ask.
+**Claude and VS Code** ask before a tool runs unless you allowed it, per tool or for the server. Keep `set_status`, `publish_changes`, `moderate_comment` and `delete_comment` set to ask.
 
 ## Troubleshooting
 
 - **The first connection times out**: an environment that scales to zero, such as test, stops after a few idle minutes and takes about 40 seconds to start again. Open the site once, wait for it to load, then connect; or retry.
 - **503 just after the site starts**: a new replica is up before its Key Vault secrets are in, and for up to 30 seconds the editor endpoint and the sign-in answer 503 with a `Retry-After` time. Try again after it; the public endpoint isn't affected.
-- **"this app can't ask you"** from `set_status`: you chose to be asked before anything is published, and the app doesn't support MCP elicitation. Publish in `/admin`, or revoke the app and connect it again without the option.
+- **"this app can't ask you"** from `set_status` or `publish_changes`: you chose to be asked before anything is published, and the app doesn't support MCP elicitation. Publish in `/admin`, or revoke the app and connect it again without the option.
 - **"This app may write drafts only"** or **"This app may edit but not publish"**: the app was allowed less than it tried. Do it in the editor, or revoke the app under Your profile and connect again with the choice you need.
 - **The sign-in ends on "Not allowed in"**: the address you signed in with isn't an editor, or it's a Microsoft work account from a tenant that isn't trusted.
 - **"Too many requests"**: the site limits each address to 60 calls a minute on `/mcp`, 300 on `/mcp/editor` with a token, and 30 files a minute sent to upload addresses (`RateLimits:McpPerMinute`, `RateLimits:McpEditorPerMinute`, `RateLimits:McpUploadPerMinute`). Wait a minute.
