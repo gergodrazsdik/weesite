@@ -463,7 +463,7 @@ Once per environment, and after changes to storage: on test, write a post in the
 
 Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with its notes on the repository's Releases page, taken from [CHANGELOG.md](../CHANGELOG.md). A push to your fork's default branch, `main` unless you follow `stable` (below), deploys to test straight away (`app`, and `infra-apply` when infrastructure files changed). Prod changes only when you start `promote`, or approve `infra-apply`'s prod step. How to update depends on what you do with the fork:
 
-- **You run releases only.** Follow Weesite's `stable` branch, which `just release` moves to each release (from 1.2.0 on), and nothing else: make it your fork's default branch, and the workflows deploy from it instead of `main`. Once:
+- **You run releases only.** Follow Weesite's `stable` branch, which `just release` moves to each release (from 1.2.0 on), and nothing else: make it your fork's default branch, and the workflows deploy from it instead of `main`. The workflows deploy only from the default branch, and the bootstrap allows the branch that was the default when it last ran, in the environments and the plan identity: so after changing it, run the bootstrap again, or the deploys from `stable` are refused. (A new install can start on `stable` and skip this: [Install, step 2](install.md#2-fork-and-clone).) Once, with `gh`, or for the default branch on the fork's **Settings**, **General**, **Default branch**, the switch button, `stable`, **Update**:
 
   ```sh
   git remote add upstream https://github.com/<upstream owner>/weesite.git

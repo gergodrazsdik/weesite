@@ -15,8 +15,9 @@ Installing a second Weesite in a subscription or tenant that already has one? Re
 ## 2. Fork and clone
 
 1. Fork the repository into your GitHub account or organisation. It must not host another Weesite, because the image goes to `ghcr.io/<owner>/weesite`.
-2. On the fork's **Actions** tab, enable the workflows. A fork's workflows stay off until you do.
-3. Clone the fork and apply its repository settings:
+2. **Only if you'll run Weesite's releases and never change it:** follow its `stable` branch, which moves to each release (from 1.2.0 on), instead of `main`, which moves between them. When forking, untick **Copy the `main` branch only**, so `stable` comes along. Then make it the fork's default branch: **Settings**, **General**, **Default branch**, the switch button, `stable`, **Update** (or `gh repo edit <owner>/<repo> --default-branch stable`). Do it now, before the bootstrap: the workflows deploy only from the default branch, and the bootstrap allows the branch that's the default when it runs. Wherever the steps below say `main`, use `stable`. [Keeping a fork up to date](deploy.md#keeping-a-fork-up-to-date) says how you take each release then.
+3. On the fork's **Actions** tab, enable the workflows. A fork's workflows stay off until you do.
+4. Clone the fork and apply its repository settings:
 
    ```sh
    git clone git@github.com:<owner>/<repo>.git
@@ -51,13 +52,13 @@ rm infra/bootstrap/terraform.tfstate infra/bootstrap/terraform.tfstate.backup
 
 ## 5. Create the environments
 
-On the fork's **Actions** tab, open **infra-apply** and choose **Run workflow** on `main`. It applies test, then waits for you to approve **prod** (the run's page has **Review deployments**).
+On the fork's **Actions** tab, open **infra-apply** and choose **Run workflow** on `main` (or `stable`, step 2). It applies test, then waits for you to approve **prod** (the run's page has **Review deployments**).
 
 **You should see:** both jobs green.
 
 ## 6. Build and deploy the site
 
-1. On the **Actions** tab, open **app** and choose **Run workflow** on `main`. It builds, tests and publishes the image, then deploys it to test.
+1. On the **Actions** tab, open **app** and choose **Run workflow** on `main` (or `stable`, step 2). It builds, tests and publishes the image, then deploys it to test.
 2. The first time, **deploy (test)** stops: the new package is private, and Azure pulls it without credentials. Make it public: your profile's or organisation's **Packages** tab, then `weesite`, **Package settings**, **Change visibility**, Public.
 3. On the run's page, choose **Re-run failed jobs**.
 
@@ -97,7 +98,7 @@ Sign-in only lets in the addresses you list.
 
 ## 8. Deploy to prod
 
-On the **Actions** tab, open **promote** and choose **Run workflow** on `main`. Approve **prod** when it asks. It deploys the image test runs.
+On the **Actions** tab, open **promote** and choose **Run workflow** on `main` (or `stable`, step 2). Approve **prod** when it asks. It deploys the image test runs.
 
 **You should see:** the site at the address `just url prod` prints, and `/admin` letting you in there too.
 

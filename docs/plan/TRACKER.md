@@ -10,7 +10,7 @@ Next free IDs: T-0238, F-0310, Q-0014, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Release 1.2 (T-0237), in its subtasks' order: a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, then the release
+1. Release 1.2 (T-0237), in its subtasks' order: a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, F-0268 closed, then the release
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 
@@ -126,6 +126,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [ ] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings
   - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
   - [ ] Dependencies updated until the release; what comes after rolls forward to the next
+  - [ ] F-0268 closed before the release (maintainer, 2026-11-30): prod's memory levels off without a restart, checked after 2026-11-30 15:46 UTC; if it still climbs, fixed first
   - [ ] Release 1.2: `just version 1.2.0`, then the maintainer's `just release`
   - [ ] After 1.2: archive this tracker as `docs/history/tracker-1.2.md`, start a fresh one, and move what's still open (as T-0179 did)
 
