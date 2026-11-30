@@ -466,13 +466,20 @@ Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with it
 - **You run releases only.** Follow Weesite's `stable` branch, which `just release` moves to each release (from 1.2.0 on), and nothing else: make it your fork's default branch, and the workflows deploy from it instead of `main`. The workflows deploy only from the default branch, and the bootstrap allows the branch that was the default when it last ran, in the environments and the plan identity: so after changing it, run the bootstrap again, or the deploys from `stable` are refused. (A new install can start on `stable` and skip this: [Install, step 2](install.md#2-fork-and-clone).) Once, with `gh`, or for the default branch on the fork's **Settings**, **General**, **Default branch**, the switch button, `stable`, **Update**:
 
   ```sh
+  # Before the switch: stable in the fork, checked out here, and its ruleset.
   git remote add upstream https://github.com/<upstream owner>/weesite.git
   git fetch upstream stable
   git push origin upstream/stable:refs/heads/stable
+  git switch -c stable --track origin/stable
+  just github-settings <owner>/<repo>           # adds stable's ruleset; main's follows the default branch
+  # The switch, and the bootstrap straight after it.
   gh repo edit <owner>/<repo> --default-branch stable
   just bootstrap-plan && just bootstrap-apply   # the environments and the plan identity take stable
-  just github-settings <owner>/<repo>           # the rulesets: stable's, and main's on the default branch
   ```
+
+  Run the recipes from the `stable` checkout, as above: 1.1's bootstrap names `main`. Sign in for the bootstrap before the switch ([Running the bootstrap](#running-the-bootstrap)), so it runs as soon as the default branch has changed. Until it has applied, `main` is in between: the `main` ruleset follows the default branch, so it no longer protects `main`, but the environments and the plan identity still trust `main`, so a push to it could deploy with their identities. Push nothing to `main` meanwhile, and if the bootstrap can't finish, switch the default branch back to `main` until it can.
+
+  Then start **infra-apply**, then **app**, by hand on `stable` from the Actions tab, as a first install does ([Install, step 5](install.md#5-create-the-environments)). The push of `stable` came before it was the default branch, so its runs did nothing, and nothing else runs until the next release moves `stable`: started by hand, `infra-apply` plans and applies regardless of what changed, so nothing the release changed in `infra/app` is skipped, and `app` deploys the release to test. Then promote it to prod.
 
   Then for each release: read its notes, and those of every release you skipped, oldest first, for anything they ask you to do (lines starting "Upgrading"), such as starting a workflow or choosing a page again in Site settings. Then, on your fork's page with `stable` selected, choose **Sync fork**, then **Update branch** (or `gh repo sync <owner>/<repo> --branch stable`). It fast-forwards `stable` to the release, and the push deploys to test; check it there, then promote to prod and approve `infra-apply`'s prod step if it asks. Your fork's `main` isn't used any more.
 
