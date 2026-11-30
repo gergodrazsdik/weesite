@@ -115,7 +115,9 @@ internal sealed class BackgroundSecretsTests
         await using var site = new SiteFactory();
         await using var factory = With(site, source, log);
         using var client = factory.CreateClient();
+        // The kept failures are logged after the secrets' line: wait for the last of them too.
         await Eventually.TrueAsync(() => log.Lines.Any(l => l.Contains("Key Vault secrets in at ", StringComparison.Ordinal)), "the secrets' line");
+        await Eventually.TrueAsync(() => log.Lines.Any(l => l.Contains($"(attempt {Failing} of {Failing} that failed)", StringComparison.Ordinal)), "the last failure's line");
 
         await Assert.That(source.FailureCount).IsEqualTo(Failing);
         await Assert.That(source.Failures.Select(f => f.Attempt)).IsEquivalentTo([1, 8, 9, 10], TUnit.Assertions.Enums.CollectionOrdering.Matching);

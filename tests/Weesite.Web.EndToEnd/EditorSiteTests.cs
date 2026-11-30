@@ -100,13 +100,25 @@ internal sealed partial class EditorTests
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
         await Assert.That(asked).IsEquivalentTo(["beforeunload"]);
 
-        // Saved: no question, neither on the way nor after. A space after a label is a change here,
-        // and saving trims it, so the menu the other tests read stays as it was.
+        // Saved: no question, neither on the way nor after. The save is answered here, as the menu
+        // page answers a save, rather than written: the other tests share this site and save
+        // settings meanwhile, so a real save could be refused as changed and leave nothing to see.
         asked.Clear();
+        await Page.RouteAsync("**/admin/menu", async route =>
+        {
+            if (route.Request.Method == "POST")
+            {
+                await route.FulfillAsync(new() { Status = 303, Headers = new Dictionary<string, string> { ["Location"] = site.At("/admin/menu") } });
+                return;
+            }
+
+            await route.ContinueAsync();
+        });
         await Page.OpenAsync(site.At("/admin/menu"));
-        await rows.Nth(0).GetByLabel("Label").FillAsync("Blog ");
+        await rows.Nth(0).GetByLabel("Label").FillAsync("Blog changed");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
-        await Expect(Page.Locator(".admin-main .notice.success")).ToBeVisibleAsync(new() { Timeout = UploadTimeout });
+        await Expect(rows.Nth(0).GetByLabel("Label")).ToHaveValueAsync("Blog");
+        await Page.UnrouteAllAsync();
         await posts.ClickAsync();
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
         await Assert.That(asked).IsEmpty();
