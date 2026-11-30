@@ -2,7 +2,7 @@
 // build the comments from.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { excerpt, fill, findLinks, quoteMax, relative, textBlocks } from "../../src/Weesite.Web/wwwroot/comment-text.js";
+import { excerpt, fill, findLinks, quoteMax, relative, siteTime, textBlocks } from "../../src/Weesite.Web/wwwroot/comment-text.js";
 
 describe("fill", () => {
   test("puts the values in their places", () => {
@@ -133,5 +133,27 @@ describe("textBlocks", () => {
   test("leaves out empty quotes and empty texts", () => {
     assert.deepEqual(blocks(">\n> \n\nText"), [{ paragraph: "Text" }]);
     assert.deepEqual(blocks(""), []);
+  });
+});
+
+describe("siteTime", () => {
+  const at = new Date("2026-11-30T16:05:09Z");
+
+  test("writes the site's zone's time as the server does (SiteTime.Format)", () => {
+    assert.equal(siteTime(at, "Europe/Budapest", false, false), "2026-11-30 17:05");
+    assert.equal(siteTime(new Date("2026-01-02T03:04:00Z"), "America/New_York", false, false), "2026-01-01 22:04");
+  });
+
+  test("a 12-hour clock has no leading zero and says AM or PM", () => {
+    assert.equal(siteTime(at, "Europe/Budapest", true, false), "2026-11-30 5:05 PM");
+    assert.equal(siteTime(new Date("2026-11-30T00:05:00Z"), "UTC", true, true), "2026-11-30 12:05 AM UTC");
+  });
+
+  test("says UTC when the site's zone is UTC", () => {
+    assert.equal(siteTime(at, "Etc/UTC", false, true), "2026-11-30 16:05 UTC");
+  });
+
+  test("a zone the browser doesn't know shows UTC, and says so", () => {
+    assert.equal(siteTime(at, "Nowhere/Atlantis", false, false), "2026-11-30 16:05 UTC");
   });
 });

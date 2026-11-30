@@ -23,6 +23,7 @@ import { live } from "lit/directives/live.js";
 import { DialogController } from "./dialog-controller.js";
 import { acceptDrops, preview } from "./files.js";
 import { fill as format } from "../texts.js";
+import { typeInto } from "./text-input.js";
 
 // How many stored files the dialog shows before Show more (T-0131).
 const PAGE = 48;
@@ -419,8 +420,9 @@ class WsMediaPicker extends LitElement {
 
   // Puts the Markdown at the cursor, or where it last was, as a paragraph of its own: a blank line
   // before and after unless it's at the start or there's one already. Text that has never had a
-  // cursor gets it at the end, not glued to the start of its first paragraph (U-43). Tells the
-  // editor the text changed.
+  // cursor gets it at the end, not glued to the start of its first paragraph (U-43). It goes in as
+  // typing would, so Ctrl+Z takes it back as the editor's own edits (text-input.js, F-0337): after
+  // the dialog closes, as a modal dialog leaves the text area out of reach. Tells the editor.
   insert(markdown) {
     const { textarea } = this;
     const { value } = textarea;
@@ -429,11 +431,10 @@ class WsMediaPicker extends LitElement {
     const tail = value.slice(end);
     const lead = head === "" || head.endsWith("\n\n") ? "" : head.endsWith("\n") ? "\n" : "\n\n";
     const trail = tail.startsWith("\n\n") ? "" : tail.startsWith("\n") ? "\n" : "\n\n";
-    textarea.setRangeText(lead + markdown + trail, start, end, "end");
     this.hadCursor = true;
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
     this.alt = "";
     this.modal.close(textarea);
+    typeInto(textarea, lead + markdown + trail, start, end);
   }
 }
 

@@ -679,6 +679,21 @@
   <data name="CommentRemove" xml:space="preserve">
     <value>Eltávolítás</value>
   </data>
+  <data name="CommentApproveOf" xml:space="preserve">
+    <value>{0} hozzászólásának jóváhagyása ({1})</value>
+  </data>
+  <data name="CommentRejectOf" xml:space="preserve">
+    <value>{0} hozzászólásának elutasítása ({1})</value>
+  </data>
+  <data name="CommentRemoveOf" xml:space="preserve">
+    <value>{0} hozzászólásának eltávolítása ({1})</value>
+  </data>
+  <data name="CommentApproveEditOf" xml:space="preserve">
+    <value>{0} hozzászólása módosításának jóváhagyása ({1})</value>
+  </data>
+  <data name="CommentRejectEditOf" xml:space="preserve">
+    <value>{0} hozzászólása módosításának elutasítása ({1})</value>
+  </data>
   <data name="CommentRemovedByYou" xml:space="preserve">
     <value>Eltávolítva a bejegyzés alól.</value>
   </data>

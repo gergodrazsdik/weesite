@@ -3,6 +3,7 @@
 // comments.js loads it only when the server says the viewer moderates the post, so visitors don't.
 
 import { button, element, iconButton, quoted } from "./comment-parts.js";
+import { fill } from "./texts.js";
 
 // The post's moderators: the comments waiting, with Approve and Reject, each sending the version
 // read, so what's approved is what they saw (F-0209); admins can also remove a published one, a
@@ -42,6 +43,8 @@ export const moderate = async (comments) => {
       const controls = element("div", "own-controls");
       const approve = button(comments.dataset.approveEdit, "btn small primary");
       const reject = button(comments.dataset.rejectEdit);
+      approve.setAttribute("aria-label", fill(comments.dataset.approveEditOf, ...whose(published)));
+      reject.setAttribute("aria-label", fill(comments.dataset.rejectEditOf, ...whose(published)));
       approve.addEventListener("click", () => decide(comments, comment.id, "approve", box, undefined, comment.version, comment));
       reject.addEventListener("click", () => decide(comments, comment.id, "reject", box, comments.dataset.editRejectedMod, comment.version));
       controls.append(approve, reject);
@@ -57,8 +60,8 @@ export const moderate = async (comments) => {
     if (edit) {
       article.querySelector(".comment-text")?.before(element("p", "own-note", comments.dataset.editOf));
     }
-    const approve = iconButton(comments.dataset.approve, "approve", "btn small icon primary");
-    const reject = iconButton(comments.dataset.reject, "reject");
+    const approve = iconButton(fill(comments.dataset.approve, ...whose(article)), "approve", "btn small icon primary");
+    const reject = iconButton(fill(comments.dataset.reject, ...whose(article)), "reject");
     approve.addEventListener("click", () => decide(comments, comment.id, "approve", article, undefined, comment.version, comment));
     reject.addEventListener("click", () => decide(comments, comment.id, "reject", article, undefined, comment.version));
     actions.append(approve, reject);
@@ -73,9 +76,18 @@ const removable = (comments, article) => {
   if (!comments.viewer?.admin || !actions || actions.querySelector(".remove") || comments.mine?.has(article.dataset.commentId)) {
     return;
   }
-  const remove = iconButton(comments.dataset.remove, "reject", "btn small icon danger remove");
+  const remove = iconButton(fill(comments.dataset.remove, ...whose(article)), "reject", "btn small icon danger remove");
   remove.addEventListener("click", () => decide(comments, article.dataset.commentId, "remove", article, comments.dataset.removedMod));
   actions.append(remove);
+};
+
+// Which comment a button acts on, for its name: the writer and when they wrote it, in the site's
+// format, as the Comments page names its buttons (F-0337). The exact time is the time's title, or
+// its toggle's once it shows how long ago (comments.js relativeTime), or else its text.
+const whose = (article) => {
+  const time = article?.querySelector(".comment-time");
+  const exact = time?.getAttribute("title") || time?.closest(".time-toggle")?.getAttribute("title") || time?.textContent?.trim() || "";
+  return [article?.querySelector(".comment-name")?.textContent?.trim() ?? "", exact];
 };
 
 const decide = async (comments, id, decision, shown, done = comments.dataset.rejectedMod, version = undefined, comment = undefined) => {

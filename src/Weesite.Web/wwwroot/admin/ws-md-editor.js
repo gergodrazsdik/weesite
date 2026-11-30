@@ -24,6 +24,7 @@ import { MdToolbar } from "./md-toolbar.js";
 import { syncScroll } from "./scroll-sync.js";
 import { readJson, writeJson } from "../stored.js";
 import { fill } from "../texts.js";
+import { typeInto } from "./text-input.js";
 
 const LAYOUTS = ["write", "split", "preview"];
 const LAYOUT_KEY = "weesite:editor-layout";
@@ -161,19 +162,11 @@ class WsMdEditor extends LitElement {
     this.edit(markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd));
   }
 
-  // Puts an edit (md-edits.js) in the text as typing would, so Ctrl+Z takes it back as one step:
-  // setRangeText changes the value outside the browser's undo history. execCommand is deprecated
-  // but still the only way into it for a textarea; where it does nothing, setRangeText.
+  // Puts an edit (md-edits.js) in the text as typing would, so Ctrl+Z takes it back as one step
+  // (text-input.js), then selects what the edit names.
   edit({ text, start, end, from, to }) {
-    const { textarea } = this;
-    textarea.focus();
-    textarea.setSelectionRange(start, end);
-    const typed = text === "" ? start === end || document.execCommand("delete") : document.execCommand("insertText", false, text);
-    if (!typed) {
-      textarea.setRangeText(text, start, end, "end");
-      textarea.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    textarea.setSelectionRange(from, to);
+    typeInto(this.textarea, text, start, end);
+    this.textarea.setSelectionRange(from, to);
   }
 
   // The Table dialog (F-0100): how many columns and rows, then a table of that size with the

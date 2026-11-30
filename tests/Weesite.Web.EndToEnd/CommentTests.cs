@@ -217,14 +217,17 @@ internal sealed class CommentTests(CommentSite site) : PageTest
 
             // Approved, it goes into the list in place, without a reload (U-11), with the focus on it.
             await admin.EvaluateAsync("() => { window.sameDocument = true; }");
-            await waiting.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+
+            // The buttons say which comment (F-0337): its writer and when, as the Comments page does.
+            await Expect(waiting.GetByRole(AriaRole.Button, new() { NameRegex = new System.Text.RegularExpressions.Regex(@"^Reject the comment by Waiting Writer \(\d{4}-\d{2}-\d{2} ") })).ToBeVisibleAsync();
+            await waiting.GetByRole(AriaRole.Button, new() { NameRegex = new System.Text.RegularExpressions.Regex(@"^Approve the comment by Waiting Writer \(\d{4}-\d{2}-\d{2} ") }).ClickAsync();
             var published = admin.Locator(".comment-list article").Filter(new() { HasText = "Approve me on the post." });
             await Expect(published).ToBeVisibleAsync();
             await Expect(published).ToBeFocusedAsync();
             await Expect(admin.Locator("ws-comments [data-status]")).ToHaveTextAsync("Approved.");
             await Expect(waiting).ToHaveCountAsync(0);
             await Expect(published.GetByRole(AriaRole.Button, new() { Name = "Reply to Waiting Writer" })).ToBeVisibleAsync();
-            await Expect(published.GetByRole(AriaRole.Button, new() { Name = "Remove" })).ToBeVisibleAsync();
+            await Expect(published.GetByRole(AriaRole.Button, new() { NameRegex = new System.Text.RegularExpressions.Regex(@"^Remove the comment by Waiting Writer \(\d{4}-\d{2}-\d{2} ") })).ToBeVisibleAsync();
             await Expect(admin.GetByRole(AriaRole.Link, new() { Name = "1 comment: read it or write one" })).ToBeVisibleAsync();
             await Assert.That(await admin.EvaluateAsync<bool>("() => window.sameDocument === true")).IsTrue();
         }
@@ -467,6 +470,8 @@ internal sealed class CommentTests(CommentSite site) : PageTest
             var editedHere = admin.Locator(".comment-list article").Filter(new() { HasText = "A reply after it, edited." });
             await Expect(admin.Locator("ws-comments [data-status]")).ToHaveTextAsync("Saved: the change is published.");
             await Expect(editedHere.Locator(".comment-mark.edited")).ToHaveTextAsync("edited");
+            // Its time as the site shows times, not the browser's (F-0337).
+            await Expect(editedHere.Locator(".comment-mark.edited")).ToHaveAttributeAsync("title", new System.Text.RegularExpressions.Regex(@"^Edited \d{4}-\d{2}-\d{2} \d{1,2}:\d{2}"));
             await Expect(editedHere.Locator(".comment-text")).ToHaveCountAsync(1);
             await Expect(editedHere.GetByRole(AriaRole.Button, new() { Name = "Edit your comment" })).ToBeFocusedAsync();
             await Assert.That(await admin.EvaluateAsync<bool>("() => window.sameDocument === true")).IsTrue();

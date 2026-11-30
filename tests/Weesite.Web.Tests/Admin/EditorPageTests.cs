@@ -43,6 +43,11 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         await Assert.That(live).Contains("data-status=\"draft\">Save takes it off the site at once; only editors see it until it's published again.</p>");
         await Assert.That(live).Contains("data-status=\"archived\">Save takes it off the site at once: its address then answers \"removed\" (410)");
         await Assert.That(draft).DoesNotContain("data-status=\"draft\"");
+
+        // F-0337: a public item's Scheduled (for later) takes it off at once too; a draft's goes
+        // public at its time.
+        await Assert.That(live).Contains("data-status=\"scheduled\">Save takes it off the site at once, until the time below; until then only editors see it.</p>");
+        await Assert.That(draft).Contains("data-status=\"scheduled\">Goes public at the time below; until then only editors see it.</p>");
     }
 
     [Test]

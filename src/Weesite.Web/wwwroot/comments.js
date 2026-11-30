@@ -13,7 +13,7 @@
 // from the element's data attributes, written from the site's resources.
 
 import { button, element, iconButton, quoted } from "./comment-parts.js";
-import { excerpt, fill, quoteMax, relative } from "./comment-text.js";
+import { excerpt, fill, quoteMax, relative, siteTime } from "./comment-text.js";
 import { say } from "./status.js";
 import { changeObject, readObject, readText, writeText } from "./stored.js";
 import { AnswerSupply } from "./visitor-proof.js";
@@ -379,7 +379,8 @@ class WsComments extends HTMLElement {
     const meta = article.querySelector(".comment-meta");
     if (meta && !meta.querySelector(".comment-mark.edited")) {
       const edited = element("span", "comment-mark edited", this.dataset.edited);
-      edited.title = fill(this.dataset.editedAt, new Date().toLocaleString(siteLang()));
+      // Now, as the site shows times, as the server marks an edit (F-0337).
+      edited.title = fill(this.dataset.editedAt, siteTime(new Date(), this.dataset.siteZone, this.dataset.twelveHour === "true", this.dataset.siteUtc === "true"));
       meta.insertBefore(edited, meta.querySelector(".own-label, .time-toggle, time.comment-time"));
     }
   }

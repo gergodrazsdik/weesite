@@ -679,6 +679,21 @@
   <data name="CommentRemove" xml:space="preserve">
     <value>Remove</value>
   </data>
+  <data name="CommentApproveOf" xml:space="preserve">
+    <value>Approve the comment by {0} ({1})</value>
+  </data>
+  <data name="CommentRejectOf" xml:space="preserve">
+    <value>Reject the comment by {0} ({1})</value>
+  </data>
+  <data name="CommentRemoveOf" xml:space="preserve">
+    <value>Remove the comment by {0} ({1})</value>
+  </data>
+  <data name="CommentApproveEditOf" xml:space="preserve">
+    <value>Approve the edit of the comment by {0} ({1})</value>
+  </data>
+  <data name="CommentRejectEditOf" xml:space="preserve">
+    <value>Reject the edit of the comment by {0} ({1})</value>
+  </data>
   <data name="CommentRemovedByYou" xml:space="preserve">
     <value>Removed from the post.</value>
   </data>

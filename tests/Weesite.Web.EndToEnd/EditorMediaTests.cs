@@ -120,6 +120,11 @@ internal sealed partial class EditorTests
         await Expect(dialog).ToBeHiddenAsync();
         await Expect(body).ToHaveValueAsync("Before.\n\n![A blue square](/media/b368a21f9e93-sample.png)\n\n");
         await Expect(Page.GetByRole(AriaRole.Region, new() { Name = "Live preview" }).GetByRole(AriaRole.Img, new() { Name = "A blue square" })).ToBeVisibleAsync();
+
+        // Ctrl+Z takes the insert back, as the editor's own edits (F-0337).
+        await Expect(body).ToBeFocusedAsync();
+        await Page.Keyboard.PressAsync("Control+z");
+        await Expect(body).ToHaveValueAsync("Before.");
     }
 
     [Test]

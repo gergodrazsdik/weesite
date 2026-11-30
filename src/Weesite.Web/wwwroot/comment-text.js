@@ -55,6 +55,24 @@ const QUOTE_DEPTH = 4;
 const LINK = /(?:\bhttps?:\/\/|\bwww\.)[^\s<>"]+/gi;
 
 // The addresses in a text: where each starts, its text and the address it goes to.
+// A moment as the site shows times (SiteTime.Format): "2026-11-30 17:05" in the site's zone, or
+// "2026-11-30 5:05 PM" on a 12-hour clock, with " UTC" after it when the site's zone is UTC. For
+// a time the page makes itself, such as an edit's (F-0337); a zone the browser doesn't know is UTC.
+export const siteTime = (at, zone, twelve, utc) => {
+  const options = { year: "numeric", month: "2-digit", day: "2-digit", hour: twelve ? "numeric" : "2-digit", minute: "2-digit", hourCycle: twelve ? "h12" : "h23" };
+  let format;
+  let inUtc = utc;
+  try {
+    format = new Intl.DateTimeFormat("en-US", { ...options, timeZone: zone || "UTC" });
+  } catch {
+    format = new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+    inUtc = true;
+  }
+  const part = Object.fromEntries(format.formatToParts(at).map((p) => [p.type, p.value]));
+  const clock = twelve ? `${part.hour}:${part.minute} ${part.dayPeriod}` : `${part.hour}:${part.minute}`;
+  return `${part.year}-${part.month}-${part.day} ${clock}${inUtc ? " UTC" : ""}`;
+};
+
 export const findLinks = (text) => {
   const found = [];
   for (const match of text.matchAll(LINK)) {

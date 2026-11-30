@@ -310,6 +310,9 @@
   <data name="StatusHelpScheduled" xml:space="preserve">
     <value>Goes public at the time below; until then only editors see it.</value>
   </data>
+  <data name="StatusHelpScheduledLive" xml:space="preserve">
+    <value>Save takes it off the site at once, until the time below; until then only editors see it.</value>
+  </data>
   <data name="PublishAtHelp" xml:space="preserve">
     <value>For scheduled items: when it goes public, in {0} time (Site settings), as yyyy-mm-dd hh:mm on a 24-hour clock, such as 2026-11-10 09:00.</value>
   </data>

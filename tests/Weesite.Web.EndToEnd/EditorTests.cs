@@ -611,12 +611,13 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
 
         await Expect(Page.GetByText("Live at /blog/notes-on-static-rendering.")).ToBeVisibleAsync();
         await status.GetByRole(AriaRole.Radio, new() { Name = "Scheduled" }).CheckAsync();
-        await Expect(Page.GetByText("Goes public at the time below")).ToBeVisibleAsync();
+        // A public item's Scheduled takes it off until the time, as Save is pressed (F-0337).
+        await Expect(Page.GetByText("Save takes it off the site at once, until the time below")).ToBeVisibleAsync();
         await Expect(Page.GetByText("Live at /blog/notes-on-static-rendering.")).ToBeHiddenAsync();
         await status.GetByRole(AriaRole.Radio, new() { Name = "Draft" }).CheckAsync();
 
         // A public item's Draft says Save takes it off at once (F-0336), and only that shows.
-        await Expect(Page.GetByText("Goes public at the time below")).ToBeHiddenAsync();
+        await Expect(Page.GetByText("Save takes it off the site at once, until the time below")).ToBeHiddenAsync();
         await Expect(Page.Locator(".status-help:visible")).ToHaveTextAsync("Save takes it off the site at once; only editors see it until it's published again.");
 
         // Otherwise a draft has no help line (F-0099): none of the others shows.

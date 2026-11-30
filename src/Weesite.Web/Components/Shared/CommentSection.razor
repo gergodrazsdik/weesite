@@ -98,10 +98,10 @@ tokens in this browser; it adds Reply, the moderators' Approve and Reject, and a
                 data-mark-author="@T["CommentMarkAuthor"]" data-mark-editor="@T["CommentMarkEditor"]" data-deleted-by-writer="@T["CommentDeletedByWriter"]" data-removed-by-moderator="@T["CommentRemovedByModerator"]" data-removed="@T["CommentRemovedNote"]" data-published-soon="@T["CommentPublishedSoonNote"]"
                 data-deleted-by-writers="@T["CommentsDeletedByWriters"]" data-removed-by-moderator-many="@T["CommentsRemovedByModerator"]" data-edited="@T["CommentEdited"]" data-edited-at="@T["CommentEditedAt"]" data-saved-public="@T["CommentSavedPublic"]"
                 data-go-to-field="@T["ContactGoToField"]" data-name-missing="@T["CommentErrorNameMissing"]" data-text-missing="@T["CommentErrorTextMissing"]"
-                data-waiting-mod="@T["CommentWaitingModeration"]" data-approve="@T["CommentApprove"]" data-reject="@T["CommentReject"]"
+                data-waiting-mod="@T["CommentWaitingModeration"]" data-approve="@T["CommentApproveOf"]" data-reject="@T["CommentRejectOf"]"
                 data-approved="@T["CommentApproved"]" data-rejected-mod="@T["CommentRejectedByYou"]" data-edit-of="@T["CommentEditOf"]"
-                data-approve-edit="@T["CommentApproveEdit"]" data-reject-edit="@T["CommentRejectEdit"]" data-edit-rejected-mod="@T["CommentEditRejectedByYou"]"
-                data-remove="@T["CommentRemove"]" data-removed-mod="@T["CommentRemovedByYou"]">
+                data-approve-edit="@T["CommentApproveEdit"]" data-reject-edit="@T["CommentRejectEdit"]" data-approve-edit-of="@T["CommentApproveEditOf"]" data-reject-edit-of="@T["CommentRejectEditOf"]" data-edit-rejected-mod="@T["CommentEditRejectedByYou"]"
+                data-remove="@T["CommentRemoveOf"]" data-site-zone="@Content.Current.Site.Zone.Id" data-twelve-hour="@(Content.Current.Site.TwelveHour ? "true" : "false")" data-site-utc="@(SiteTime.IsUtc(Content.Current.Site.Zone) ? "true" : "false")" data-removed-mod="@T["CommentRemovedByYou"]">
                 <div class="own-comments" data-own></div>
                 @* What waits for a moderator: apart from this browser's own, which redraw on their own (F-0211). *@
                 <div class="own-comments" data-moderation></div>
