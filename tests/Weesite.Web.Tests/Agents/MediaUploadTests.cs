@@ -240,10 +240,10 @@ internal sealed class MediaUploadTests
     [Test]
     public async Task An_upload_address_can_replace_a_file_as_replace_media_does()
     {
-        // T-0138: the sample image is in a published post, so the app needs edits allowed.
+        // T-0138: the sample image is in a published post, so the app needs publishing allowed (F-0315).
         using var copy = CopyWithSample();
         await using var site = new OAuthSite(contentPath: copy.Root);
-        await using var mcp = await ConnectAsync(site, choice: "edit");
+        await using var mcp = await ConnectAsync(site, choice: "publish");
         using var http = site.Client(role: null);
 
         var address = JsonElement.Parse(Text(await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "lake.jpg", ["replaces"] = "b368a21f9e93-sample.png" })));
@@ -267,15 +267,15 @@ internal sealed class MediaUploadTests
         await using var draftsOnly = await ConnectAsync(site);
         await using var authorSite = new OAuthSite(role: EditorRole.Author);
         await using var author = await ConnectAsync(authorSite, EditorRole.Author, choice: "edit");
-        await using var editing = await ConnectAsync(site, choice: "edit");
+        await using var publishing = await ConnectAsync(site, choice: "publish");
         Dictionary<string, object?> Replace(string fileName, string name) => new() { ["fileName"] = fileName, ["replaces"] = name };
 
         var published = await draftsOnly.CallToolAsync("create_media_upload", Replace("lake.jpg", "b368a21f9e93-sample.png"));
         var notAdmin = await author.CallToolAsync("create_media_upload", Replace("lake.jpg", "b368a21f9e93-sample.png"));
-        var unknown = await editing.CallToolAsync("create_media_upload", Replace("lake.jpg", "000000000000-nothing.png"));
-        var notAnImage = await editing.CallToolAsync("create_media_upload", Replace("notes.pdf", "b368a21f9e93-sample.png"));
+        var unknown = await publishing.CallToolAsync("create_media_upload", Replace("lake.jpg", "000000000000-nothing.png"));
+        var notAnImage = await publishing.CallToolAsync("create_media_upload", Replace("notes.pdf", "b368a21f9e93-sample.png"));
 
-        await Assert.That(Text(published)).Contains("This app may write drafts only");
+        await Assert.That(Text(published)).Contains(Weesite.Web.Agents.MediaUploads.PublicNeedsPublishing);
         await Assert.That(Text(notAdmin)).Contains("Only admins can replace files");
         await Assert.That(Text(unknown)).Contains("There's no file 000000000000-nothing.png");
         await Assert.That(Text(notAnImage)).Contains("Replace an image with an image");
@@ -290,7 +290,7 @@ internal sealed class MediaUploadTests
     {
         using var copy = CopyWithSample();
         await using var site = new OAuthSite(contentPath: copy.Root);
-        await using var mcp = await ConnectAsync(site, choice: "edit");
+        await using var mcp = await ConnectAsync(site, choice: "publish");
         using var http = site.Client(role: null);
         var address = JsonElement.Parse(Text(await mcp.CallToolAsync("create_media_upload", new Dictionary<string, object?> { ["fileName"] = "lake.jpg", ["replaces"] = "b368a21f9e93-sample.png" })));
 

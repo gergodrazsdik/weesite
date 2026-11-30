@@ -257,7 +257,7 @@ internal abstract class OAuthStoreContract
     {
         var now = DateTimeOffset.UtcNow;
         var store = await CreateAsync(new TestClock());
-        var ticket = new MediaUploadTicket("up1", "grant1", "editor@example.com", "App", "photo.jpg", "A photo", now.AddMinutes(5), "old.jpg");
+        var ticket = new MediaUploadTicket("up1", "grant1", "editor@example.com", "App", "photo.jpg", "A photo", now.AddMinutes(5), "old.jpg", ReplaceConfirmed: true);
         var plain = new MediaUploadTicket("up2", "grant1", "editor@example.com", "App", "notes.pdf", null, now.AddMinutes(-5));
         await store.SaveUploadAsync(ticket, CancellationToken.None);
         await store.SaveUploadAsync(plain, CancellationToken.None);

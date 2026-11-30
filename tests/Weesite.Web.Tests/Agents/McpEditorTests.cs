@@ -310,16 +310,16 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
     }
 
     [Test]
-    public async Task Replace_media_reaches_published_posts_only_with_edits_allowed()
+    public async Task Replace_media_reaches_published_posts_only_with_publishing_allowed()
     {
-        // F-0143: the sample image is in a published post; refused before anything is stored.
+        // F-0143, F-0315: the sample image is in a published post; refused before anything is stored.
         await using var site = new OAuthSite();
         await using var mcp = await ConnectAsync(site);
 
         var result = await mcp.CallToolAsync("replace_media", await ReplaceSampleAsync());
 
         await Assert.That(result.IsError).IsTrue();
-        await Assert.That(Text(result)).Contains("This app may write drafts only");
+        await Assert.That(Text(result)).Contains(MediaUploads.PublicNeedsPublishing);
     }
 
     [Test]
@@ -1128,7 +1128,7 @@ internal sealed class McpEditorTests(SharedOAuthSite shared)
             .And.Contains("They let this app write drafts only")
             .And.Contains("set_status and moderating comments are theirs")
             .And.DoesNotContain("editor who");
-        await Assert.That(editing.ServerInstructions).Contains("write drafts and edit, but not publish: set_status and moderating comments are theirs")
+        await Assert.That(editing.ServerInstructions).Contains("write drafts and edit, but not publish: set_status, moderating comments and replacing a file public items use are theirs")
             .And.Contains("this app's changes to public items wait for them to publish");
         await Assert.That(admin.ServerInstructions).Contains("Saving a public item keeps the changes pending")
             .And.Contains("publish_changes")

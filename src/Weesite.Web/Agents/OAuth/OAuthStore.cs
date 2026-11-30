@@ -106,6 +106,10 @@ internal sealed record OAuthGrant(
 /// <param name="Alt">An image's description.</param>
 /// <param name="ExpiresAt">When the address stops working.</param>
 /// <param name="Replaces">The stored file the upload replaces (T-0138), or null for a new file.</param>
+/// <param name="ReplaceConfirmed">
+/// Whether the editor confirmed in the app, when the address was made, that it replaces a file
+/// public items use (F-0315): nobody can be asked when the file comes.
+/// </param>
 internal sealed record MediaUploadTicket(
     string Hash,
     string GrantId,
@@ -114,7 +118,8 @@ internal sealed record MediaUploadTicket(
     string FileName,
     string? Alt,
     DateTimeOffset ExpiresAt,
-    string? Replaces = null);
+    string? Replaces = null,
+    bool ReplaceConfirmed = false);
 
 /// <summary>
 /// Where the authorization server keeps registered clients, codes, grants and upload addresses
@@ -472,6 +477,7 @@ internal sealed class TableOAuthStore(TableServiceClient tables, TimeProvider ti
             ["Alt"] = ticket.Alt,
             ["ExpiresAt"] = ticket.ExpiresAt,
             ["Replaces"] = ticket.Replaces,
+            ["ReplaceConfirmed"] = ticket.ReplaceConfirmed,
         };
         await _grants.AddEntityAsync(entity, cancellationToken);
     }
@@ -514,7 +520,8 @@ internal sealed class TableOAuthStore(TableServiceClient tables, TimeProvider ti
             e.GetString("FileName") ?? "",
             e.GetString("Alt"),
             e.GetDateTimeOffset("ExpiresAt") ?? DateTimeOffset.MinValue,
-            e.GetString("Replaces"));
+            e.GetString("Replaces"),
+            e.GetBoolean("ReplaceConfirmed") == true);
     }
 
     /// <inheritdoc />
