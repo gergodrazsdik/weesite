@@ -126,11 +126,13 @@ internal sealed class AdminPagesTests(SiteServer site) : PageTest
         var rows = Page.Locator(".menu-row");
         var empty = rows.Nth(3);
         await Expect(empty.GetByLabel("Label")).ToHaveValueAsync("");
-        await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Move up" })).ToBeHiddenAsync();
+        await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Move item 4 up" })).ToBeHiddenAsync();
         await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Remove item 4" })).ToBeHiddenAsync();
 
-        // Each Remove is named after its item, not just "Remove".
+        // Each button is named after its item, not just "Remove" or "Move up" (F-0334).
         await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Remove Blog", Exact = true })).ToBeVisibleAsync();
+        await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move Blog down", Exact = true })).ToBeEnabledAsync();
+        await Expect(rows.Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move About up", Exact = true })).ToBeEnabledAsync();
         var about = rows.Nth(1);
         await Expect(about.GetByLabel("Label")).ToHaveValueAsync("About");
         await about.GetByRole(AriaRole.Button, new() { Name = "Remove About", Exact = true }).ClickAsync();
@@ -140,11 +142,11 @@ internal sealed class AdminPagesTests(SiteServer site) : PageTest
         await Expect(about.GetByRole(AriaRole.Button, new() { Name = "Remove item 2", Exact = true })).ToBeHiddenAsync();
         await Expect(Page.GetByRole(AriaRole.Status)).ToHaveTextAsync("About removed. Save to apply.");
         await Expect(Page.Locator(".menu-preview li")).ToHaveTextAsync(["Blog"]);
-        await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move down" })).ToBeDisabledAsync();
+        await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move Blog down" })).ToBeDisabledAsync();
 
-        // Typing in an empty row gives it its buttons, Remove named as it's typed.
+        // Typing in an empty row gives it its buttons, named as it's typed.
         await empty.GetByLabel("Label").FillAsync("Notes");
-        await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Move up" })).ToBeEnabledAsync();
+        await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Move Notes up" })).ToBeEnabledAsync();
         await Expect(empty.GetByRole(AriaRole.Button, new() { Name = "Remove Notes", Exact = true })).ToBeVisibleAsync();
         await empty.GetByLabel("Label").FillAsync("");
 

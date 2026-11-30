@@ -45,7 +45,7 @@ internal sealed partial class AdminScriptTextsTests(SharedSite shared)
             "picker", "preview", "light", "dark", "sample-text", "sample-link", "sample-code", "sample-muted", "sample-card", "minimum",
             "pass", "fail", "summary-pass", "summary-fail",
         ]);
-        yield return () => ("/admin/menu", "ws-menu-editor", ["move-up", "move-down", "drag", "position", "remove", "remove-named", "remove-item", "removed"]);
+        yield return () => ("/admin/menu", "ws-menu-editor", ["move-up-named", "move-down-named", "move-up-item", "move-down-item", "drag", "position", "remove", "remove-named", "remove-item", "removed"]);
         // The analytics page (T-0228): the update line and the loading section on the page, the per-day
         // dialog and the tabs in the report the script loads into it.
         yield return () => ("/admin/analytics", "p class=\"analytics-refresh\"", ["updated", "paused", "pause", "resume", "refresh-failed"]);
@@ -92,6 +92,8 @@ internal sealed partial class AdminScriptTextsTests(SharedSite shared)
         await Assert.That(edit).Contains("data-placeholder=\"add tag…\"");
         await Assert.That(theme).Contains("data-sample-text=\"Body text with {0} and {1}.\"");
         await Assert.That(menu).Contains("data-position=\"{0}: position {1} of {2}\"");
+        await Assert.That(menu).Contains("data-move-up-named=\"Move {0} up\"");
+        await Assert.That(menu).Contains("data-move-down-item=\"Move item {0} down\"");
     }
 
     [Test]

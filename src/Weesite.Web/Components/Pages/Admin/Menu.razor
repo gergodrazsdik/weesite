@@ -24,7 +24,8 @@
 {
     <EditForm Model="Form" FormName="menu" OnSubmit="SaveAsync" method="post" class="form wide menu-form">
         <input type="hidden" name="Form.ETag" value="@Form.ETag" />
-        <ws-menu-editor data-move-up="@T["MenuMoveUp"]" data-move-down="@T["MenuMoveDown"]" data-drag="@T["MenuDrag"]" data-position="@T["MenuPositionOf"]"
+        <ws-menu-editor data-move-up-named="@T["MenuMoveUpNamed"]" data-move-down-named="@T["MenuMoveDownNamed"]" data-move-up-item="@T["MenuMoveUpItem"]"
+            data-move-down-item="@T["MenuMoveDownItem"]" data-drag="@T["MenuDrag"]" data-position="@T["MenuPositionOf"]"
             data-remove="@T["Remove"]" data-remove-named="@T["MenuRemoveNamed"]" data-remove-item="@T["MenuRemoveItem"]" data-removed="@T["MenuRemoved"]">
             <div class="menu-table">
                 <div class="menu-head" aria-hidden="true">

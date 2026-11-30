@@ -35,8 +35,8 @@ internal sealed partial class EditorTests
         var first = rows.Nth(0);
 
         await Expect(first.GetByLabel("Position")).ToBeHiddenAsync();
-        await Expect(first.GetByRole(AriaRole.Button, new() { Name = "Move up" })).ToBeDisabledAsync();
-        await first.GetByRole(AriaRole.Button, new() { Name = "Move down" }).ClickAsync();
+        await Expect(first.GetByRole(AriaRole.Button, new() { Name = "Move Blog up" })).ToBeDisabledAsync();
+        await first.GetByRole(AriaRole.Button, new() { Name = "Move Blog down" }).ClickAsync();
 
         await Expect(rows.Nth(1).GetByLabel("Label")).ToHaveValueAsync("Blog");
         await Expect(rows.Nth(0).GetByLabel("Label")).ToHaveValueAsync("About");
@@ -62,12 +62,12 @@ internal sealed partial class EditorTests
         // F-0248: the pressed Move up was disabled at the top, and the focus fell to the page.
         await Page.OpenAsync(site.At("/admin/menu"));
         var rows = Page.Locator(".menu-row");
-        await rows.Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move up" }).FocusAsync();
+        await rows.Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move About up" }).FocusAsync();
 
         await Page.Keyboard.PressAsync("Enter");
 
         await Expect(rows.Nth(0).GetByLabel("Label")).ToHaveValueAsync("About");
-        await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move down" })).ToBeFocusedAsync();
+        await Expect(rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move About down" })).ToBeFocusedAsync();
     }
 
     [Test]

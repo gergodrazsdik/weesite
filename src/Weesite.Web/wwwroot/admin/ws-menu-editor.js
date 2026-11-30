@@ -163,17 +163,18 @@ class WsMenuEditor extends LitElement {
   }
 
   // Only rows with an item have buttons (U-57); the first item can't move up, the last can't move
-  // down. Remove is named after its item, as Media's "Archive <file>" (rather than a list of
-  // "Remove"): by its label, or its place when it has none yet. Hiding the focused button would
-  // drop the focus to the page: it stays until it's gone. An arrow for the eye, the name for
-  // assistive technology.
+  // down. Each button is named after its item, as Media's "Archive <file>" (rather than a list of
+  // "Remove" or "Move up"; F-0334): by its label, or its place when it has none yet. Hiding the
+  // focused button would drop the focus to the page: it stays until it's gone. An arrow for the
+  // eye, the name for assistive technology.
   buttons(row, index, filled) {
     const item = filled[index];
     const focused = row.fieldset.querySelector(".menu-move")?.contains(document.activeElement) ?? false;
     const label = row.fields.label?.value.trim();
+    const named = (name) => (label ? this.text(`${name}Named`, label) : this.text(`${name}Item`, String(index + 1)));
     const move = (step, name) =>
-      html`<button type="button" data-step=${String(step)} ?disabled=${!item || nextItem(filled, index, step) < 0} @click=${(event) => this.move(row, step, event.currentTarget)}><span aria-hidden="true">${step < 0 ? "↑" : "↓"}</span><span class="visually-hidden">${this.text(name)}</span></button>`;
-    return html`<div class="menu-move" ?hidden=${!item && !focused}>${move(-1, "moveUp")}${move(1, "moveDown")}<button type="button" class="menu-remove" data-remove @click=${() => this.remove(row)}><span aria-hidden="true">×</span><span class="visually-hidden">${label ? this.text("removeNamed", label) : this.text("removeItem", String(index + 1))}</span></button></div>`;
+      html`<button type="button" data-step=${String(step)} ?disabled=${!item || nextItem(filled, index, step) < 0} @click=${(event) => this.move(row, step, event.currentTarget)}><span aria-hidden="true">${step < 0 ? "↑" : "↓"}</span><span class="visually-hidden">${named(name)}</span></button>`;
+    return html`<div class="menu-move" ?hidden=${!item && !focused}>${move(-1, "moveUp")}${move(1, "moveDown")}<button type="button" class="menu-remove" data-remove @click=${() => this.remove(row)}><span aria-hidden="true">×</span><span class="visually-hidden">${named("remove")}</span></button></div>`;
   }
 
   announce(row) {

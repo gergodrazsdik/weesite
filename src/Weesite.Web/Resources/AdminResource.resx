@@ -2723,11 +2723,17 @@
   <data name="MediaPickerUploadOffline" xml:space="preserve">
     <value>The upload failed. Check the connection and try again.</value>
   </data>
-  <data name="MenuMoveUp" xml:space="preserve">
-    <value>Move up</value>
+  <data name="MenuMoveUpNamed" xml:space="preserve">
+    <value>Move {0} up</value>
   </data>
-  <data name="MenuMoveDown" xml:space="preserve">
-    <value>Move down</value>
+  <data name="MenuMoveDownNamed" xml:space="preserve">
+    <value>Move {0} down</value>
+  </data>
+  <data name="MenuMoveUpItem" xml:space="preserve">
+    <value>Move item {0} up</value>
+  </data>
+  <data name="MenuMoveDownItem" xml:space="preserve">
+    <value>Move item {0} down</value>
   </data>
   <data name="MenuDrag" xml:space="preserve">
     <value>Drag to reorder</value>
