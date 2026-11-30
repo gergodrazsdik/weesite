@@ -55,16 +55,17 @@ jobs:
           HEAD_SHA: ${{ github.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The event doesn't always say which branch is the default (T-0183): ask.
+          # The event doesn't always say which branch is the default (T-0183): ask. The full ref, so a
+          # tag named like the branch doesn't pass.
           default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
-          if [ "$EVENT" != pull_request ] && [ "$GITHUB_REF_NAME" = "$default" ]; then
+          if [ "$EVENT" != pull_request ] && [ "$GITHUB_REF" = "refs/heads/$default" ]; then
             echo "deploy=true" | tee -a "$GITHUB_OUTPUT"
           else
             echo "deploy=false" | tee -a "$GITHUB_OUTPUT"
           fi
           if [ "$EVENT" = pull_request ]; then
             scripts/app-changed.sh "$BASE_SHA" "$HEAD_SHA" | tee -a "$GITHUB_OUTPUT"
-          elif [ "$EVENT" = push ] && [ "$GITHUB_REF_NAME" != "$default" ]; then
+          elif [ "$EVENT" = push ] && [ "$GITHUB_REF" != "refs/heads/$default" ]; then
             echo "A push to $GITHUB_REF_NAME, which isn't the default branch ($default): its commits were built there." >> "$GITHUB_STEP_SUMMARY"
             echo "changed=false" | tee -a "$GITHUB_OUTPUT"
           else

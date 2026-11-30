@@ -37,7 +37,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
-          if [ "$GITHUB_REF_NAME" != "$default" ]; then
+          if [ "$GITHUB_REF" != "refs/heads/$default" ]; then # the full ref: a tag named like the branch fails
             echo "::error::Promote from the default branch, $default, not $GITHUB_REF_NAME."
             exit 1
           fi
