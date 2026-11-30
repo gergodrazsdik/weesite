@@ -55,3 +55,15 @@ Comments already keep an approved comment's edit beside the public text until a 
 ## Amendment (2026-11-29): scheduled changes
 
 A published item's pending changes can go public at a time (T-0235), as an item can. The pending copy's own status says when: `published` while they wait for someone to publish them, `scheduled` with `publish_at` for a time. The item's status stays in the item; the editor shows it, and publishing the changes keeps it. Saving the changes again keeps their time. Only a published item's changes are scheduled: one scheduled and due is saved as published within half a minute, and until then its pending copy can't be told apart from scheduled changes. The scheduled publishing publishes them when their time comes, at the version stored then, and refuses as `PublishChangesAsync` does when the item changed since they were started; an editor then compares and publishes them. In the editor, the pending notice takes a time (in the site's time zone) or takes it off; over MCP, `schedule_changes` does, under the Publish grant and its ask-first. Before this, a pending copy carried the item's status, so a copy saved before it reads as waiting.
+
+## Amendment (2026-11-30): the review for 1.2
+
+The review for 1.2 (F-0310 to F-0322) settled some edges; Q-0014 answered the first.
+
+- **Who keeps a schedule.** A save that changes scheduled changes keeps their time only when the saver may publish without asking: an editor in `/admin`, or an MCP app with the Publish grant and without ask-first. For an app with the Edit grant, or with ask-first, the save takes the time off, so its text waits for someone to publish it (scheduling it again asks again), and the app is told. A save that changes nothing keeps the time.
+- **Off the site with changes waiting.** A status change that takes the item off the site, saved at the public copy's version while a pending copy exists, is a conflict: the editor reloads, sees the changes, and the status change takes them with it.
+- **Changes undone.** A save of the public text at the changes' version deletes the pending copy, and says the changes were discarded (audited as `changes-discarded`).
+- **A copy left holding the public text** (a publish whose delete failed, or another replica between the two writes) is deleted by the next open or save, and publishing it answers unchanged rather than "the item changed". A failed delete after a publish is logged; the publish stands.
+- **Restoring an unpublished save** gives the item's status and time, as opening the changes does: the save's own status was the changes' schedule.
+- **Deleting an item** deletes its pending copy, read again if it changes in between. A pending copy left behind keeps a new item from taking its path: the new item gets the next free file name, and nothing is deleted on a create's say-so.
+- **An import** writes each pending copy with the base of the public copy in the backup, or the site's when the backup has none, so publishing it later is checked as any other.
