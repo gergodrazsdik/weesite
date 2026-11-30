@@ -131,7 +131,10 @@ public static class RequestPathRedactionExtensions
     {
         public IDisposable Push(object? state) => inner.Push(state);
 
+        // A closure, not a static lambda with a (callback, redaction, state) tuple: the .NET 11.0.100
+        // SDK's ReadyToRun compiler fails on that generic tuple in this assembly ("Read out of
+        // bounds" in its generic cycle check), so the image wouldn't build.
         public void ForEachScope<TState>(Action<object?, TState> callback, TState state) =>
-            inner.ForEachScope(static (scope, s) => s.Callback(s.Redaction.RedactScope(scope), s.State), (Callback: callback, Redaction: redaction, State: state));
+            inner.ForEachScope((scope, s) => callback(redaction.RedactScope(scope), s), state);
     }
 }
