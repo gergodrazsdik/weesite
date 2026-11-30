@@ -183,6 +183,35 @@ internal sealed class BackgroundSecretsTests
     }
 
     [Test]
+    public async Task A_preview_link_s_token_stays_out_of_the_logs()
+    {
+        // F-0318: the 503 logged the path, and ASP.NET Core's RequestPath scope carries it on every
+        // line written during the request, so a link that still worked reached the logs.
+        const string Token = "CfDJ8-a-preview-token-that-still-works";
+        var (source, _) = Held();
+        using var lines = new ScopedLines();
+        await using var site = new SiteFactory();
+        await using var factory = site.WithWebHostBuilder(b => b
+            .ConfigureAppConfiguration((_, configuration) => configuration.Add(source))
+            .ConfigureLogging(l => l.AddProvider(lines)));
+        factory.Services.GetRequiredService<SecretsGate>().Limit = TimeSpan.FromMilliseconds(200);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/admin/preview/link/" + Token, UriKind.Relative));
+
+        await Assert.That(response.StatusCode).IsEqualTo(HttpStatusCode.ServiceUnavailable);
+        var (_, message, scopes) = lines.Lines.Single(l => l.Message.Contains("answered 503", StringComparison.Ordinal));
+        await Assert.That(message).StartsWith("/admin/preview/link/{token} answered 503");
+        await Assert.That(scopes).Contains(s => s.StartsWith("RequestPath:/admin/preview/link/{token} ", StringComparison.Ordinal));
+
+        // But ASP.NET Core's own request lines, which name the address: at Information, which the
+        // tests log and a deployment doesn't (appsettings.json: Microsoft.AspNetCore at Warning).
+        await Assert.That(lines.Lines.Where(l => l.Category != "Microsoft.AspNetCore.Hosting.Diagnostics"))
+            .DoesNotContain(l => l.Message.Contains(Token, StringComparison.Ordinal) || l.Scopes.Any(s => s.Contains(Token, StringComparison.Ordinal)));
+        await Assert.That(lines.Lines).DoesNotContain(l => l.Scopes.Any(s => s.Contains(Token, StringComparison.Ordinal)));
+    }
+
+    [Test]
     [Arguments("/admin")]
     [Arguments("/admin/sign-in")]
     [Arguments("/signin-google")]
@@ -201,4 +230,39 @@ internal sealed class BackgroundSecretsTests
     [Arguments("/administrator")]
     public async Task These_paths_dont(string path) =>
         await Assert.That(SecretsGate.Needs(new Microsoft.AspNetCore.Http.PathString(path))).IsFalse();
+
+    /// <summary>
+    /// Each line with the scopes it's written in, read as OpenTelemetry and the console read them
+    /// (from the logger factory's scope provider), unlike <see cref="LogLines"/>, which keeps each
+    /// scope as it begins.
+    /// </summary>
+    private sealed class ScopedLines : ILoggerProvider, ISupportExternalScope
+    {
+        private IExternalScopeProvider? _scopes;
+
+        public System.Collections.Concurrent.ConcurrentQueue<(string Category, string Message, List<string> Scopes)> Lines { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
+
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Logger(ScopedLines owner, string category) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                var scopes = new List<string>();
+                owner._scopes?.ForEachScope((scope, list) => list.Add(scope?.ToString() ?? ""), scopes);
+                owner.Lines.Enqueue((category, formatter(state, exception), scopes));
+            }
+        }
+    }
 }

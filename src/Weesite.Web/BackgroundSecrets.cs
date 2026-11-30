@@ -1,5 +1,6 @@
 using Azure.Core;
 using Azure.Security.KeyVault.Secrets;
+using Weesite.ServiceDefaults;
 
 namespace Weesite.Web;
 
@@ -297,6 +298,7 @@ internal static partial class SecretsGateMiddleware
         }
 
         var logger = app.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("Weesite.Secrets");
+        var redaction = app.ApplicationServices.GetService<RequestPathRedaction>();
         return app.Use(async (context, next) =>
         {
             if (!gate.IsLoaded && SecretsGate.Needs(context.Request.Path))
@@ -307,7 +309,8 @@ internal static partial class SecretsGateMiddleware
                 }
                 catch (SecretsUnavailableException)
                 {
-                    LogUnavailable(logger, context.Request.Path);
+                    // Not a preview link's token, which still works (F-0318).
+                    LogUnavailable(logger, redaction?.Redact(context.Request.Path) ?? context.Request.Path.ToString());
                     context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
                     context.Response.Headers.RetryAfter = "10";
                     await context.Response.WriteAsync("Sign-in isn't available yet. Try again in a few seconds.", context.RequestAborted);
@@ -364,5 +367,5 @@ internal static partial class SecretsGateMiddleware
     private static partial void LogStillFailing(ILogger logger, Exception exception, int attempts);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "{Path} answered 503: the Key Vault secrets aren't in yet")]
-    private static partial void LogUnavailable(ILogger logger, PathString path);
+    private static partial void LogUnavailable(ILogger logger, string path);
 }

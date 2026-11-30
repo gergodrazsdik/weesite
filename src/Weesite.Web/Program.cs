@@ -65,6 +65,9 @@ builder.Services.Configure<OpenTelemetry.Instrumentation.AspNetCore.AspNetCoreTr
     };
 });
 
+// And out of the logs: ASP.NET Core's RequestPath scope reaches every line a request writes (F-0318).
+builder.Services.AddRequestPathRedaction(PreviewLinks.Prefix);
+
 // One credential for Key Vault, storage and the Data Protection key, so tokens are cached once
 // (F-0107). In Azure it's the site's managed identity: infra/app sets AZURE_TOKEN_CREDENTIALS, so
 // the credentials before it in the chain aren't tried.
