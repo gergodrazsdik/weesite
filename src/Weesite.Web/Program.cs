@@ -16,6 +16,10 @@ using Weesite.Web.Seo;
 using Weesite.Web.Theming;
 using Weesite.Web.Visitors;
 
+// ONNX Runtime's telemetry off (F-0261), first, while no other thread reads the environment:
+// setenv isn't safe beside them (F-0327). The image has it set already, and then nothing changes.
+OnnxTelemetry.SetEnvironment();
+
 // The re-index job runs from the same image (brief, Bulk re-indexing; T-0069).
 if (args is ["reindex", ..])
 {
