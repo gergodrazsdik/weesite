@@ -10,9 +10,13 @@
 @if (Banner != "none")
 {
     <div class="banner-wrap">
-        @if (Banner is { } image)
+        @if (Banner is { } image && BannerImage is { } info && ResponsiveImage.SrcSet(image, info) is { } srcset)
         {
-            <img class="banner" src="@image" alt="" fetchpriority="high" />
+            <img class="banner" src="@image" srcset="@srcset" sizes="@BannerSizes" width="@info.Width" height="@info.Height" alt="" fetchpriority="high" />
+        }
+        else if (Banner is { } other)
+        {
+            <img class="banner" src="@other" alt="" fetchpriority="high" />
         }
         else
         {
@@ -116,6 +120,15 @@
         });
 
     private string? Banner => Site.Banner is { Length: > 0 } b && (b == "none" || b.StartsWith(MediaAddress.Prefix, StringComparison.Ordinal)) ? b : null;
+
+    // A banner image's size and WebP copies, which it's written with as post images are (F-0340):
+    // the browser picks the copy for the screen and keeps its place. It needs no preload: the
+    // image is in the HTML, at high priority.
+    private ImageInfo? BannerImage => MediaAddress.NameOf(Banner) is { } name ? Content.Current.Media.Find(name) : null;
+
+    // The banner is as wide as the page's column (site.css: .wrap, 67.5rem less 1.5rem each side;
+    // the full width less the same on narrower screens), whatever its height.
+    private const string BannerSizes = "(min-width: 67.5rem) 64.5rem, calc(100vw - 3rem)";
 
     // The home page photo (T-0117), as its smallest resized copy when there is one: the frame is
     // 92 px. Null without a photo, or when the image is gone from Media.
