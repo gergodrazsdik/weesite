@@ -34,6 +34,23 @@ internal sealed partial class SeoTests(SharedSite shared)
     }
 
     [Test]
+    [Arguments("/blog/", "http://localhost/blog")]
+    [Arguments("/blog/tags/", "http://localhost/blog/tags")]
+    [Arguments("/blog/tags/web/", "http://localhost/blog/tags/web")]
+    [Arguments("/Blog/Tags/", "http://localhost/blog/tags")]
+    [Arguments("/blog/hello-world/", "http://localhost/blog/hello-world")]
+    public async Task A_trailing_slash_is_not_part_of_the_canonical_address(string path, string canonical)
+    {
+        // F-0338: list pages took their address from the request, slash and all.
+        using var client = shared.Factory.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri(path, UriKind.Relative));
+
+        await Assert.That(html).Contains($"<link rel=\"canonical\" href=\"{canonical}\" />");
+        await Assert.That(html).Contains($"<meta property=\"og:url\" content=\"{canonical}\" />");
+    }
+
+    [Test]
     public async Task Base_url_setting_makes_every_absolute_url_canonical()
     {
         await using var app = new SiteFactory();
