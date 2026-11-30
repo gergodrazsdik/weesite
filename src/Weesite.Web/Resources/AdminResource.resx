@@ -1819,6 +1819,15 @@
   <data name="RevokeApp" xml:space="preserve">
     <value>Revoke {0}</value>
   </data>
+  <data name="ConnectedAppAt" xml:space="preserve">
+    <value>{0}, connected {1}</value>
+  </data>
+  <data name="ConnectedAppOfAt" xml:space="preserve">
+    <value>{0} for {1}, connected {2}</value>
+  </data>
+  <data name="AppWithSource" xml:space="preserve">
+    <value>{0} ({1})</value>
+  </data>
   <data name="AppRevoked" xml:space="preserve">
     <value>The app's access is revoked.</value>
   </data>

@@ -189,7 +189,10 @@ internal sealed class AdminPagesTests
 
         // U-05: an admin time with its seconds, as every recorded time.
         await Assert.That(page).Contains("2026-11-20 10:16:12 UTC");
-        await Assert.That(page).Contains("data-confirm-title=\"Revoke Claude?\"");
+
+        // F-0334: two grants of one app, by where each comes from, whose it is and when it was connected.
+        await Assert.That(page).Contains("data-confirm-title=\"Revoke Claude (from claude.ai) for editor@example.com, connected 2026-11-20 10:11:12 UTC?\"");
+        await Assert.That(page).Contains("aria-label=\"Revoke Claude (ID 3f2a9c1b…) for editor@example.com, connected 2026-11-20 10:11:12 UTC\"");
     }
 
     [Test]

@@ -96,9 +96,13 @@ internal sealed class OAuthConsentTests(SiteServer site) : PageTest
         var screens = Path.Combine(SiteFactory.SeedPath, "..", "artifacts", "screens");
         await apps.ScreenshotAsync(new() { Path = Path.Combine(screens, "admin-connected-apps-1280-light.png") });
 
-        await apps.GetByRole(AriaRole.Button, new() { Name = "Revoke Claude Code" }).ClickAsync();
+        // The button and its question say which grant, by when it was connected (F-0334).
+        var connected = new System.Text.RegularExpressions.Regex("^Revoke Claude Code \\(ID c\\), connected \\d{4}-\\d{2}-\\d{2} ");
+        await apps.GetByRole(AriaRole.Button, new() { NameRegex = connected }).ClickAsync();
         // Revoking asks first (F-0091 L13).
-        await Page.GetByRole(AriaRole.Alertdialog).GetByRole(AriaRole.Button, new() { Name = "Revoke", Exact = true }).ClickAsync();
+        var question = Page.GetByRole(AriaRole.Alertdialog);
+        await Expect(question.GetByRole(AriaRole.Heading)).ToHaveTextAsync(connected);
+        await question.GetByRole(AriaRole.Button, new() { Name = "Revoke", Exact = true }).ClickAsync();
 
         await Expect(Page.GetByRole(AriaRole.Status)).ToHaveTextAsync("The app's access is revoked.");
         await Assert.That(await store.FindGrantAsync(id, CancellationToken.None)).IsNull();

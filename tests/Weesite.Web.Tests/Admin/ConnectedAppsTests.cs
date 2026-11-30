@@ -30,6 +30,27 @@ internal sealed partial class ConnectedAppsTests
     }
 
     [Test]
+    public async Task Two_grants_of_one_app_are_revoked_by_when_they_were_connected()
+    {
+        // F-0334: "Revoke Claude" twice told a screen reader user nothing about which.
+        await using var site = new OAuthSite();
+        var store = site.Services.GetRequiredService<IOAuthStore>();
+        var first = new DateTimeOffset(2026, 11, 20, 10, 11, 12, TimeSpan.Zero);
+        var second = new DateTimeOffset(2026, 11, 28, 9, 0, 5, TimeSpan.Zero);
+        foreach (var (id, at) in new[] { ("older123", first), ("newer123", second) })
+        {
+            await store.AddGrantAsync(new OAuthGrant(id, "editor@example.com", "https://claude.ai/oauth/claude-code-client-metadata", "Claude", "http://localhost/mcp/editor", at, at, "h", null, DateTimeOffset.UtcNow.AddDays(30)), CancellationToken.None);
+        }
+
+        using var browser = site.Client();
+        var profile = WebUtility.HtmlDecode(await browser.GetStringAsync(new Uri("/admin/profile", UriKind.Relative)));
+
+        await Assert.That(profile).Contains("aria-label=\"Revoke Claude (from claude.ai), connected 2026-11-20 10:11:12 UTC\"");
+        await Assert.That(profile).Contains("aria-label=\"Revoke Claude (from claude.ai), connected 2026-11-28 09:00:05 UTC\"");
+        await Assert.That(profile).Contains("data-confirm-title=\"Revoke Claude (from claude.ai), connected 2026-11-28 09:00:05 UTC?\"");
+    }
+
+    [Test]
     public async Task An_author_cannot_revoke_someone_else_s_app()
     {
         await using var site = new OAuthSite(role: EditorRole.Author);

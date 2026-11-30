@@ -48,11 +48,11 @@
                             <td class="muted">@Stamp(grant.CreatedAt)</td>
                             <td class="muted">@Stamp(grant.UsedAt)</td>
                             <td>
-                                <form class="row-form" method="post" action="/admin/connected-apps/revoke" data-confirm-title="@T["RevokeAppTitle", grant.ClientName]" data-confirm="@T["RevokeAppConfirm"]" data-confirm-button="@T["Revoke"]">
+                                <form class="row-form" method="post" action="/admin/connected-apps/revoke" data-confirm-title="@T["RevokeAppTitle", Named(grant)]" data-confirm="@T["RevokeAppConfirm"]" data-confirm-button="@T["Revoke"]">
                                     <AntiforgeryToken />
                                     <input type="hidden" name="grant" value="@grant.Id" />
                                     <input type="hidden" name="returnTo" value="@(ShowEditor ? "editors" : "profile")" />
-                                    <button class="btn small" type="submit" aria-label="@T["RevokeApp", grant.ClientName]">@T["Revoke"]</button>
+                                    <button class="btn small" type="submit" aria-label="@T["RevokeApp", Named(grant)]">@T["Revoke"]</button>
                                 </form>
                             </td>
                         </tr>
@@ -92,6 +92,17 @@
         { } id when Uri.TryCreate(id, UriKind.Absolute, out var address) && address.Scheme is "https" or "http" => T["AppFrom", address.Host].Value,
         { } id => T["AppId", id.Length > 8 ? id[..8] + "…" : id].Value,
     };
+
+    // A grant by its app, where the app comes from, whose it is on Editors and when it was
+    // connected, for its Revoke button and question: several grants of one app read alike by the
+    // app's name alone (F-0334).
+    private string Named(Weesite.Web.Agents.OAuth.ConnectedApp grant)
+    {
+        var app = Source(grant) is { } source ? T["AppWithSource", grant.ClientName, source].Value : grant.ClientName;
+        return ShowEditor
+            ? T["ConnectedAppOfAt", app, grant.Email, Stamp(grant.CreatedAt)].Value
+            : T["ConnectedAppAt", app, Stamp(grant.CreatedAt)].Value;
+    }
 
     private string Stamp(DateTimeOffset at) =>
         Content.Current.Site.FormatTime(at, seconds: true);
