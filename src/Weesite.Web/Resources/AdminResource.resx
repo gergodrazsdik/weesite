@@ -2499,7 +2499,7 @@
     <value>Link</value>
   </data>
   <data name="MdToolCode" xml:space="preserve">
-    <value>Code</value>
+    <value>Inline code</value>
   </data>
   <data name="MdToolCodeBlock" xml:space="preserve">
     <value>Code block</value>
