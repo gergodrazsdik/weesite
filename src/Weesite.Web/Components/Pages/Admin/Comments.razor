@@ -185,13 +185,19 @@ else
     [SupplyParameterFromQuery(Name = "page")]
     public string? PageParameter { get; set; }
 
-    /// <summary>Gets or sets how many a bulk action approved or rejected.</summary>
+    /// <summary>Gets or sets how many a bulk action approved or rejected, as the query has it.</summary>
     [SupplyParameterFromQuery(Name = "n")]
-    public int Count { get; set; }
+    public string? CountParameter { get; set; }
 
-    /// <summary>Gets or sets how many a bulk action left alone.</summary>
+    /// <summary>Gets or sets how many a bulk action left alone, as the query has it.</summary>
     [SupplyParameterFromQuery(Name = "left")]
-    public int Left { get; set; }
+    public string? LeftParameter { get; set; }
+
+    // Read as text and parsed, so an address with n=x doesn't answer 500 and a negative count
+    // isn't shown: anything that isn't a whole number from 0 reads as 0 (F-0327, as F-0080).
+    private int Count => Counted(CountParameter);
+
+    private int Left => Counted(LeftParameter);
 
     [CascadingParameter]
     private HttpContext? HttpContext { get; set; }
@@ -260,4 +266,7 @@ else
         "bulk-none" => T["CommentsBulkNone"].Value,
         _ => null,
     };
+
+    private static int Counted(string? text) =>
+        int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : 0;
 }

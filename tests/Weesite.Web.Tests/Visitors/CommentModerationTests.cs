@@ -95,6 +95,22 @@ internal sealed partial class CommentTests
     }
 
     [Test]
+    [ClassDataSource<SharedSite>(Shared = SharedType.PerTestSession)]
+    public async Task A_bulk_actions_counts_that_arent_counts_read_as_none(SharedSite shared)
+    {
+        // F-0327: n and left were int parameters, so n=x answered 500, and a negative count showed.
+        using var admin = Client(shared.Factory);
+        using var text = await admin.GetAsync(new Uri("/admin/comments?tab=waiting&done=bulk-approved&n=x&left=y", UriKind.Relative));
+        var negative = await admin.GetStringAsync(new Uri("/admin/comments?tab=waiting&done=bulk-rejected&n=-3&left=-2", UriKind.Relative));
+        var counted = await admin.GetStringAsync(new Uri("/admin/comments?tab=waiting&done=bulk-approved&n=2&left=1", UriKind.Relative));
+
+        await Assert.That(text.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(await text.Content.ReadAsStringAsync()).Contains("Approved: 0.").And.DoesNotContain("Left alone");
+        await Assert.That(negative).Contains("Rejected: 0.").And.DoesNotContain("Rejected: -3.").And.DoesNotContain("Left alone");
+        await Assert.That(counted).Contains("Approved: 2.").And.Contains("Left alone, as they changed since the page showed them or are gone: 1.");
+    }
+
+    [Test]
     public async Task Approving_publishes_what_the_moderator_saw_and_refuses_a_comment_changed_since()
     {
         await using var root = new SiteFactory();
