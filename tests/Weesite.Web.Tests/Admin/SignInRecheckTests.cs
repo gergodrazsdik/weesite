@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Weesite.Web.Admin;
 
@@ -106,16 +108,60 @@ internal sealed class SignInRecheckTests
         await Assert.That(EditorClaims.SignedInTime(context.Principal!)).IsEqualTo(signedIn);
     }
 
-    private static (CookieValidatePrincipalContext Context, RecordingAuthentication Auth) Context(EditorRole signedInAs, EditorRole? found, bool signedIn = true, TimeSpan? signedInAgo = null, TimeSpan? sessionsEndedAgo = null)
+    [Test]
+    public async Task While_the_secrets_load_a_public_page_serves_the_editor_as_a_visitor()
+    {
+        // F-0317: the role check reached the configured admins, which wait for the secrets, so a
+        // signed-in editor's every public page waited up to 30 s and then answered 500.
+        using var configuration = new ConfigurationManager();
+        var never = new TaskCompletionSource<IReadOnlyDictionary<string, string?>>();
+        ((IConfigurationBuilder)configuration).Add(new BackgroundSecrets(_ => never.Task));
+        var gate = new SecretsGate(configuration);
+        var directory = new Unavailable();
+        var (context, auth) = Context(EditorRole.Admin, found: null, gate: gate, directory: directory, path: "/blog");
+
+        await SignIn.RecheckRoleAsync(context);
+
+        await Assert.That(gate.IsLoaded).IsFalse();
+        await Assert.That(context.Principal).IsNull();
+        await Assert.That(auth.SignedOut).IsNull();
+        await Assert.That(directory.Lookups).IsEqualTo(0);
+        await Assert.That(context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>().TryGetValue(SignIn.RoleCacheKey("editor@example.com"), out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task Once_the_secrets_are_in_a_public_page_checks_the_role_again()
+    {
+        using var configuration = new ConfigurationManager();
+        var source = new BackgroundSecrets(_ => Task.FromResult<IReadOnlyDictionary<string, string?>>(new Dictionary<string, string?>()));
+        ((IConfigurationBuilder)configuration).Add(source);
+        await source.Loaded;
+        var gate = new SecretsGate(configuration);
+        await gate.WhenLoadedAsync(CancellationToken.None);
+        var (context, _) = Context(EditorRole.Author, found: EditorRole.Author, gate: gate, path: "/blog");
+        var before = context.Principal;
+
+        await SignIn.RecheckRoleAsync(context);
+
+        await Assert.That(context.Principal).IsSameReferenceAs(before);
+    }
+
+    private static (CookieValidatePrincipalContext Context, RecordingAuthentication Auth) Context(EditorRole signedInAs, EditorRole? found, bool signedIn = true, TimeSpan? signedInAgo = null, TimeSpan? sessionsEndedAgo = null, SecretsGate? gate = null, IEditorDirectory? directory = null, string path = "/admin")
     {
         var now = DateTimeOffset.UtcNow;
         var auth = new RecordingAuthentication();
-        var services = new ServiceCollection()
+        var collection = new ServiceCollection()
             .AddMemoryCache()
-            .AddSingleton<IEditorDirectory>(new Directory(found, now - sessionsEndedAgo))
-            .AddSingleton<IAuthenticationService>(auth)
-            .BuildServiceProvider();
+            .AddSingleton(directory ?? new Directory(found, now - sessionsEndedAgo))
+            .AddSingleton<IAuthenticationService>(auth);
+        if (gate is not null)
+        {
+            collection.AddSingleton(gate);
+        }
+
+        var services = collection.BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
+        http.Request.Path = path;
         var principal = EditorClaims.Principal("google", "123", "editor@example.com", "Editor", signedInAs, signedIn ? now - (signedInAgo ?? TimeSpan.FromMinutes(5)) : null);
         var ticket = new AuthenticationTicket(principal, EditorClaims.Scheme);
         var scheme = new AuthenticationScheme(EditorClaims.Scheme, null, typeof(CookieAuthenticationHandler));
@@ -127,6 +173,26 @@ internal sealed class SignInRecheckTests
         public Task<EditorRole?> FindRoleAsync(string email, CancellationToken cancellationToken) => Task.FromResult(role);
 
         public Task<DateTimeOffset?> FindSessionsEndedAsync(string email, CancellationToken cancellationToken) => Task.FromResult(sessionsEnded);
+    }
+
+    // The configured admins when the secrets don't come in time.
+    private sealed class Unavailable : IEditorDirectory
+    {
+        private int _lookups;
+
+        public int Lookups => Volatile.Read(ref _lookups);
+
+        public Task<EditorRole?> FindRoleAsync(string email, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _lookups);
+            throw new SecretsUnavailableException();
+        }
+
+        public Task<DateTimeOffset?> FindSessionsEndedAsync(string email, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _lookups);
+            throw new SecretsUnavailableException();
+        }
     }
 
     private sealed class RecordingAuthentication : IAuthenticationService

@@ -312,7 +312,8 @@ internal static partial class SignIn
 
     // Looks the editor up again (cached for RoleRecheck): signs them out when they're no longer on
     // the list, when the sign-in is older than SessionLifetime, or when they ended all their
-    // sessions after signing in; and updates the cookie when their role changed.
+    // sessions after signing in; and updates the cookie when their role changed. While the secrets
+    // load, a request that doesn't wait for them is a visitor's.
     internal static async Task RecheckRoleAsync(CookieValidatePrincipalContext context)
     {
         var principal = context.Principal;
@@ -323,6 +324,17 @@ internal static partial class SignIn
         if (principal is null || email is null || signedInAt is not { } since || now - since > SessionLifetime)
         {
             await RejectAsync(context);
+            return;
+        }
+
+        // The configured admins come with the Key Vault secrets (T-0192). Outside the paths that
+        // wait for them, the role can't be checked until they're in, and waiting would hold every
+        // page up, then answer 500 (F-0317). So such a request is served as a visitor's, the cookie
+        // kept and nothing cached: trusted unchecked, a removed editor could still moderate
+        // comments on the public pages while Key Vault was failing.
+        if (services.GetService<SecretsGate>() is { IsLoaded: false } && !SecretsGate.Needs(context.HttpContext.Request.Path))
+        {
+            context.RejectPrincipal();
             return;
         }
 
