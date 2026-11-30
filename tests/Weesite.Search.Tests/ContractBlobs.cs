@@ -15,7 +15,7 @@ namespace Weesite.Search.Tests;
 [SuppressMessage("Performance", "CA1812", Justification = "Created by TUnit's ClassDataSource.")]
 internal sealed class ContractBlobs : IAsyncInitializer, IAsyncDisposable
 {
-    private readonly AzuriteContainer _azurite = TestAzurite.Create();
+    private AzuriteContainer? _azurite;
 
     /// <summary>Gets the Blob service.</summary>
     public BlobServiceClient Blobs { get; private set; } = null!;
@@ -23,7 +23,7 @@ internal sealed class ContractBlobs : IAsyncInitializer, IAsyncDisposable
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
-        await _azurite.StartWithRetryAsync();
+        _azurite = await TestAzurite.StartAsync();
         Blobs = new BlobServiceClient(_azurite.GetConnectionString());
     }
 
@@ -42,5 +42,5 @@ internal sealed class ContractBlobs : IAsyncInitializer, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => _azurite.DisposeAsync();
+    public ValueTask DisposeAsync() => _azurite?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

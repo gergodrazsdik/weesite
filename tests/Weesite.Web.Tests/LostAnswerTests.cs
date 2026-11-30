@@ -182,12 +182,7 @@ internal sealed class LostAnswerTests
         await Assert.That((await store.FindGrantAsync("grant-1", CancellationToken.None))!.RefreshHash).IsEqualTo("hash-2");
     }
 
-    private static async Task<AzuriteContainer> StartAsync()
-    {
-        var azurite = TestAzurite.Create();
-        await azurite.StartWithRetryAsync();
-        return azurite;
-    }
+    private static Task<AzuriteContainer> StartAsync() => TestAzurite.StartAsync();
 
     // The table service, with the policy in every try and quick retries.
     private static TableServiceClient Tables(AzuriteContainer azurite, LoseAnswers lose)

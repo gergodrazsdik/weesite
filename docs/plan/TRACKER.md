@@ -223,7 +223,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] Settings read as several fields (`Editors._read`, the email sender's `_current`) can be read half new, at the one moment the secrets arrive
   - [x] `OnnxTelemetry` calls `setenv` from a background thread (not in the image, where the variable is preset)
   - [x] docs/deploy.md: a rollback to 1.1 loses ask-first on existing grants
-- [ ] F-0328 F-0285's retry doesn't help with Podman's port clash (2026-11-30): eight store contract tests failed in one full run with "rootlessport listen tcp :38655: bind: address already in use" on all three tries, because `StartWithRetryAsync` restarts the same container, whose host port was chosen when it was created. Fix: build a new container (a new random port) for each try, which needs the builder rather than the container
+- [x] F-0328 F-0285's retry doesn't help with Podman's port clash (2026-11-30): eight store contract tests failed in one full run with "rootlessport listen tcp :38655: bind: address already in use" on all three tries, because `StartWithRetryAsync` restarts the same container, whose host port was chosen when it was created. Fix: build a new container (a new random port) for each try, which needs the builder rather than the container. Done: `ContainerStarts.StartNewAsync(create)` and `TestAzurite.StartAsync()` start a new container on each try; `StartWithRetryAsync` is gone — 2026-11-30, branch `test/container-retry-port`
 
 ## Open questions
 

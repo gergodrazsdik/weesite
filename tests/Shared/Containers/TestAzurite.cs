@@ -23,34 +23,47 @@ internal static class TestAzurite
     /// </remarks>
     public static AzuriteContainer Create() =>
         new AzuriteBuilder(Image).WithCommand("--skipApiVersionCheck").Build();
+
+    /// <summary>Creates and starts a container, again on a new one while its port clashes (F-0285, F-0328).</summary>
+    /// <returns>The container, started; the caller disposes it.</returns>
+    public static Task<AzuriteContainer> StartAsync() => ContainerStarts.StartNewAsync(Create);
 }
 
 /// <summary>
 /// Starting a test container, again when rootless Podman gave it a host port already in use (F-0285):
 /// two containers started at once can be handed the same random port ("rootlessport listen tcp
-/// :34331: bind: address already in use"). Each start asks for a new one.
+/// :34331: bind: address already in use"). The port is chosen when the container is created, so a
+/// try starts a new container, not the same one again (F-0328).
 /// </summary>
 internal static class ContainerStarts
 {
     private const int Attempts = 3;
 
-    /// <summary>Starts a container, up to three times while its port clashes.</summary>
-    /// <param name="container">The container, not started.</param>
-    /// <returns>A task that completes once it has started.</returns>
-    public static async Task StartWithRetryAsync(this DotNet.Testcontainers.Containers.IContainer container)
+    /// <summary>Creates and starts a container, a new one up to three times while its port clashes.</summary>
+    /// <typeparam name="T">The container's type.</typeparam>
+    /// <param name="create">Creates the container, not started.</param>
+    /// <returns>The container, started; the caller disposes it.</returns>
+    public static async Task<T> StartNewAsync<T>(Func<T> create)
+        where T : DotNet.Testcontainers.Containers.IContainer
     {
-        ArgumentNullException.ThrowIfNull(container);
+        ArgumentNullException.ThrowIfNull(create);
         for (var attempt = 1; ; attempt++)
         {
+            var container = create();
             try
             {
                 await container.StartAsync();
-                return;
+                return container;
             }
             catch (Exception ex) when (attempt < Attempts && IsPortClash(ex))
             {
-                await container.StopAsync();
+                await container.DisposeAsync();
                 await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt));
+            }
+            catch
+            {
+                await container.DisposeAsync();
+                throw;
             }
         }
     }

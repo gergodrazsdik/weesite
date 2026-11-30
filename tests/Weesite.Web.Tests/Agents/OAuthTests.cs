@@ -725,8 +725,7 @@ internal sealed partial class OAuthTests
     {
         // F-0258: the store listed every client without its ID (a select that left out the row
         // key), so the clean-up crashed on the first registration it would delete or mark idle.
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartWithRetryAsync();
+        await using var azurite = await TestAzurite.StartAsync();
         var store = new TableOAuthStore(new TableServiceClient(azurite.GetConnectionString()), TimeProvider.System);
         var clock = new TestClock();
         using var cleanUp = new OAuthCleanUp(store, clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<OAuthCleanUp>.Instance);

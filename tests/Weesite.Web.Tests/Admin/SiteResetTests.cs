@@ -338,8 +338,7 @@ internal sealed partial class SiteResetTests
     [Category("containers")]
     public async Task Blob_reset_empties_the_sites_containers_but_keeps_the_version_marker()
     {
-        await using var azurite = TestAzurite.Create();
-        await azurite.StartWithRetryAsync();
+        await using var azurite = await TestAzurite.StartAsync();
         var blobs = new BlobServiceClient(azurite.GetConnectionString());
         foreach (var (container, name) in new[] { ("content", "posts/a.md"), ("media", "abc-x.png"), ("settings", "site.json"), ("settings", "version"), ("index", "model/post/a.json"), ("dataprotection", "keys.xml") })
         {

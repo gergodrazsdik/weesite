@@ -90,12 +90,11 @@ internal sealed class EmailTests
     public async Task The_mail_goes_through_a_real_smtp_server()
     {
         // Mailpit: SMTP on 1025, its API on 8025.
-        await using var mailpit = new ContainerBuilder(MailpitImage)
+        await using var mailpit = await ContainerStarts.StartNewAsync(() => new ContainerBuilder(MailpitImage)
             .WithPortBinding(1025, true)
             .WithPortBinding(8025, true)
             .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(r => r.ForPort(8025).ForPath("/livez")))
-            .Build();
-        await mailpit.StartWithRetryAsync();
+            .Build());
         var settings = new SmtpSettings(mailpit.Hostname, mailpit.GetMappedPublicPort(1025), SecureSocketOptions.None, null, null, "noreply@example.com");
 
         await new SmtpEmailSender(settings).SendAsync(new EmailMessage("writer@example.com", "Hello", "Text.\n", "<p>Text.</p>", "Example Site"), CancellationToken.None);
