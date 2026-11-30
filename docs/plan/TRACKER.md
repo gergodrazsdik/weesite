@@ -4,13 +4,13 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0239, F-0329, Q-0017, MT-0002.
+Next free IDs: T-0239, F-0337, Q-0019, MT-0002.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Release 1.2 (T-0237), in its subtasks' order: a manual test plan, a review, a UI test round with Claude in Chrome, an SEO check, F-0268 closed, then the release
+1. Release 1.2 (T-0237), in its subtasks' order: the UI round's findings (F-0329 to F-0336, Q-0017, Q-0018), the manual tests, an SEO check, F-0268 closed, then the release
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 
@@ -126,7 +126,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] T-0183, the last feature in 1.2 — 2026-11-29
   - [ ] A manual test plan for the maintainer: what changed since 1.1, step by step
   - [x] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety: done in eight parallel parts on 2026-11-30, found F-0310 to F-0327 and Q-0014, Q-0015; fixed in five parallel branches the same day; Q-0016 left for the maintainer
-  - [ ] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings
+  - [x] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings — 2026-11-30: pending changes, scheduling, the editor, code, comments (bulk moderation included), the admin pages and the public site at full, 645 and 390 px wide; found F-0329 to F-0336, Q-0017, Q-0018; not covered: the comment form signed out, and real 200% zoom
   - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
   - [ ] Dependencies updated until the release; what comes after rolls forward to the next
   - [ ] F-0268 closed before the release (maintainer, 2026-11-30): prod's memory levels off without a restart, checked after 2026-11-30 15:46 UTC; if it still climbs, fixed first
@@ -224,11 +224,26 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] `OnnxTelemetry` calls `setenv` from a background thread (not in the image, where the variable is preset)
   - [x] docs/deploy.md: a rollback to 1.1 loses ask-first on existing grants
 - [x] F-0328 F-0285's retry doesn't help with Podman's port clash (2026-11-30): eight store contract tests failed in one full run with "rootlessport listen tcp :38655: bind: address already in use" on all three tries, because `StartWithRetryAsync` restarts the same container, whose host port was chosen when it was created. Fix: build a new container (a new random port) for each try, which needs the builder rather than the container. Done: `ContainerStarts.StartNewAsync(create)` and `TestAzurite.StartAsync()` start a new container on each try; `StartWithRetryAsync` is gone — 2026-11-30, branch `test/container-retry-port`
+- [ ] F-0329 An edit made less than a second before leaving the editor can be lost without a word (UI round for 1.2, 2026-11-30): the browser copy is written 800 ms after typing stops (`md-autosave.js`), and nothing writes it on leaving; the tester also saw no leave prompt then, though `editor-form.js` compares the fields when leaving, unless the page's `load` hadn't fired yet (its baseline is taken then) — check live. Fix: write the copy on `pagehide`/`visibilitychange`, and take the baseline when the form is ready rather than on `load`
+- [ ] F-0330 After a save that changed nothing ("Nothing had changed"), the editor offers back text the editor had removed by hand before saving (UI round for 1.2): the browser copy is dropped only when the version changed (`md-autosave.js`), and an unchanged save keeps it. Fix: drop the copy on any save the page reports, unchanged ones included
+- [ ] F-0331 The editor's header says when the public version was saved, not the pending changes (UI round for 1.2): `SavedAt` reads the item's history only, so a Save that keeps changes waiting doesn't move it. Fix: while changes wait, show their last save's time
+- [ ] F-0332 The pending changes' schedule field (UI round for 1.2): an unreadable time shows the browser's "Please match the requested format." without the format (the input has a `pattern` but no `title`), the earlier "that time is past" error stays on screen meanwhile, and after an error the field comes back empty. Fix: a `title` with the format, the typed value kept through the redirect
+- [ ] F-0333 Removing an approved comment can't be undone, and the Comments page says otherwise (UI round for 1.2): a removed comment is listed under Rejected with only Delete (`ApproveAsync` takes waiting or rejected ones), while the help says "a rejected one can still be approved until it's deleted, after 30 days", and the clean-up keeps a removed comment's marker rather than deleting it. Q-0017 decides whether removing is final; the help text follows either way
+- [ ] F-0334 Names that don't tell items apart, for screen readers (UI round for 1.2): the Comments page's tick boxes ("Select the comment by {name}") and Approve/Reject/Remove/Delete buttons name only the writer; a visitor's own Edit and Delete buttons name nothing; the menu's Move up/Move down don't name the item (Remove does); Connected apps' Revoke buttons name only the app, so several grants of one app read alike. Fix: add the comment's start or time, the item's label, the grant's date. Also the Comments page's success notice isn't focused after an action (a bare `role="status"`; `notice-focus.js` repeats its text, but the editor moves focus to its notices: FormNotice)
+- [ ] F-0335 Leaving the Menu page with unsaved changes gives no warning (UI round for 1.2): `ws-menu-editor.js` has no leave check, as the editor and the media page have
+- [ ] F-0336 UI round nits (UI round for 1.2):
+  - [ ] Publishing a draft says only "Saved." (`SavedAndPublished` is for published changes), and the saved notice stays after new unsaved edits
+  - [ ] The toolbar's `{ }` is named "Code" beside `</>` "Code block": "Inline code" would tell them apart
+  - [ ] A comment added by script shows its time as the browser's locale ("11/30/2026, 4:09:33 PM"), one rendered by the server as the site's format
+  - [ ] The Archived status's help doesn't say Save applies it at once (ADR 0013: status changes act at once), beside Published's "Save keeps your changes here, not public yet"
+  - [-] `htc` highlights unevenly: bat's own syntax for HTML Components, not Weesite's; left as it is
 
 ## Open questions
 
 <!-- questions for the maintainer; ID Q-NNNN -->
 
+- [ ] Q-0017 Should removing an approved comment be final (F-0333)? Today a removed comment stays on the post as "removed by a moderator", can't be approved again, and its text is cleared after 30 days; a rejected one can be approved until it's deleted. Either keep it final and say so on the Comments page, or let an admin approve a removed comment again until its text is cleared
+- [ ] Q-0018 List continuation in the Markdown editor (UI round for 1.2): Enter after "- item" or "1. item" doesn't start the next item; the editor has no Enter handling but its shortcuts. Add it (Enter continues the list, Enter on an empty item ends it), or leave the text box plain?
 - [x] Q-0016 An app editing a scheduled item that isn't public yet (review for 1.2, after Q-0014): an Edit-grant app's `update_item`/`edit_item`, or an ask-first app's after the editor confirmed the schedule, saves into the item in place, and it goes public at its time with the app's text. Take the item back to draft, take its time off, ask again, or keep it (the editor scheduled it, and an Edit-grant app is allowed to change scheduled items)? **Answered 2026-11-30:** take the time off, as Q-0014: such an app's save that changes the item makes it a draft again and says so; setting a time (`set_status`) is scheduling and isn't affected — 2026-11-30, branch `fix/review-followups`
 - [x] Q-0014 When an app saves into pending changes that are scheduled (F-0311): the save takes the schedule off, so the changes wait for an editor (the app is told), or the save is refused until someone takes the schedule off? And for an app with publishing and ask-first: the same, or does it ask again? **Answered 2026-11-30:** the save takes the schedule off and the app is told, for apps without publishing and for apps with ask-first (scheduling again asks again); apps with publishing and without ask-first keep it
 - [x] Q-0015 Replacing an image or file that a public item uses, from an app (F-0315): needs the publishing grant (and asks first when chosen), or changes only the pending copies for apps without it, or stays as it is (media management, not text)? **Answered 2026-11-30:** it needs the publishing grant, and asks first when that was chosen; a file only drafts use stays replaceable
