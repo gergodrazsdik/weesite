@@ -37,7 +37,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] Azurite 3.38.0 (fixes for file handles and dropped connections, Put Blob From URL, Blob 2026-10-06; the API version check stays off), with its digest and the AppHost's emulator tag — 2026-11-27, branch `ci/azurite-3.38.0`
   - [x] markdownlint-cli2 0.24.2 (dependency updates, markdownlint among them; `just lint-core` passes) — 2026-11-27, branch `ci/markdownlint-0.24.2`
   - [x] zizmor 1.33.1 with zizmor-action 0.9.2, the first that knows it, taken before the wait was over at the maintainer's word (zizmor 5 hours short, the action 2 days): 1.33 adds `--strict-collection` to the action, 1.33.1 fixes a `services:` clause written as an expression, which the workflows don't use; no findings offline, as before (1 ignored, 10 suppressed) — 2026-11-29, branch `ci/zizmor-1.33`
-  - [ ] OpenTofu 1.13.10 from 2026-11-30, with `TOFU_SHA256` from its checked SHA256SUMS
+  - [x] OpenTofu 1.13.10 (Go 1.27.4 for GO-2026-6859, fixes for `tofu test` overrides and symbol libraries), with `TOFU_SHA256` from its SHA256SUMS, whose signature cosign checked against OpenTofu's `release.yml` on `v1.13`; taken 5½ hours before its 7 days at the maintainer's word; `just infra` passes — 2026-11-30, branch `ci/tofu-1.13.10`
 - [ ] MT-0001 Take ASP.NET Core's fix for `ReadFormAsync` returning null (F-0309) once it ships: [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), open on 2026-11-29. It comes with the runtime base image (T-0133) if it's backported to 11.0, otherwise with .NET 12; check the PR at each base image update
 
 ## Tasks

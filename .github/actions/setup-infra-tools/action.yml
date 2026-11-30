@@ -19,12 +19,12 @@ runs:
     - name: Install OpenTofu
       shell: bash
       env:
-        TOFU_VERSION: "1.13.9"
+        TOFU_VERSION: "1.13.10"
         # The zip's SHA-256, pinned here as conftest's is below: OpenTofu runs with the apply
         # identities and decrypts the states (T-0177). Taken from the release's SHA256SUMS once
         # that file's signature checks out against OpenTofu's release workflow (cosign
         # verify-blob). Update both together.
-        TOFU_SHA256: "bc44eb6b06446ba83bd4072114891987f590f66cca712737a7f1147c50c539ce"
+        TOFU_SHA256: "c1f0d6b34d8328f963d3b1ad10896fae30a6c6890596190ffef477dab991090f"
       run: |
         set -euo pipefail
         tmp=$(mktemp -d)
