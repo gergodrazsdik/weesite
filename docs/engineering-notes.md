@@ -179,6 +179,7 @@ Measured on the earlier 24-post sample, so expect somewhat more with a larger si
 - Saving without changes writes nothing. The editor compares the stored file as it would write it (field order, quoting, tags as a list), and settings compare as JSON; a hand-written file's first save otherwise made a version whose diff showed nothing (F-0174, F-0175, F-0177).
 - A form that posts marks itself busy and refuses a second submit until the next page arrives (`submit-once.js`): a second press during a slow reset ran it twice (F-0201).
 - Keyboard shortcuts listen on the document, not the form: Ctrl+S right after a page loaded opened the browser's "Save page" (F-0176).
+- The Markdown editor changes its text with `document.execCommand("insertText")`, deprecated but the only way into a textarea's undo history: `setRangeText` and setting `value` leave their change out of it, so Ctrl+Z can't take it back. Enter in a list (T-0239) and the toolbar go through it, falling back to `setRangeText` where it does nothing.
 - Two time-zone traps (F-0219): a time in the hour that repeats when summer time ends maps to two instants, and a plain conversion moved a scheduled time an hour earlier on every save; and a valid zone name outside the picker's list (an alias such as `Asia/Calcutta`, a Windows ID) must be kept, not turned into UTC.
 
 ## Content, Markdown and media

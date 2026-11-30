@@ -210,6 +210,45 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
     }
 
     [Test]
+    public async Task Enter_continues_a_list_ends_it_on_an_empty_item_and_ctrl_z_takes_it_back()
+    {
+        await Page.OpenAsync(site.At("/admin/new/post"));
+        var body = Page.GetByLabel("Text (Markdown)");
+
+        // T-0239: Enter after an item starts the next, Enter on an empty one ends the list.
+        await body.FocusAsync();
+        await Page.Keyboard.TypeAsync("- one");
+        await Page.Keyboard.PressAsync("Enter");
+        await Expect(body).ToHaveValueAsync("- one\n- ");
+        await Page.Keyboard.TypeAsync("two");
+        await Page.Keyboard.PressAsync("Enter");
+        await Page.Keyboard.PressAsync("Enter");
+        await Expect(body).ToHaveValueAsync("- one\n- two\n\n");
+
+        // Each is one step back with Ctrl+Z, as typing is.
+        await Page.Keyboard.PressAsync("Control+z");
+        await Expect(body).ToHaveValueAsync("- one\n- two\n- ");
+        await Page.Keyboard.PressAsync("Control+z");
+        await Expect(body).ToHaveValueAsync("- one\n- two");
+
+        // Numbers count up; Shift+Enter is a plain new line.
+        await body.FillAsync("1. first");
+        await Page.Keyboard.PressAsync("End");
+        await Page.Keyboard.PressAsync("Enter");
+        await Expect(body).ToHaveValueAsync("1. first\n2. ");
+        await Page.Keyboard.PressAsync("Shift+Enter");
+        await Expect(body).ToHaveValueAsync("1. first\n2. \n");
+
+        // A toolbar edit is one step back too.
+        await body.FillAsync("plain word");
+        await body.EvaluateAsync("t => t.setSelectionRange(6, 10)");
+        await Page.GetByRole(AriaRole.Toolbar, new() { Name = "Formatting" }).GetByRole(AriaRole.Button, new() { Name = "Bold" }).ClickAsync();
+        await Expect(body).ToHaveValueAsync("plain **word**");
+        await Page.Keyboard.PressAsync("Control+z");
+        await Expect(body).ToHaveValueAsync("plain word");
+    }
+
+    [Test]
     public async Task The_top_bar_counts_words_as_they_are_typed()
     {
         await Page.OpenAsync(site.At("/admin/new/post"));

@@ -19,7 +19,7 @@ import { LitElement, html, nothing } from "lit";
 import { DialogController } from "./dialog-controller.js";
 import { MdAutosave } from "./md-autosave.js";
 import { MdCodeDialog } from "./md-code-dialog.js";
-import { countWords, markdownEdit } from "./md-edits.js";
+import { continueList, countWords, markdownEdit } from "./md-edits.js";
 import { MdToolbar } from "./md-toolbar.js";
 import { syncScroll } from "./scroll-sync.js";
 import { readJson, writeJson } from "../stored.js";
@@ -158,11 +158,22 @@ class WsMdEditor extends LitElement {
     if (textarea.hidden) {
       this.setLayout("split");
     }
-    const { text, start, end, from, to } = markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd);
-    textarea.setRangeText(text, start, end, "end");
+    this.edit(markdownEdit(action, textarea.value, textarea.selectionStart, textarea.selectionEnd));
+  }
+
+  // Puts an edit (md-edits.js) in the text as typing would, so Ctrl+Z takes it back as one step:
+  // setRangeText changes the value outside the browser's undo history. execCommand is deprecated
+  // but still the only way into it for a textarea; where it does nothing, setRangeText.
+  edit({ text, start, end, from, to }) {
+    const { textarea } = this;
     textarea.focus();
+    textarea.setSelectionRange(start, end);
+    const typed = text === "" ? start === end || document.execCommand("delete") : document.execCommand("insertText", false, text);
+    if (!typed) {
+      textarea.setRangeText(text, start, end, "end");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     textarea.setSelectionRange(from, to);
-    textarea.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   // The Table dialog (F-0100): how many columns and rows, then a table of that size with the
@@ -229,6 +240,10 @@ class WsMdEditor extends LitElement {
   }
 
   onKey(event) {
+    if (event.key === "Enter") {
+      this.enter(event);
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey) || event.altKey) {
       return;
     }
@@ -242,6 +257,21 @@ class WsMdEditor extends LitElement {
     if (action) {
       event.preventDefault();
       this.apply(action);
+    }
+  }
+
+  // Plain Enter in a list or quote starts the next item, or ends the list on an empty one
+  // (T-0239). Shift+Enter, Enter with a modifier and Enter that ends an IME composition stay the
+  // browser's.
+  enter(event) {
+    if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.keyCode === 229) {
+      return;
+    }
+    const { textarea } = this;
+    const edit = continueList(textarea.value, textarea.selectionStart, textarea.selectionEnd);
+    if (edit) {
+      event.preventDefault();
+      this.edit(edit);
     }
   }
 

@@ -1,6 +1,7 @@
-// What the Markdown editor's toolbar does to the text (T-0223), without the textarea: each edit
-// says which part of the text to replace, with what, and what to select afterwards, so
-// <ws-md-editor> applies it and `node --test` checks it (tests/scripts/). Also the word count.
+// What the Markdown editor's toolbar and Enter in a list do to the text (T-0223, T-0239), without
+// the textarea: each edit says which part of the text to replace, with what, and what to select
+// afterwards, so <ws-md-editor> applies it and `node --test` checks it (tests/scripts/). Also the
+// word count.
 
 /**
  * An edit: replace text from start to end with text, then select from from to to (both in the
@@ -83,6 +84,83 @@ function unwrap(action, value, start, end) {
     return null;
   }
   return { text: inner, start: from, end: to, from, to: from + inner.length };
+}
+
+// A line's list or quote marker: the indent, quote marks, then a list marker ("-", "*", "+", "1."
+// or "1)") with its spacing and a task box.
+const MARKER = /^([ \t]*)((?:>[ \t]?)*)(?:([ \t]*)(?:([-*+])|(\d{1,9})([.)]))([ \t]+)(\[[ xX]\](?:[ \t]+|$))?)?/u;
+// "- - -" and "* * *" are rules, not items.
+const RULE_LINE = /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/u;
+const FENCE = /^ {0,3}(`{3,}|~{3,})/u;
+
+/**
+ * Whether the line starting at lineStart is inside a fenced code block (``` or ~~~): the fences
+ * above it are counted, a closing fence being at least as long as its opening one.
+ * @param {string} value
+ * @param {number} lineStart
+ */
+function inCodeFence(value, lineStart) {
+  let open = null;
+  for (const raw of value.slice(0, lineStart).split("\n").slice(0, -1)) {
+    const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
+    const fence = FENCE.exec(line)?.[1];
+    if (!fence) {
+      continue;
+    }
+    if (open === null) {
+      open = fence;
+    } else if (fence[0] === open[0] && fence.length >= open.length && line.trim() === fence) {
+      open = null;
+    }
+  }
+  return open !== null;
+}
+
+/**
+ * What Enter does in a list or quote (T-0239): after an item, a new line with the same marker and
+ * indent ("3." followed by "4.", a task as "- [ ] "), the rest of the line after the caret moving
+ * to it; on an empty item, the marker comes off and the list ends with a blank line. Null when
+ * Enter is left to the browser: no marker, the caret before the marker's end, a selection over
+ * lines, a rule, or a line in a code block.
+ * @param {string} value
+ * @param {number} start
+ * @param {number} end
+ * @returns {Edit | null}
+ */
+export function continueList(value, start, end) {
+  if (value.slice(start, end).includes("\n")) {
+    return null;
+  }
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const newline = value.indexOf("\n", end);
+  const lineEnd = newline < 0 ? value.length : newline;
+  // Windows line endings: the "\r" isn't the line's, and new lines get one too (on the last line,
+  // as the line before it ends).
+  const crlf = value[lineEnd - 1] === "\r";
+  const textEnd = crlf ? lineEnd - 1 : lineEnd;
+  const eol = crlf || (newline < 0 && value[lineStart - 2] === "\r") ? "\r\n" : "\n";
+  const line = value.slice(lineStart, textEnd);
+  const match = MARKER.exec(line);
+  const [marker, indent, quote, inner, bullet, number, delimiter, spacing, task] = match;
+  if ((!quote && !bullet && !number) || RULE_LINE.test(line) || start - lineStart < marker.length || inCodeFence(value, lineStart)) {
+    return null;
+  }
+  const caretEnd = Math.min(end, textEnd);
+  if (line.slice(marker.length).trim() === "") {
+    // An empty item ends the list: a blank line, then the caret on the next. In a quote, an empty
+    // list item ends the list but not the quote.
+    const kept = (bullet || number) && quote ? indent + quote + (inner ?? "") : "";
+    const text = kept.trimEnd() + eol + kept;
+    return { text, start: lineStart, end: Math.max(caretEnd, textEnd), from: lineStart + text.length, to: lineStart + text.length };
+  }
+  let next = indent + quote;
+  if (bullet) {
+    next += inner + bullet + spacing + (task ? "[ ] " : "");
+  } else if (number) {
+    next += inner + String(Number(number) + 1) + delimiter + spacing + (task ? "[ ] " : "");
+  }
+  const text = eol + next;
+  return { text, start, end: Math.max(start, caretEnd), from: start + text.length, to: start + text.length };
 }
 
 // The words of a Markdown text when no preview brings the site's count (F-0224): offline,
