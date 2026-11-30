@@ -126,6 +126,37 @@ internal sealed partial class ImportTests
     }
 
     [Test]
+    public async Task Imported_pending_changes_are_based_on_the_public_copy_in_the_backup()
+    {
+        // F-0322: without a base, publishing them skipped the check, and undid a fix the site
+        // published after the backup, which the import kept.
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory);
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Title = "Hello, pending" }, opened.ETag, 1, null, Weesite.Content.SaveMode.Pending, CancellationToken.None);
+        using var download = await BackupTests.DownloadAsync(admin);
+        var backup = await download.Content.ReadAsByteArrayAsync();
+        File.Delete(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"));
+        await factory.Services.GetRequiredService<Weesite.Content.ContentLoader>().LoadAsync(CancellationToken.None);
+        var fixedPublic = await editor.SaveAsync("posts/hello-world.md", opened.Draft with { Body = "A fix published after the backup." }, opened.ETag, CancellationToken.None);
+
+        using var uploaded = await UploadAsync(admin, backup);
+        var review = WebUtility.HtmlDecode(await admin.GetStringAsync(uploaded.Headers.Location));
+        var id = Regex.Match(review, "name=\"id\" value=\"([0-9a-f]{32})\"").Groups[1].Value;
+        using var applied = await PostFormAsync(admin, "/admin/backup/import/apply", review, ("id", id), ("action", "apply"));
+        var changes = (await editor.OpenForEditingAsync("posts/hello-world.md", CancellationToken.None))!;
+        var published = await editor.PublishChangesAsync("posts/hello-world.md", changes.ETag, null, CancellationToken.None);
+
+        await Assert.That(fixedPublic).IsTypeOf<Weesite.Content.ContentSaved>();
+        await Assert.That(changes.Pending).IsTrue();
+        await Assert.That(published).IsEqualTo(new Weesite.Content.ContentConflict(PublicChanged: true));
+        await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "content", "posts", "hello-world.md"))).Contains("A fix published after the backup.");
+    }
+
+    [Test]
     public async Task A_settings_file_of_the_wrong_shape_is_refused()
     {
         using var copy = new SiteCopy();

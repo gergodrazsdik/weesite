@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Weesite.Content.Sources;
 using Weesite.Web.Admin;
 using Weesite.Web.Seo;
 
@@ -93,6 +95,38 @@ internal sealed class ScheduledPublishingTests
     }
 
     [Test]
+    public async Task Changes_another_replica_has_just_published_arent_audited_as_published_again()
+    {
+        // F-0322: between this replica's read and its publish, another one wrote the changes over
+        // the public copy; the copy, from an import, has no base to check. Unchanged isn't published.
+        using var copy = Copy();
+        await using var site = new SiteFactory(copy.Root);
+        PublishingMeanwhile? store = null;
+        await using var factory = Configured(site).WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            var existing = services.Last(d => d.ServiceType == typeof(IContentStore));
+            services.Remove(existing);
+            services.AddSingleton<IContentStore>(provider => store = new PublishingMeanwhile((IContentStore)(existing.ImplementationInstance ?? existing.ImplementationFactory!(provider))));
+        }));
+        var editor = factory.Services.GetRequiredService<Weesite.Content.ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/hello-world.md", CancellationToken.None))!;
+        var pending = Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md");
+        Directory.CreateDirectory(Path.GetDirectoryName(pending)!);
+        await File.WriteAllTextAsync(pending, (opened.Draft with { Title = "Hello, on time", Status = Weesite.Content.ContentStatus.Scheduled, PublishAt = new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero) }).ToMarkdown());
+        File.Delete(Path.Combine(copy.Root, "content", "posts", "due-now.md"));
+        await factory.Services.GetRequiredService<Weesite.Content.ContentLoader>().LoadAsync(CancellationToken.None);
+        store!.Arm("posts/hello-world.md");
+
+        var published = await factory.Services.GetRequiredService<ScheduledPublishing>().PublishDueAsync(CancellationToken.None);
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(5, CancellationToken.None);
+
+        await Assert.That(store.Published).IsTrue();
+        await Assert.That(published).IsEqualTo(0);
+        await Assert.That(audit.Select(e => e.Action)).DoesNotContain("changes-published");
+        await Assert.That(File.Exists(pending)).IsFalse();
+    }
+
+    [Test]
     public async Task Two_at_once_publish_it_once()
     {
         // Two replicas noticing the same item: the version check lets one save.
@@ -139,6 +173,50 @@ internal sealed class ScheduledPublishingTests
         {
             File.SetUnixFileMode(refusedFile, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         }
+    }
+
+    // The content store, with another replica that publishes an item's pending changes once armed:
+    // at the second read of the item, between this replica's look at the changes and its publish.
+    private sealed class PublishingMeanwhile(IContentStore inner) : IContentStore
+    {
+        private string? _armed;
+        private int _reads;
+
+        public bool Published { get; private set; }
+
+        public void Arm(string path) => (_armed, _reads) = (path, 0);
+
+        public async Task<StoredFile?> ReadAsync(string path, CancellationToken cancellationToken)
+        {
+            if (path == _armed && ++_reads == 2
+                && await inner.ReadAsync(path, cancellationToken) is { } item
+                && await inner.ReadAsync(Weesite.Content.ContentPaths.PendingOf(path), cancellationToken) is { } pending
+                && Weesite.Content.ContentDraft.Read(path, pending.Text).Item is { } changes)
+            {
+                var text = (Weesite.Content.ContentDraft.From(changes) with { Status = Weesite.Content.ContentStatus.Published, PublishAt = null }).ToMarkdown();
+                Published = await inner.WriteAsync(path, text, item.ETag, cancellationToken) is not null;
+            }
+
+            return await inner.ReadAsync(path, cancellationToken);
+        }
+
+        public Task<string?> WriteAsync(string path, string text, string? ifMatch, CancellationToken cancellationToken) => inner.WriteAsync(path, text, ifMatch, cancellationToken);
+
+        public Task<string?> WriteAsync(string path, string text, string? ifMatch, string? basedOn, CancellationToken cancellationToken) =>
+            inner.WriteAsync(path, text, ifMatch, basedOn, cancellationToken);
+
+        public Task<string?> BumpVersionAsync(CancellationToken cancellationToken) => inner.BumpVersionAsync(cancellationToken);
+
+        public Task<IReadOnlyList<Revision>> ListRevisionsAsync(string path, CancellationToken cancellationToken) => inner.ListRevisionsAsync(path, cancellationToken);
+
+        public Task<string?> ReadRevisionAsync(string path, string versionId, CancellationToken cancellationToken) => inner.ReadRevisionAsync(path, versionId, cancellationToken);
+
+        public Task<bool> DeleteAsync(string path, string ifMatch, CancellationToken cancellationToken) => inner.DeleteAsync(path, ifMatch, cancellationToken);
+
+        public Task<StoredFile?> ReadSettingsFileAsync(string name, CancellationToken cancellationToken) => inner.ReadSettingsFileAsync(name, cancellationToken);
+
+        public Task<string?> WriteSettingsFileAsync(string name, string text, string? ifMatch, CancellationToken cancellationToken) =>
+            inner.WriteSettingsFileAsync(name, text, ifMatch, cancellationToken);
     }
 
     // The sample site with a post whose time has come, and IndexNow on.

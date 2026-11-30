@@ -96,6 +96,9 @@ internal sealed partial class ScheduledPublishing(
 
             switch (await editor.PublishChangesAsync(path, opened.ETag, null, cancellationToken))
             {
+                case ContentSaved { Unchanged: true } or ContentSaved { ChangesDropped: true }:
+                    // Public already (another replica's publish half done): nothing published here (F-0322).
+                    break;
                 case ContentSaved saved:
                     await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Actor, AuditActions.ChangesPublished, saved.Path), CancellationToken.None);
                     LogChangesPublished(logger, saved.Path);

@@ -52,7 +52,12 @@ internal enum ImportChange
 /// a file changed on the site after the review is left alone (F-0109).
 /// </param>
 /// <param name="Settings">For <c>site.json</c>, the settings it would change (T-0177).</param>
-internal sealed record ImportEntry(string Path, ImportArea Area, ImportChange Change, string Label, string? Reason = null, string? Version = null, IReadOnlyList<SettingChange>? Settings = null)
+/// <param name="BasedOn">
+/// For an item's pending changes (ADR 0013), what they're based on, written with them: the public
+/// copy in the zip, or the site's when the zip has none (F-0322). Publishing them later is refused
+/// as changed since when the item's public copy isn't that one.
+/// </param>
+internal sealed record ImportEntry(string Path, ImportArea Area, ImportChange Change, string Label, string? Reason = null, string? Version = null, IReadOnlyList<SettingChange>? Settings = null, string? BasedOn = null)
 {
     /// <summary>Gets whether the review asks before writing it: a changed file, and any settings file, also a new one (T-0177).</summary>
     public bool NeedsTick => Change == ImportChange.Changed || (Change == ImportChange.New && Area == ImportArea.Settings);
@@ -189,7 +194,7 @@ internal sealed partial class SiteImport(
                 {
                     ImportArea.Media => await WriteMediaAsync(entry.Path, data, cancellationToken),
                     ImportArea.Settings => await WriteSettingsAsync(entry.Path, data, version, cancellationToken),
-                    _ => await WriteContentAsync(entry.Path, data, version, cancellationToken),
+                    _ => await WriteContentAsync(entry.Path, data, version, entry.BasedOn, cancellationToken),
                 };
                 if (!ok)
                 {
@@ -535,7 +540,18 @@ internal sealed partial class SiteImport(
         }
 
         var change = !current.TryGetValue(relative, out var now) ? ImportChange.New : now == body ? ImportChange.Same : ImportChange.Changed;
-        return (new ImportEntry(path, ImportArea.Content, change, item.Title, Version: now is null ? null : Hash(now)), Encoding.UTF8.GetBytes(body));
+        // Pending changes are based on the public copy that comes with them (F-0322).
+        string? basedOn = null;
+        if (pending)
+        {
+            var itemPath = ContentPaths.ItemOf(relative);
+            var publicText = entry.Archive.GetEntry("content/" + itemPath) is { Length: <= MaxContentBytes } zipped
+                ? await ReadTextAsync(zipped, MaxContentBytes, cancellationToken)
+                : current.GetValueOrDefault(itemPath);
+            basedOn = publicText is null ? null : ContentEditor.BaseOf(itemPath, publicText);
+        }
+
+        return (new ImportEntry(path, ImportArea.Content, change, item.Title, Version: now is null ? null : Hash(now), BasedOn: basedOn), Encoding.UTF8.GetBytes(body));
     }
 
     private static string Hash(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];
@@ -593,7 +609,7 @@ internal sealed partial class SiteImport(
         return await store.WriteSettingsFileAsync(name, Encoding.UTF8.GetString(data), etag, cancellationToken) is not null;
     }
 
-    private async Task<bool> WriteContentAsync(string path, byte[] data, string? reviewed, CancellationToken cancellationToken)
+    private async Task<bool> WriteContentAsync(string path, byte[] data, string? reviewed, string? basedOn, CancellationToken cancellationToken)
     {
         var relative = path["content/".Length..];
         string? etag = null;
@@ -607,7 +623,7 @@ internal sealed partial class SiteImport(
             etag = now.ETag;
         }
 
-        return await store.WriteAsync(relative, Encoding.UTF8.GetString(data), etag, cancellationToken) is not null;
+        return await store.WriteAsync(relative, Encoding.UTF8.GetString(data), etag, basedOn, cancellationToken) is not null;
     }
 
     private static (string Site, string ExportedAt)? Manifest(string json)

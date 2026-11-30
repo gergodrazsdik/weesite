@@ -255,6 +255,206 @@ internal sealed class PendingChangesTests
         await Assert.That(undone.Pending).IsFalse();
         await Assert.That(undone.ETag).IsEqualTo(opened.ETag);
         await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
+        // F-0320: said as dropped, not as nothing changed or as published.
+        await Assert.That(undone.ChangesDropped).IsTrue();
+        await Assert.That(undone.Unchanged).IsFalse();
+    }
+
+    [Test]
+    public async Task Save_and_publish_of_the_public_text_at_the_changes_version_drops_them()
+    {
+        // F-0320: the changes are undone, not published.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+
+        var undone = (ContentSaved)await SaveAsync(site, Draft("Public"), saved.ETag, SaveMode.Publish);
+
+        await Assert.That(undone.ChangesDropped).IsTrue();
+        await Assert.That(undone.ETag).IsEqualTo(opened.ETag);
+        await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
+    }
+
+    [Test]
+    public async Task A_restored_unpublished_save_of_scheduled_changes_keeps_the_item_published()
+    {
+        // F-0310: a save of the changes made while they were scheduled has their status, not the item's.
+        using var site = new TempSite(inner => new QuirkyStore(inner));
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var scheduled = (ContentSaved)await site.Editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddDays(1), CancellationToken.None);
+        var later = (ContentSaved)await SaveAsync(site, Draft("Changed again"), scheduled.ETag);
+        var version = (await site.Editor.PendingRevisionsAsync(Path, CancellationToken.None)).Single(r => r.VersionId == "v2").VersionId;
+
+        var restored = (await site.Editor.OpenRevisionAsync(Path, version, pending: true, CancellationToken.None))!;
+        var again = (ContentSaved)await SaveAsync(site, restored, later.ETag);
+
+        await Assert.That(restored.Status).IsEqualTo(ContentStatus.Published);
+        await Assert.That(restored.PublishAt).IsNull();
+        await Assert.That(restored.Title).IsEqualTo("Changed");
+        await Assert.That(again.Pending).IsTrue();
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Public");
+        await Assert.That(site.Catalog.PendingOf(Path)!.Title).IsEqualTo("Changed");
+        await Assert.That((await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!.ChangesAt).IsNotNull();
+    }
+
+    [Test]
+    public async Task A_save_that_may_not_keep_a_schedule_takes_it_off_changed_changes()
+    {
+        // F-0311, Q-0014: an app without publishing, or with ask-first, doesn't publish on a schedule
+        // someone set for other text; an unchanged save keeps it.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var scheduled = (ContentSaved)await site.Editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddDays(1), CancellationToken.None);
+        var changes = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+
+        var same = (ContentSaved)await SaveAsync(site, changes.Draft, scheduled.ETag, SaveMode.PendingUnscheduled);
+        var kept = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!.ChangesAt;
+        var edited = (ContentSaved)await SaveAsync(site, changes.Draft with { Body = "Edited by an app." }, scheduled.ETag, SaveMode.PendingUnscheduled);
+        var after = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+
+        await Assert.That(same.Unchanged).IsTrue();
+        await Assert.That(same.Unscheduled).IsFalse();
+        await Assert.That(kept).IsNotNull();
+        await Assert.That(edited.Pending).IsTrue();
+        await Assert.That(edited.Unscheduled).IsTrue();
+        await Assert.That(after.ChangesAt).IsNull();
+        await Assert.That(after.Draft.Body).IsEqualTo("Edited by an app.");
+        await Assert.That(site.Catalog.PendingOf(Path)!.Status).IsEqualTo(ContentStatus.Published);
+    }
+
+    [Test]
+    [Arguments(ContentStatus.Draft)]
+    [Arguments(ContentStatus.Archived)]
+    [Arguments(ContentStatus.Scheduled)]
+    public async Task Taking_an_item_off_the_site_at_the_public_version_with_changes_waiting_is_a_conflict(ContentStatus status)
+    {
+        // F-0312: the changes would be left behind, to come back when it's public again.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var off = opened.Draft with { Status = status, PublishAt = status == ContentStatus.Scheduled ? DateTimeOffset.UtcNow.AddDays(2) : null };
+
+        var outcome = await site.Editor.SaveAsync(Path, off, opened.ETag, CancellationToken.None);
+        var pending = await SaveAsync(site, off, opened.ETag);
+
+        await Assert.That(outcome).IsEqualTo(new ContentConflict());
+        await Assert.That(pending).IsEqualTo(new ContentConflict());
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Public");
+        await Assert.That(site.Catalog.PendingOf(Path)!.Title).IsEqualTo("Changed");
+    }
+
+    [Test]
+    public async Task Changes_left_by_a_failed_delete_are_logged_and_no_new_item_takes_them_up()
+    {
+        // F-0312: a new item at the same path would open the deleted item's changes as its own.
+        QuirkyStore? store = null;
+        using var site = new TempSite(inner => store = new QuirkyStore(inner));
+        var opened = await PublishedAsync(site);
+        await SaveAsync(site, Draft("Changed"), opened.ETag);
+        store!.ThrowOnDelete[ContentPaths.PendingOf(Path)] = true;
+
+        var deleted = await site.Editor.DeleteAsync(Path, opened.ETag, CancellationToken.None);
+        var created = (ContentSaved)await site.Editor.SaveAsync(null, Draft("New"), null, CancellationToken.None);
+
+        await Assert.That(deleted).IsTrue();
+        await Assert.That(created.Path).IsEqualTo("posts/kept-2.md");
+        await Assert.That((await site.Editor.OpenForEditingAsync(created.Path, CancellationToken.None))!.Pending).IsFalse();
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("New");
+    }
+
+    [Test]
+    public async Task A_pending_copy_left_holding_the_public_text_is_dropped_on_open_and_on_publish()
+    {
+        // F-0321: a publish whose delete failed leaves the copy behind; it holds no changes.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var file = System.IO.Path.Combine(site.Root, "content", "pending", "posts", "kept.md");
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, opened.Draft.ToMarkdown());
+        await site.LoadAsync();
+
+        var reopened = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+
+        await Assert.That(reopened.Pending).IsFalse();
+        await Assert.That(reopened.ETag).IsEqualTo(opened.ETag);
+        await Assert.That(File.Exists(file)).IsFalse();
+        await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
+    }
+
+    [Test]
+    public async Task Publishing_changes_already_public_is_unchanged_not_refused()
+    {
+        // F-0321: another replica wrote the public copy and hasn't deleted the pending one yet; the
+        // public copy is no longer what the changes were based on, but it says what they say.
+        using var site = new TempSite();
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        var changes = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+        await File.WriteAllTextAsync(System.IO.Path.Combine(site.Root, "content", "posts", "kept.md"), changes.Draft.ToMarkdown());
+        await site.LoadAsync();
+
+        var published = await site.Editor.PublishChangesAsync(Path, saved.ETag, null, CancellationToken.None);
+
+        await Assert.That(published).IsTypeOf<ContentSaved>();
+        await Assert.That(((ContentSaved)published).Unchanged).IsTrue();
+        await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Changed");
+    }
+
+    [Test]
+    public async Task A_failed_delete_after_publishing_the_changes_still_reloads()
+    {
+        // F-0321: the publish stands; the copy left behind is dropped later.
+        QuirkyStore? store = null;
+        using var site = new TempSite(inner => store = new QuirkyStore(inner));
+        var opened = await PublishedAsync(site);
+        var saved = (ContentSaved)await SaveAsync(site, Draft("Changed"), opened.ETag);
+        store!.ThrowOnDelete[ContentPaths.PendingOf(Path)] = true;
+
+        var published = await site.Editor.PublishChangesAsync(Path, saved.ETag, null, CancellationToken.None);
+
+        await Assert.That(published).IsTypeOf<ContentSaved>();
+        await Assert.That(site.Catalog.FindPost("kept")!.Title).IsEqualTo("Changed");
+
+        store.ThrowOnDelete.Clear();
+        await Assert.That((await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!.Pending).IsFalse();
+        await Assert.That(site.Catalog.PendingOf(Path)).IsNull();
+    }
+
+    [Test]
+    public async Task A_change_to_both_copies_keeps_the_changes_base_when_the_copy_changed_meanwhile()
+    {
+        // F-0322: tried again from the start, the copy looked behind the public copy's own change.
+        QuirkyStore? store = null;
+        using var site = new TempSite(inner => store = new QuirkyStore(inner));
+        var opened = await PublishedAsync(site);
+        await SaveAsync(site, Draft("Changed"), opened.ETag);
+        store!.FailNextWrite[ContentPaths.PendingOf(Path)] = true;
+        static ContentDraft Point(ContentDraft draft) => draft with { Body = draft.Body.Replace("Body of", "The body of", StringComparison.Ordinal) };
+
+        var outcome = await site.Editor.ChangeBothAsync(Path, Point, CancellationToken.None);
+        var changes = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+
+        await Assert.That(outcome).IsTypeOf<ContentSaved>();
+        await Assert.That(changes.Draft.Body).IsEqualTo("The body of Changed.");
+        await Assert.That(await site.Editor.PublishChangesAsync(Path, changes.ETag, null, CancellationToken.None)).IsTypeOf<ContentSaved>();
+    }
+
+    [Test]
+    public async Task Scheduling_changes_on_an_item_due_but_not_saved_as_published_says_so()
+    {
+        // F-0327: not "changed meanwhile".
+        using var site = new TempSite();
+        await site.Editor.SaveAsync(null, Draft("Due") with { Status = ContentStatus.Scheduled, PublishAt = DateTimeOffset.UtcNow.AddMinutes(-1) }, null, CancellationToken.None);
+        var opened = (await site.Editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+        var saved = (ContentSaved)await SaveAsync(site, opened.Draft with { Title = "Due, changed" }, opened.ETag);
+
+        var outcome = await site.Editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddDays(1), CancellationToken.None);
+
+        await Assert.That(saved.Pending).IsTrue();
+        await Assert.That(outcome).IsEqualTo(new ContentInvalid(ContentEditor.DueNotPublished));
     }
 
     [Test]

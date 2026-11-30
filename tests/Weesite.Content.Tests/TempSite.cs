@@ -9,12 +9,20 @@ internal sealed class TempSite : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("weesite-editor-").FullName;
     private readonly ServiceProvider _services;
 
-    public TempSite()
+    /// <param name="wrap">A store around the file store for the editor, such as <see cref="QuirkyStore"/>; null for the file store itself.</param>
+    public TempSite(Func<Sources.IContentStore, Sources.IContentStore>? wrap = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddContentFromFiles(_root);
+        if (wrap is not null)
+        {
+            var files = services.Last(d => d.ServiceType == typeof(Sources.IContentStore));
+            services.Remove(files);
+            services.AddSingleton(wrap((Sources.IContentStore)files.ImplementationInstance!));
+        }
+
         _services = services.BuildServiceProvider();
         _services.GetRequiredService<ContentLoader>().LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
     }
