@@ -500,6 +500,8 @@ Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with it
 
 1.1 doesn't know the consent's **Ask me in the app before anything is published** option ([mcp.md](mcp.md#ask-before-publishing)): an app connected with it under a later release publishes without asking once the site runs 1.1 again. Before you deploy a 1.1 image to an environment, revoke the apps allowed to publish there (**Your profile → Connected apps**; admins see every editor's under **Editors**), and connect them again after the rollback.
 
+1.1 doesn't know pending changes either ([ADR 0013](adr/0013-pending-changes.md)): it shows and edits the published version, and leaves the changes waiting in the `content` container's `pending/` unseen. Publish or discard them first (the posts and pages lists' **Changes pending** tab).
+
 ## Remove an install
 
 Deleting the three resource groups removes almost everything. A few things live outside them: the sign-in app registrations in Entra, the bootstrap's custom roles on the subscription, and on GitHub the package. The commands name each one exactly; with a [second install](#second-install), put its instance in the names (`weesite-second-test`, `rg-weesite-second-test`, and so on), so nothing of another install in the same subscription or tenant matches.
