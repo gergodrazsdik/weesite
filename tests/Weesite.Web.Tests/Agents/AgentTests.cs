@@ -19,6 +19,8 @@ internal sealed class AgentTests(SharedSite shared)
         var text = await response.Content.ReadAsStringAsync();
 
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("text/plain");
+        // No HTML page to name as canonical (F-0341).
+        await Assert.That(response.Headers.Contains("Link")).IsFalse();
         await Assert.That(text).StartsWith("# Example Site\n\n> A sample Weesite\n\n");
         await Assert.That(text).Contains("## Posts\n\n- [Moving from Bicep to OpenTofu](http://localhost/blog/moving-from-bicep-to-opentofu.md): ");
         await Assert.That(text).Contains("\n- [Notes on static rendering](http://localhost/blog/notes-on-static-rendering.md): Why every page is plain server-rendered HTML.\n");
@@ -71,14 +73,17 @@ internal sealed class AgentTests(SharedSite shared)
     [Arguments("/privacy.md", "# Privacy policy")]
     [Arguments("/terms.md", "# Terms of use")]
     [Arguments("/contact.md", "# Contact")]
-    public async Task Md_urls_work_for_posts_and_pages(string path, string heading)
+    public async Task Md_urls_work_for_posts_and_pages_and_name_the_html_page_canonical(string path, string heading)
     {
         var factory = shared.Factory;
         using var client = factory.CreateClient();
 
-        var text = await client.GetStringAsync(new Uri(path, UriKind.Relative));
+        using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
+        var text = await response.Content.ReadAsStringAsync();
 
         await Assert.That(text).Contains($"\n{heading}\n");
+        // F-0341: search engines index the HTML page, not its Markdown copy.
+        await Assert.That(response.Headers.GetValues("Link")).Contains($"<http://localhost{path[..^3]}>; rel=\"canonical\"");
     }
 
     [Test]
@@ -105,15 +110,25 @@ internal sealed class AgentTests(SharedSite shared)
     {
         var factory = shared.Factory;
         using var client = factory.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
-        request.Headers.Add("Accept", "text/markdown, text/html;q=0.9, */*;q=0.8");
+        HttpRequestMessage Request()
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, new Uri(path, UriKind.Relative));
+            request.Headers.Add("Accept", "text/markdown, text/html;q=0.9, */*;q=0.8");
+            return request;
+        }
 
-        using var response = await client.SendAsync(request);
+        using var first = Request();
+        using var second = Request();
+        using var response = await client.SendAsync(first);
         var text = await response.Content.ReadAsStringAsync();
+        // The second answer may come from the output cache: the header comes with it (F-0341).
+        using var again = await client.SendAsync(second);
 
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("text/markdown");
         await Assert.That(response.Headers.Vary).Contains("Accept");
         await Assert.That(text).Contains($"\n{heading}\n");
+        await Assert.That(response.Headers.GetValues("Link")).IsEquivalentTo([$"<http://localhost{path}>; rel=\"canonical\""]);
+        await Assert.That(again.Headers.GetValues("Link")).IsEquivalentTo([$"<http://localhost{path}>; rel=\"canonical\""]);
     }
 
     [Test]
@@ -129,6 +144,7 @@ internal sealed class AgentTests(SharedSite shared)
 
         await Assert.That(response.Content.Headers.ContentType?.MediaType).IsEqualTo("text/html");
         await Assert.That(response.Headers.Vary).Contains("Accept");
+        await Assert.That(response.Headers.Contains("Link")).IsFalse();
         await Assert.That(html).Contains("<link rel=\"alternate\" type=\"text/markdown\" title=\"Markdown\" href=\"http://localhost/blog/hello-world.md\" />");
     }
 
@@ -148,11 +164,16 @@ internal sealed class AgentTests(SharedSite shared)
         request.Headers.Add("Accept", "text/markdown");
 
         var html = await client.GetStringAsync(new Uri("/", UriKind.Relative));
-        var file = await client.GetStringAsync(new Uri("/index.md", UriKind.Relative));
+        using var fileResponse = await client.GetAsync(new Uri("/index.md", UriKind.Relative));
+        var file = await fileResponse.Content.ReadAsStringAsync();
         var llms = await client.GetStringAsync(new Uri("/llms.txt", UriKind.Relative));
         using var negotiated = await client.SendAsync(request);
 
         await Assert.That(html).Contains("<link rel=\"alternate\" type=\"text/markdown\" title=\"Markdown\" href=\"http://localhost/index.md\" />");
+        // Both name the site's address as canonical, as the page does (F-0341).
+        await Assert.That(html).Contains("<link rel=\"canonical\" href=\"http://localhost/\" />");
+        await Assert.That(fileResponse.Headers.GetValues("Link")).IsEquivalentTo(["<http://localhost/>; rel=\"canonical\""]);
+        await Assert.That(negotiated.Headers.GetValues("Link")).IsEquivalentTo(["<http://localhost/>; rel=\"canonical\""]);
         await Assert.That(file).Contains("url: \"http://localhost/\"\n").And.Contains("\n# Welcome\n\nHello from the home page.");
         await Assert.That(llms).Contains("\n- [Welcome](http://localhost/index.md)\n");
         await Assert.That(negotiated.Content.Headers.ContentType?.MediaType).IsEqualTo("text/markdown");

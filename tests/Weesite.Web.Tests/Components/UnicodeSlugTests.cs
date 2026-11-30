@@ -37,11 +37,17 @@ internal sealed class UnicodeSlugTests
         await Assert.That(redirected.Headers.Location?.OriginalString).IsEqualTo("/blog/els%C5%91-bejegyz%C3%A9s");
 
         // The Markdown versions, by suffix and by negotiation.
-        var markdown = await client.GetStringAsync(new Uri("/blog/első-bejegyzés.md", UriKind.Relative));
+        using var markdownResponse = await client.GetAsync(new Uri("/blog/első-bejegyzés.md", UriKind.Relative));
+        var markdown = await markdownResponse.Content.ReadAsStringAsync();
         using var negotiated = new HttpRequestMessage(HttpMethod.Get, new Uri("/blog/első-bejegyzés", UriKind.Relative));
         negotiated.Headers.Accept.ParseAdd("text/markdown");
         using var negotiatedResponse = await client.SendAsync(negotiated);
         await Assert.That(markdown).Contains("# Első bejegyzés");
         await Assert.That(negotiatedResponse.Content.Headers.ContentType?.MediaType).IsEqualTo("text/markdown");
+
+        // Their canonical Link header is ASCII too, as Kestrel requires (F-0341).
+        const string Canonical = "<http://localhost/blog/els%C5%91-bejegyz%C3%A9s>; rel=\"canonical\"";
+        await Assert.That(markdownResponse.Headers.GetValues("Link")).IsEquivalentTo([Canonical]);
+        await Assert.That(negotiatedResponse.Headers.GetValues("Link")).IsEquivalentTo([Canonical]);
     }
 }

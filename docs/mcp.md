@@ -9,6 +9,8 @@ Weesite has two [Model Context Protocol](https://modelcontextprotocol.io/) endpo
 
 Both use Streamable HTTP. Replace `<site>` with the site's address: its domain, or the Container Apps hostname on test.
 
+Without MCP, apps can read `https://<site>/llms.txt`, and every post and page as Markdown: add `.md` to its address, or ask for `text/markdown` in the `Accept` header. Those Markdown answers name the HTML page as canonical (`Link: <page>; rel="canonical"`), so search engines index the page, not the copy.
+
 ## The editor endpoint
 
 An app connecting to `/mcp/editor` gets a 401 that tells it where to sign in. It then registers itself, opens the site's sign-in in your browser, and shows you a consent page:

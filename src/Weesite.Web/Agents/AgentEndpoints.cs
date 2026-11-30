@@ -9,7 +9,9 @@ namespace Weesite.Web.Agents;
 /// <summary>
 /// Markdown for agents: <c>/llms.txt</c>, <c>/llms-full.txt</c>, <c>.md</c> versions of every post
 /// and page, and content negotiation on their HTML URLs (<c>Accept: text/markdown</c>, with
-/// <c>Vary: Accept</c> on every response from those URLs).
+/// <c>Vary: Accept</c> on every response from those URLs). Each Markdown answer for a post or page
+/// names its HTML page as canonical in a <c>Link</c> header, so search engines index the page, not
+/// the copy (F-0341).
 /// </summary>
 internal static partial class AgentEndpoints
 {
@@ -56,7 +58,7 @@ internal static partial class AgentEndpoints
             var services = context.RequestServices;
             var catalog = services.GetRequiredService<ContentCatalogProvider>().Current;
             var origin = services.GetRequiredService<SiteUrls>().Origin(context.Request);
-            await Text(context, AgentText.Markdown(item, catalog.Site, origin), MarkdownType).ExecuteAsync(context);
+            await ItemText(context, item, catalog.Site, origin).ExecuteAsync(context);
         });
 
     /// <summary>
@@ -108,7 +110,21 @@ internal static partial class AgentEndpoints
     private static IResult ItemMarkdown(HttpContext context, ContentCatalog catalog, ContentItem? item, SiteUrls urls) =>
         item is null
             ? Results.NotFound()
-            : Text(context, AgentText.Markdown(item, catalog.Site, urls.Origin(context.Request)), MarkdownType);
+            : ItemText(context, item, catalog.Site, urls.Origin(context.Request));
+
+    // A post's or page's Markdown, with its HTML page as canonical (F-0341): the address the page's
+    // <link rel="canonical"> has, which PathOf percent-encodes, as a header must be ASCII. Set
+    // before the body, so the output cache keeps it with the answer.
+    private static IResult ItemText(HttpContext context, ContentItem item, SiteSettings site, string origin)
+    {
+        var path = ContentUrls.PathOf(item);
+        if (path.Length > 0)
+        {
+            context.Response.Headers.Append(HeaderNames.Link, $"<{origin}{path}>; rel=\"canonical\"");
+        }
+
+        return Text(context, AgentText.Markdown(item, site, origin), MarkdownType);
+    }
 
     private static IResult Text(HttpContext context, string text, string contentType)
     {
