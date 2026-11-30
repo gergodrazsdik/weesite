@@ -185,6 +185,39 @@ internal sealed partial class MediaFileUploadTests
     }
 
     [Test]
+    public async Task A_second_transfer_to_a_target_is_refused_before_its_body_is_read()
+    {
+        // F-0319: the first transfer claims the target before it reads its body, so transfers sent
+        // at once to one target can't each hold up to 20 MB in memory.
+        await using var site = new OAuthSite();
+        await using var app = await ConnectAsync(site, declare: true);
+        var grant = (await site.Tokens.ValidateAsync(app.Access, OAuthSite.Resource, CancellationToken.None))!.GrantId;
+        var uploads = site.Services.GetRequiredService<MediaFileUploads>();
+        string Target(JsonNode request) => request["uploads"]![0]!["path"]!.GetValue<string>()[(MediaFileUploads.TargetPath.Length + 1)..];
+        var target = Target(await CallAsync(app.Mcp, TextFile()));
+
+        var gate = new TaskCompletionSource();
+        var slow = new Body(Notes, gate.Task);
+        var first = uploads.ReceiveAsync(target, Transfer(grant, slow, Notes.Length));
+        await slow.Reading;
+        var parallel = new Body(Notes);
+        var second = await uploads.ReceiveAsync(target, Transfer(grant, parallel, Notes.Length));
+        gate.SetResult();
+        var done = await first;
+
+        // A transfer that breaks off gives its target back, to be sent again.
+        var another = Target(await CallAsync(app.Mcp, TextFile()));
+        var broken = await uploads.ReceiveAsync(another, Transfer(grant, new Body(Notes[..10]), Notes.Length));
+        var resent = await uploads.ReceiveAsync(another, Transfer(grant, new Body(Notes), Notes.Length));
+
+        await Assert.That(StatusOf(second)).IsEqualTo(Microsoft.AspNetCore.Http.StatusCodes.Status409Conflict);
+        await Assert.That(parallel.Reads).IsEqualTo(0);
+        await Assert.That(StatusOf(done)).IsEqualTo(Microsoft.AspNetCore.Http.StatusCodes.Status204NoContent);
+        await Assert.That(StatusOf(broken)).IsEqualTo(Microsoft.AspNetCore.Http.StatusCodes.Status400BadRequest);
+        await Assert.That(StatusOf(resent)).IsEqualTo(Microsoft.AspNetCore.Http.StatusCodes.Status204NoContent);
+    }
+
+    [Test]
     public async Task A_request_state_works_only_for_its_call_its_app_and_its_time()
     {
         using var copy = new SiteCopy();
@@ -344,8 +377,17 @@ internal sealed partial class MediaFileUploadTests
         var mcp = await McpClient.CreateAsync(transport, new McpClientOptions { DiscoverProbeTimeout = Timeout.InfiniteTimeSpan, Capabilities = declare ? Declaring() : null });
         var http = site.Client(role: null);
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", access);
-        return new App(mcp, http);
+        return new App(mcp, http, access!);
     }
+
+    // A transfer to a target as the endpoint gets it: the app's grant, the length and the body.
+    private static Microsoft.AspNetCore.Http.DefaultHttpContext Transfer(string grantId, Body body, long length) => new()
+    {
+        User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim(Weesite.Web.Agents.OAuth.EditorBearerHandler.GrantClaim, grantId)], "test")),
+        Request = { ContentLength = length, Body = body },
+    };
+
+    private static int? StatusOf(Microsoft.AspNetCore.Http.IResult result) => (result as Microsoft.AspNetCore.Http.IStatusCodeHttpResult)?.StatusCode;
 
     private static ClientCapabilities Declaring() => new()
     {
@@ -359,16 +401,67 @@ internal sealed partial class MediaFileUploadTests
     private static partial Regex Code();
 
     // An app's MCP connection and an HTTP client with its token, for the targets.
-    private sealed class App(McpClient mcp, HttpClient http) : IAsyncDisposable
+    private sealed class App(McpClient mcp, HttpClient http, string access) : IAsyncDisposable
     {
         public McpClient Mcp { get; } = mcp;
 
         public HttpClient Http { get; } = http;
+
+        public string Access { get; } = access;
 
         public async ValueTask DisposeAsync()
         {
             await Mcp.DisposeAsync();
             Http.Dispose();
         }
+    }
+
+    // A request body that counts its reads, and can hold its bytes back until a gate opens.
+    private sealed class Body(byte[] data, Task? gate = null) : Stream
+    {
+        private readonly TaskCompletionSource _reading = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _position;
+
+        public int Reads { get; private set; }
+
+        // Completes when the first read starts: the endpoint is reading this body.
+        public Task Reading => _reading.Task;
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Reads++;
+            _reading.TrySetResult();
+            if (gate is not null)
+            {
+                await gate.WaitAsync(cancellationToken);
+            }
+
+            var count = Math.Min(buffer.Length, data.Length - _position);
+            data.AsMemory(_position, count).CopyTo(buffer);
+            _position += count;
+            return count;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }

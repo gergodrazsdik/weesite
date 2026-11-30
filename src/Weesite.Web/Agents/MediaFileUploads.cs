@@ -35,7 +35,7 @@ namespace Weesite.Web.Agents;
 /// Bytes wait in Blob Storage between the transfer and the retry (<see cref="IUploadStaging"/>, T-0202),
 /// so the transfer and the retry may reach different replicas. A target's ID carries the app, the
 /// declared size and the expiry, protected with the app's Data Protection keys, which every replica
-/// shares; its blob is written once. The <c>requestState</c> is protected the same way and bound to
+/// shares; its blob is claimed before a transfer's body is read, and written once (F-0319). The <c>requestState</c> is protected the same way and bound to
 /// the tool, the arguments and the grant; it's used once, through an upload ticket in the shared
 /// OAuth store, which also counts towards an app's open uploads.
 /// </remarks>
@@ -185,20 +185,38 @@ internal sealed class MediaFileUploads(
             return Failed(length > target.Size ? StatusCodes.Status413PayloadTooLarge : StatusCodes.Status400BadRequest, $"Send exactly the {target.Size} bytes the call declared.");
         }
 
-        var data = new byte[length];
-        try
+        // Claimed before the body is read, on whichever replica takes it (F-0319): parallel
+        // transfers to one target can't each hold a file in memory, as only the first reads its body.
+        if (await staging.TryClaimAsync(target.TargetId, context.RequestAborted) is not { } claim)
         {
-            await context.Request.Body.ReadExactlyAsync(data, context.RequestAborted);
-        }
-        catch (EndOfStreamException)
-        {
-            return Failed(StatusCodes.Status400BadRequest, "The file ended before its Content-Length.");
+            return Failed(StatusCodes.Status409Conflict, "This upload target has its file already, or it's on its way.");
         }
 
-        // One write, on whichever replica takes it: the bytes confirmed are the bytes sent.
-        return await staging.TryWriteAsync(target.TargetId, data, context.RequestAborted)
-            ? Results.NoContent()
-            : Failed(StatusCodes.Status409Conflict, "This upload target has its file already.");
+        var written = false;
+        try
+        {
+            var data = new byte[length];
+            try
+            {
+                await context.Request.Body.ReadExactlyAsync(data, context.RequestAborted);
+            }
+            catch (EndOfStreamException)
+            {
+                return Failed(StatusCodes.Status400BadRequest, "The file ended before its Content-Length. Send it again.");
+            }
+
+            // The claim's one write: the bytes confirmed are the bytes sent.
+            written = await staging.TryWriteAsync(target.TargetId, claim, data, context.RequestAborted);
+            return written ? Results.NoContent() : Failed(StatusCodes.Status409Conflict, "This upload target has its file already.");
+        }
+        finally
+        {
+            // A transfer that broke off gives the target back, so it can be sent again.
+            if (!written)
+            {
+                await staging.ReleaseAsync(target.TargetId, claim, CancellationToken.None);
+            }
+        }
     }
 
     // The checks that need no bytes, as create_media_upload makes them.
