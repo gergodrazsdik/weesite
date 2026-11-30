@@ -19,7 +19,11 @@ namespace Weesite.Content.Sources;
 /// as <see cref="IContentStore.WriteAsync(string, string, string?, string?, CancellationToken)"/>
 /// was given it; null for other files, and where the store doesn't keep it.
 /// </param>
-public sealed record StoredFile(string Path, string Text, string ETag, string? BasedOn = null);
+public sealed record StoredFile(string Path, string Text, string ETag, string? BasedOn = null)
+{
+    /// <summary>Gets when the file was last written, where the store says (F-0342).</summary>
+    public DateTimeOffset? SavedAt { get; init; }
+}
 
 /// <summary>An earlier version of a content file (Blob versioning).</summary>
 /// <param name="VersionId">The version's ID.</param>
@@ -217,7 +221,7 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
         {
             if (await ReadAsync(Content, name, token) is { } file)
             {
-                files.Add(new SourceFile(name, file.Text));
+                files.Add(new SourceFile(name, file.Text) { SavedAt = file.SavedAt });
             }
         });
         return [.. files.OrderBy(f => f.Path, StringComparer.Ordinal)];
@@ -369,7 +373,7 @@ public sealed partial class BlobContentStore(BlobServiceClient blobs, VersionRet
         {
             var download = await container.GetBlobClient(path).DownloadContentAsync(cancellationToken);
             var basedOn = download.Value.Details.Metadata is { } metadata && metadata.TryGetValue(BasedOnKey, out var value) ? value : null;
-            return new StoredFile(path, download.Value.Content.ToString(), download.Value.Details.ETag.ToString(), basedOn);
+            return new StoredFile(path, download.Value.Content.ToString(), download.Value.Details.ETag.ToString(), basedOn) { SavedAt = download.Value.Details.LastModified };
         }
         catch (RequestFailedException ex) when (ex.Status == 404)
         {
@@ -516,7 +520,7 @@ public sealed class FileContentStore(string root) : IContentStore, IContentSourc
                 continue;
             }
 
-            files.Add(new SourceFile(path, await File.ReadAllTextAsync(file, cancellationToken)));
+            files.Add(new SourceFile(path, await File.ReadAllTextAsync(file, cancellationToken)) { SavedAt = File.GetLastWriteTimeUtc(file) });
         }
 
         return files;

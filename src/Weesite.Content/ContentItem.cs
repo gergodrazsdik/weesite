@@ -62,6 +62,12 @@ public sealed record ContentItem(
     /// <summary>Gets the date of the last notable update, if any.</summary>
     public DateOnly? Updated { get; init; }
 
+    /// <summary>
+    /// Gets when the item's file was last saved, as the store says, set when the catalog loads
+    /// (F-0342): the last change of a page that has no dates. Null where the source doesn't say.
+    /// </summary>
+    public DateTimeOffset? SavedAt { get; init; }
+
     /// <summary>Gets the author's ID in the site settings.</summary>
     public string? AuthorId { get; init; }
 

@@ -132,7 +132,7 @@ public sealed partial class ContentLoader(
     {
         try
         {
-            return Render(ContentParser.Parse(file.Path, file.Text, site.Language), media, renders);
+            return Render(ContentParser.Parse(file.Path, file.Text, site.Language), file.SavedAt, media, renders);
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -140,7 +140,7 @@ public sealed partial class ContentLoader(
         }
     }
 
-    private ParseResult Render(ParseResult result, MediaIndex media, RenderLoad renders)
+    private ParseResult Render(ParseResult result, DateTimeOffset? savedAt, MediaIndex media, RenderLoad renders)
     {
         if (result.Item is not { } item)
         {
@@ -153,7 +153,7 @@ public sealed partial class ContentLoader(
             LogSkipped($"{item.SourcePath}: {problem}");
         }
 
-        return new ParsedItem(item with { Html = rendered.Html, PlainText = rendered.PlainText });
+        return new ParsedItem(item with { Html = rendered.Html, PlainText = rendered.PlainText, SavedAt = savedAt });
     }
 
     // Sizes come from the originals' headers, read once per image; the variants are found by name.

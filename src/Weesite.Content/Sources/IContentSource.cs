@@ -3,7 +3,14 @@ namespace Weesite.Content.Sources;
 /// <summary>A text file from a content source.</summary>
 /// <param name="Path">The path relative to its container, with forward slashes.</param>
 /// <param name="Text">The file's text.</param>
-public sealed record SourceFile(string Path, string Text);
+public sealed record SourceFile(string Path, string Text)
+{
+    /// <summary>
+    /// Gets when the file was last written, where the source says: the blob's last-modified time,
+    /// or the file's last write (F-0342).
+    /// </summary>
+    public DateTimeOffset? SavedAt { get; init; }
+}
 
 /// <summary>
 /// Where content and settings come from: Blob Storage in Azure and with Aspire, a directory in

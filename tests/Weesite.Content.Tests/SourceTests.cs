@@ -41,6 +41,9 @@ internal sealed class SourceTests
 
         await Assert.That(files.Select(f => f.Path)).Contains("posts/hello-world.md");
         await Assert.That(SiteSettings.Parse(settings!).Name).IsEqualTo("Example Site");
+        // When each file was last written (F-0342).
+        await Assert.That(files.Single(f => f.Path == "pages/about.md").SavedAt)
+            .IsEqualTo(new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(SeedPath, "content", "pages", "about.md"))));
     }
 
     [Test]
@@ -104,6 +107,9 @@ internal sealed class SourceTests
         var files = await source.ReadContentAsync(CancellationToken.None);
         var settings = await source.ReadSettingsAsync(CancellationToken.None);
 
+        // Each file says when its blob was last written (F-0342).
+        var about = await content.GetBlobClient("pages/about.md").GetPropertiesAsync();
+        await Assert.That(files.Single(f => f.Path == "pages/about.md").SavedAt).IsEqualTo(about.Value.LastModified);
         var expected = Directory.EnumerateFiles(Path.Combine(SeedPath, "content"), "*.md", SearchOption.AllDirectories)
             .Select(f => Path.GetRelativePath(Path.Combine(SeedPath, "content"), f).Replace('\\', '/'));
         await Assert.That(files.Select(f => f.Path)).IsEquivalentTo(expected);
