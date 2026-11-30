@@ -221,9 +221,16 @@ internal sealed class AdminPagesTests(SiteServer site) : PageTest
         var form = Page.GetByRole(AriaRole.Form, new() { Name = "Several at once" });
         var all = form.GetByLabel("Select all on this page");
         var each = Page.Locator("input[type=checkbox][form=bulk-moderation]");
+        var approve = form.GetByRole(AriaRole.Button, new() { Name = "Approve selected" });
+        var reject = form.GetByRole(AriaRole.Button, new() { Name = "Reject selected" });
         await Expect(each).ToHaveCountAsync(2);
 
+        // Nothing ticked yet: nothing to approve or reject (the maintainer's manual tests for 1.2).
+        await Expect(approve).ToBeDisabledAsync();
+        await Expect(reject).ToBeDisabledAsync();
+
         await all.CheckAsync();
+        await Expect(approve).ToBeEnabledAsync();
         await Expect(each.Nth(0)).ToBeCheckedAsync();
         await Expect(each.Nth(1)).ToBeCheckedAsync();
 
@@ -238,7 +245,9 @@ internal sealed class AdminPagesTests(SiteServer site) : PageTest
         await Expect(each.Nth(0)).Not.ToBeCheckedAsync();
         await Expect(each.Nth(1)).Not.ToBeCheckedAsync();
         await Assert.That(await all.EvaluateAsync<bool>("box => box.indeterminate")).IsFalse();
-        await Expect(form.GetByRole(AriaRole.Button, new() { Name = "Reject selected" })).ToBeVisibleAsync();
+        await Expect(reject).ToBeVisibleAsync();
+        await Expect(reject).ToBeDisabledAsync();
+        await Expect(approve).ToBeDisabledAsync();
     }
 
     [Test]

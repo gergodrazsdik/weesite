@@ -126,7 +126,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [~] T-0237 Release 1.2 (maintainer, 2026-11-29)
   - [x] The follow-ups: T-0232 to T-0236 and F-0285 — 2026-11-29
   - [x] T-0183, the last feature in 1.2 — 2026-11-29
-  - [ ] A manual test plan for the maintainer: what changed since 1.1, step by step
+  - [x] A manual test plan for the maintainer: what changed since 1.1, step by step — 2026-11-30: 44 steps on test (main as merged on 2026-11-30) in eight sections (pending changes on Azure, the editor, comments signed out, moderation, menu and profile, apps over MCP, devices and access, clean-up); 43 passed, the digest mail skipped. From its notes: the Comments page's bulk buttons now wait until a comment is ticked (branch `fix/bulk-buttons`)
   - [x] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety: done in eight parallel parts on 2026-11-30, found F-0310 to F-0327 and Q-0014, Q-0015; fixed in five parallel branches the same day; Q-0016 left for the maintainer
   - [x] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings — 2026-11-30: pending changes, scheduling, the editor, code, comments (bulk moderation included), the admin pages and the public site at full, 645 and 390 px wide; found F-0329 to F-0336, Q-0017, Q-0018; not covered: the comment form signed out, and real 200% zoom
   - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
