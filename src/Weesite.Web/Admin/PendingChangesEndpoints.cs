@@ -13,6 +13,9 @@ namespace Weesite.Web.Admin;
 /// </summary>
 internal static class PendingChangesEndpoints
 {
+    // The longest typed time a failed schedule leads back with: "2026-11-10T09:00:00" is 19.
+    private const int TypedLength = 40;
+
     /// <summary>Maps the endpoint.</summary>
     /// <param name="app">The admin group.</param>
     public static void MapPendingChanges(IEndpointRouteBuilder app) =>
@@ -76,11 +79,16 @@ internal static class PendingChangesEndpoints
             }
 
             var back = "/admin/edit?path=" + Uri.EscapeDataString(item.SourcePath);
+            // An error leads back with the time as typed, so the field shows it to correct (F-0332):
+            // encoded, and no longer than any time the field takes.
+            var typed = at?.Trim() is { Length: > 0 } text ? "&at=" + Uri.EscapeDataString(text.Length > TypedLength ? text[..TypedLength] : text) : "";
+            IResult Failed(string result) => Results.Redirect(back + "&changes=" + result + typed);
+
             // Scheduled and due, the item is public, but only published changes can be scheduled:
             // the scheduled publishing saves it as published within a minute (F-0327).
             if (opened.Draft is { Status: ContentStatus.Scheduled, PublishAt: { } due } && due <= time.GetUtcNow())
             {
-                return Results.Redirect(back + "&changes=schedule-due");
+                return Failed("schedule-due");
             }
 
             DateTimeOffset? when = null;
@@ -89,7 +97,7 @@ internal static class PendingChangesEndpoints
                 if (!DateTime.TryParseExact(at?.Trim(), ["yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local)
                     || SiteTime.FromLocal(local, content.Current.Site.Zone) is not { } parsed)
                 {
-                    return Results.Redirect(back + "&changes=schedule-unreadable");
+                    return Failed("schedule-unreadable");
                 }
 
                 when = parsed;
@@ -103,10 +111,10 @@ internal static class PendingChangesEndpoints
                     await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(context.User), when is null ? AuditActions.ChangesUnscheduled : AuditActions.ChangesScheduled, item.SourcePath), CancellationToken.None);
                     return Results.Redirect(back + (when is null ? "&changes=unscheduled" : "&changes=scheduled"));
                 case ContentInvalid { Field: ContentField.PublishAt }:
-                    return Results.Redirect(back + "&changes=schedule-past");
+                    return Failed("schedule-past");
                 case ContentInvalid:
                 case ContentConflict:
-                    return Results.Redirect(back + "&changes=schedule-changed");
+                    return Failed("schedule-changed");
                 default:
                     throw new System.Diagnostics.UnreachableException();
             }

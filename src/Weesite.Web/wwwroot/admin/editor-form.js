@@ -135,6 +135,17 @@ if (savedNotice instanceof HTMLElement) {
   savedNotice.focus();
 }
 
+// The pending changes' schedule field came back with the time the server couldn't take, and its
+// error (F-0332). A new try the browser refuses ("Please match the requested format") says why
+// itself: the earlier error would stand beside it, about a time no longer there.
+const changesAt = document.getElementById("changes-at");
+const scheduleError = document.querySelector("[data-schedule-error]");
+if (changesAt && scheduleError instanceof HTMLElement) {
+  changesAt.addEventListener("invalid", () => {
+    scheduleError.hidden = true;
+  });
+}
+
 // Ctrl+S (or Cmd+S) saves from anywhere on the page, not only in the text (F-0086): also before
 // any field has the focus, as right after the page loads or saves, when the browser's own "Save
 // page" dialog opened instead (F-0176). The Markdown editor handles its own and marks the event

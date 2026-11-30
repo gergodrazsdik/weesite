@@ -128,7 +128,9 @@
                             {
                                 <label for="changes-at">@T["ChangesAtLabel"]</label>
                                 <span class="schedule-row">
-                                    <input id="changes-at" name="at" form="schedule-changes" class="mono-input" pattern="\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?" placeholder="yyyy-mm-dd hh:mm" autocomplete="off" aria-describedby="changes-at-help" required />
+                                    @* The format in the title, which the browser adds to its "Please match the requested
+                                    format"; after an error, the time as typed, to correct (F-0332). *@
+                                    <input id="changes-at" name="at" form="schedule-changes" class="mono-input" value="@(ScheduleError ? TypedChangesAt : null)" pattern="\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?" title="@T["ChangesAtFormat"]" placeholder="yyyy-mm-dd hh:mm" autocomplete="off" aria-describedby="changes-at-help" required />
                                     <button class="btn small" type="submit" form="schedule-changes" name="action" value="schedule">@T["ScheduleChanges"]</button>
                                 </span>
                                 <p id="changes-at-help" class="help">@T["ChangesAtHelp", ZoneName]</p>
@@ -146,7 +148,7 @@
                 }
                 else if (Message is { } message)
                 {
-                    <p class="@(IsError ? "notice error" : "notice")" role="@(IsError ? "alert" : "status")">@message@if (InvalidField is { } field)
+                    <p class="@(IsError ? "notice error" : "notice")" role="@(IsError ? "alert" : "status")" data-schedule-error="@(ScheduleError ? "" : null)">@message@if (InvalidField is { } field)
                         {
                             @(" ")<a href="#@field">@T["GoToField"]</a>
                         }@if (PublicChanged && !string.IsNullOrEmpty(Form.Path))
@@ -423,6 +425,13 @@
     [SupplyParameterFromQuery(Name = "changes")]
     public string? ChangesResult { get; set; }
 
+    /// <summary>Gets or sets the time typed for the pending changes when scheduling them failed, to show it again (F-0332).</summary>
+    [SupplyParameterFromQuery(Name = "at")]
+    public string? TypedChangesAt { get; set; }
+
+    // The page shows why scheduling the pending changes failed (F-0332).
+    private bool ScheduleError { get; set; }
+
     /// <summary>Gets or sets whether the last save created the item, so its unsaved text as a new item is cleared.</summary>
     [SupplyParameterFromTempData(Name = "created")]
     public string? Created { get; set; }
@@ -637,7 +646,7 @@
         }
         else if (ChangesResult is "schedule-past" or "schedule-unreadable" or "schedule-due" or "schedule-changed")
         {
-            (Message, IsError) = (ChangesResult switch { "schedule-past" => T["SchedulePast"], "schedule-unreadable" => T["ScheduleUnreadable"], "schedule-due" => T["ScheduleDue"], _ => T["ScheduleChanged"] }, true);
+            (Message, IsError, ScheduleError) = (ChangesResult switch { "schedule-past" => T["SchedulePast"], "schedule-unreadable" => T["ScheduleUnreadable"], "schedule-due" => T["ScheduleDue"], _ => T["ScheduleChanged"] }, true, true);
         }
 
         return true;

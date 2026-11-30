@@ -2810,6 +2810,9 @@
   <data name="ChangesAtHelp" xml:space="preserve">
     <value>In the site's time zone ({0}), such as 2026-11-10 09:00.</value>
   </data>
+  <data name="ChangesAtFormat" xml:space="preserve">
+    <value>A date and time such as 2026-11-10 09:00</value>
+  </data>
   <data name="ScheduleChanges" xml:space="preserve">
     <value>Schedule</value>
   </data>

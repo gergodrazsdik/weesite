@@ -465,6 +465,31 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
     }
 
     [Test]
+    public async Task A_time_the_changes_couldnt_be_scheduled_at_comes_back_and_a_new_try_replaces_its_error()
+    {
+        // F-0332: after an error the field came back empty, and a new time the browser refused
+        // showed its message beside the old error.
+        var editor = site.Services.GetRequiredService<ContentEditor>();
+        var draft = new ContentDraft { Title = "Scheduled changes", Slug = "scheduled-changes", Date = new DateOnly(2026, 11, 30), Status = ContentStatus.Published, Body = "The public text." };
+        var created = (ContentSaved)await editor.SaveAsync(null, draft, null, CancellationToken.None);
+        await editor.SaveAsync(created.Path, draft with { Body = "The changed text." }, created.ETag, 1, null, SaveMode.Pending, CancellationToken.None);
+        await Page.OpenAsync(site.At($"/admin/edit?path={Uri.EscapeDataString(created.Path)}"));
+
+        var field = Page.GetByLabel("Publish them at");
+        await field.FillAsync("2026-01-01 08:00");
+        await Page.Locator(".pending-schedule").GetByRole(AriaRole.Button, new() { Name = "Schedule" }).ClickAsync();
+        var error = Page.GetByRole(AriaRole.Alert).Filter(new() { HasText = "that time is past" });
+        await Expect(error).ToBeVisibleAsync();
+        await Expect(field).ToHaveValueAsync("2026-01-01 08:00");
+        await Expect(field).ToHaveAttributeAsync("title", "A date and time such as 2026-11-10 09:00");
+
+        await field.FillAsync("tomorrow at nine");
+        await Page.Locator(".pending-schedule").GetByRole(AriaRole.Button, new() { Name = "Schedule" }).ClickAsync();
+        await Expect(error).ToBeHiddenAsync();
+        await Assert.That(await field.EvaluateAsync<bool>("(input) => input.validity.patternMismatch")).IsTrue();
+    }
+
+    [Test]
     public async Task Control_s_right_after_a_save_saves_again()
     {
         // F-0308: the notice is in the page as the server sends it, before the page's scripts run;

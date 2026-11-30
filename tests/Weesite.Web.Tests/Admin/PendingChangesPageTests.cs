@@ -181,8 +181,8 @@ internal sealed class PendingChangesPageTests
         var after = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(cleared.Headers.Location!.OriginalString, UriKind.Relative)));
         var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
 
-        await Assert.That(unreadable.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-unreadable");
-        await Assert.That(past.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-past");
+        await Assert.That(unreadable.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-unreadable&at=tomorrow");
+        await Assert.That(past.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-past&at=2026-01-01%2008%3A00");
         await Assert.That(scheduled.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=scheduled");
         await Assert.That(edit).Contains("Scheduled: the changes go public at");
         await Assert.That(edit).Contains("They go public at");
@@ -238,9 +238,36 @@ internal sealed class PendingChangesPageTests
         var edit = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(scheduled.Headers.Location!.OriginalString, UriKind.Relative)));
 
         await Assert.That(page).Contains("These changes aren&#x27;t public yet");
-        await Assert.That(scheduled.Headers.Location?.OriginalString).IsEqualTo(Due + "&changes=schedule-due");
+        await Assert.That(scheduled.Headers.Location?.OriginalString).IsEqualTo(Due + "&changes=schedule-due&at=" + Uri.EscapeDataString(when));
         await Assert.That(edit).Contains("the item's own publish time has just come");
         await Assert.That(edit).DoesNotContain("saved, published or discarded meanwhile");
+    }
+
+    [Test]
+    public async Task A_time_that_fails_to_schedule_comes_back_to_correct_with_the_format_named()
+    {
+        // F-0332: the field came back empty, and the browser's "Please match the requested format"
+        // named no format (the input had a pattern but no title).
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+
+        using var unreadable = await PostFormAsync(admin, "/admin/edit/schedule", page, ("path", "posts/hello-world.md"), ("etag", DiscardETag(page)), ("at", " 10/11/2026 \"<b>9am "), ("action", "schedule"));
+        var edit = await admin.GetStringAsync(new Uri(unreadable.Headers.Location!.OriginalString, UriKind.Relative));
+        var reloaded = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+
+        await Assert.That(unreadable.Headers.Location?.OriginalString).IsEqualTo(Hello + "&changes=schedule-unreadable&at=10%2F11%2F2026%20%22%3Cb%3E9am");
+        await Assert.That(page).Contains("title=\"A date and time such as 2026-11-10 09:00\"");
+        await Assert.That(edit).Contains("value=\"10/11/2026 &quot;&lt;b&gt;9am\"");
+        await Assert.That(edit).Contains("data-schedule-error");
+        await Assert.That(edit).DoesNotContain("<b>9am");
+        // Only with its error: the editor's own address shows the field empty.
+        await Assert.That(reloaded).DoesNotContain("9am");
+        await Assert.That(reloaded).DoesNotContain("data-schedule-error");
     }
 
     // The pending copy's ETag, as the discard form carries it.
