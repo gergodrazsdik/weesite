@@ -172,7 +172,8 @@ internal sealed class MediaUploads(
 
         if (await uploads.TakeUploadAsync(OAuthTokens.Hash(token), cancellationToken) is not { } ticket)
         {
-            return Error(StatusCodes.Status401Unauthorized, "This upload address is unknown or was used already. Ask for a new one with create_media_upload.");
+            // F-0323: after an answer that didn't arrive, the file may be stored already.
+            return Error(StatusCodes.Status401Unauthorized, "This upload address is unknown or was used already. If an earlier upload to it got no answer, the file may be in Media already: check with list_media. Otherwise ask for a new address with create_media_upload.");
         }
 
         if (ticket.ExpiresAt <= time.GetUtcNow())

@@ -64,6 +64,7 @@ internal sealed partial class MediaFileUploadTests
         using var sent = await PutAsync(app.Http, upload, png);
         var result = await CallAsync(app.Mcp, arguments, request["requestState"]!.GetValue<string>());
         var again = await ErrorCodeAsync(() => CallAsync(app.Mcp, arguments, request["requestState"]!.GetValue<string>()));
+        var againText = await ErrorTextAsync(() => CallAsync(app.Mcp, arguments, request["requestState"]!.GetValue<string>()));
 
         await Assert.That(request["resultType"]!.GetValue<string>()).IsEqualTo("upload_required");
         await Assert.That(upload["fileId"]!.GetValue<string>()).IsEqualTo("file-1");
@@ -79,6 +80,9 @@ internal sealed partial class MediaFileUploadTests
         await Assert.That(Text(result)).Contains("![A blue square](/media/").And.Contains("-square.png)");
         await Assert.That(MediaFiles(copy, "*-square.png")).HasSingleItem();
         await Assert.That(again).IsEqualTo((int)McpErrorCode.InvalidParams);
+
+        // F-0323: a retry after an answer that didn't arrive isn't told nothing was stored.
+        await Assert.That(againText).Contains("the file may be in Media already").And.Contains("list_media");
 
         var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
         await Assert.That(audit.Any(e => e.Action == "mcp-upload-address" && e.Target == "square.png (via Test app, files extension)")).IsTrue();
@@ -336,6 +340,20 @@ internal sealed partial class MediaFileUploadTests
         catch (HttpRequestException e) when (Code().Match(e.Message) is { Success: true } match)
         {
             return int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
+
+    // The message of a call that fails, however the transport raises it.
+    private static async Task<string?> ErrorTextAsync(Func<Task> call)
+    {
+        try
+        {
+            await call();
+            return null;
+        }
+        catch (Exception e) when (e is McpProtocolException or HttpRequestException)
+        {
+            return e.Message;
         }
     }
 

@@ -62,55 +62,22 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
     /// <param name="status"><c>published</c>, <c>scheduled</c>, or <see cref="Changes"/> for pending changes.</param>
     /// <param name="publishAt">For scheduled, and for scheduled changes (T-0235): when.</param>
     /// <returns>A task that completes when the editor confirmed.</returns>
-    public async Task ConfirmAsync(McpServer server, RequestContext<CallToolRequestParams> request, ClaimsPrincipal user, string path, string version, string title, string status, DateTimeOffset? publishAt)
+    public Task ConfirmAsync(McpServer server, RequestContext<CallToolRequestParams> request, ClaimsPrincipal user, string path, string version, string title, string status, DateTimeOffset? publishAt)
     {
-        ArgumentNullException.ThrowIfNull(server);
-        ArgumentNullException.ThrowIfNull(request);
-        ArgumentNullException.ThrowIfNull(user);
-        var grantId = user.FindFirstValue(EditorBearerHandler.GrantClaim) ?? throw new McpException("Not signed in.");
         var at = publishAt?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture);
-        var target = $"{path} ({status}, via {EditorPrincipal.App(user)})";
         var changes = status == Changes;
-        var tool = changes ? (publishAt is null ? "publish_changes" : "schedule_changes") : "set_status";
+        var scheduling = publishAt is not null;
+        var tool = changes ? (scheduling ? "schedule_changes" : "publish_changes") : "set_status";
+        var done = scheduling ? "scheduled" : "published";
 
-        // The retry, with the editor's answer.
-        if (request.Params?.RequestState is { } state)
-        {
-            var question = Read(state)
-                ?? throw new McpException($"This confirmation isn't valid, or the 10 minutes to answer it are over: call {tool} again to be asked again. Nothing changed.");
-            if (question.GrantId != grantId || question.Path != path || question.Status != status || question.PublishAt != at)
-            {
-                throw new McpException($"This confirmation is for another item or another change: call {tool} again to be asked about this one. Nothing changed.");
-            }
-
-            // Every save makes a new version, so an answer is used once.
-            if (question.Version != version)
-            {
-                throw new McpException($"The item changed since you were asked, or this confirmation was used already: call {tool} again to be asked about the current version. Nothing changed.");
-            }
-
-            var answer = request.Params.InputResponses?.TryGetValue(Key, out var response) == true
-                ? response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
-                : null;
-            if (answer?.IsAccepted == true)
-            {
-                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishConfirmed, target), CancellationToken.None);
-                return;
-            }
-
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishDeclined, target), CancellationToken.None);
-            throw new McpException(changes
-                ? $"You declined in the app, so the changes to '{title}' weren't {(publishAt is null ? "published" : "scheduled")}. Nothing changed."
-                : $"You declined in the app, so '{title}' wasn't {(status == "scheduled" ? "scheduled" : "published")}. Nothing changed.");
-        }
-
-        // The first call: ask, if the client can.
-        if (!server.IsMrtrSupported || server.ClientCapabilities?.Elicitation?.Form is null)
-        {
-            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishNotAsked, target), CancellationToken.None);
-            throw new McpException(CannotAsk);
-        }
-
+        // After an answer that didn't reach the app, its retry meets the version the change made
+        // (F-0323): the change may have happened, so the app reads the item rather than being told nothing did.
+        var moved = changes
+            ? $"The item or its changes changed since you were asked, or this confirmation was used already, perhaps by a call whose answer didn't reach you, so the changes may be {(scheduling ? "scheduled" : "public")} now: read the item with get_item to check{(scheduling ? "" : " (pendingChanges is false once they're published)")}. If they aren't, call {tool} again to be asked about their current version."
+            : $"The item changed since you were asked, or this confirmation was used already, perhaps by a call whose answer didn't reach you, so it may be {done} now: read it with get_item to check. If it isn't, call {tool} again to be asked about the current version.";
+        var declined = changes
+            ? $"You declined in the app, so the changes to '{title}' weren't {done}. Nothing changed."
+            : $"You declined in the app, so '{title}' wasn't {done}. Nothing changed.";
         var message = changes
             ? publishAt is { } changesAt
                 ? $"Schedule the changes to '{title}' for {changesAt.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
@@ -118,12 +85,7 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
             : publishAt is { } when
                 ? $"Schedule '{title}' for {when.ToUniversalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} UTC?"
                 : $"Publish '{title}' now?";
-        throw new InputRequiredException(
-            new Dictionary<string, InputRequest>
-            {
-                [Key] = InputRequest.ForElicitation(new ElicitRequestParams { Message = message, RequestedSchema = new() }),
-            },
-            Protect(new PublishQuestion(grantId, path, version, status, at, time.GetUtcNow() + Lifetime)));
+        return AskAsync(server, request, user, new Asking(path, version, status, at, tool, message, declined, moved, CannotAsk));
     }
 
     /// <summary>Protects a question as the request state.</summary>
@@ -146,4 +108,59 @@ internal sealed class PublishConfirmations(IDataProtectionProvider protection, I
             return null;
         }
     }
+
+    private async Task AskAsync(McpServer server, RequestContext<CallToolRequestParams> request, ClaimsPrincipal user, Asking asking)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(user);
+        var grantId = user.FindFirstValue(EditorBearerHandler.GrantClaim) ?? throw new McpException("Not signed in.");
+        var target = $"{asking.Path} ({asking.Status}, via {EditorPrincipal.App(user)})";
+
+        // The retry, with the editor's answer.
+        if (request.Params?.RequestState is { } state)
+        {
+            var question = Read(state)
+                ?? throw new McpException($"This confirmation isn't valid, or the 10 minutes to answer it are over: call {asking.Tool} again to be asked again. Nothing changed.");
+            if (question.GrantId != grantId || question.Path != asking.Path || question.Status != asking.Status || question.PublishAt != asking.At)
+            {
+                throw new McpException($"This confirmation is for another item or another change: call {asking.Tool} again to be asked about this one. Nothing changed.");
+            }
+
+            // Every save makes a new version, so an answer is used once.
+            if (question.Version != asking.Version)
+            {
+                throw new McpException(asking.Moved);
+            }
+
+            var answer = request.Params.InputResponses?.TryGetValue(Key, out var response) == true
+                ? response.Deserialize(InputResponse.ElicitResultJsonTypeInfo)
+                : null;
+            if (answer?.IsAccepted == true)
+            {
+                await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishConfirmed, target), CancellationToken.None);
+                return;
+            }
+
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishDeclined, target), CancellationToken.None);
+            throw new McpException(asking.Declined);
+        }
+
+        // The first call: ask, if the client can.
+        if (!server.IsMrtrSupported || server.ClientCapabilities?.Elicitation?.Form is null)
+        {
+            await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ByApp + AuditActions.PublishNotAsked, target), CancellationToken.None);
+            throw new McpException(asking.CannotAsk);
+        }
+
+        throw new InputRequiredException(
+            new Dictionary<string, InputRequest>
+            {
+                [Key] = InputRequest.ForElicitation(new ElicitRequestParams { Message = asking.Message, RequestedSchema = new() }),
+            },
+            Protect(new PublishQuestion(grantId, asking.Path, asking.Version, asking.Status, asking.At, time.GetUtcNow() + Lifetime)));
+    }
+
+    // What to ask, and what to say on each answer.
+    private sealed record Asking(string Path, string Version, string Status, string? At, string Tool, string Message, string Declined, string Moved, string CannotAsk);
 }

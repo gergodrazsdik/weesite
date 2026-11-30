@@ -192,6 +192,10 @@ internal sealed class McpConfirmPublishTests
         await Assert.That(Field(draftAgain, "status")).IsEqualTo("draft");
         await Assert.That(ErrorText(replayed)).Contains("or this confirmation was used already");
 
+        // F-0323: the change it confirmed may have happened, as after an answer that didn't
+        // arrive, so the app is told to read the item, not that nothing changed.
+        await Assert.That(ErrorText(replayed)).Contains("so it may be published now: read it with get_item to check").And.DoesNotContain("Nothing changed");
+
         // Ten minutes to answer, by the site's clock.
         var current = Field(draftAgain, "version");
         var late = (await CallAsync(app, Draft, current))["requestState"]!.GetValue<string>();

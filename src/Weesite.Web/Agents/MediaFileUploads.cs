@@ -70,6 +70,11 @@ internal sealed class MediaFileUploads(
 
     private const string TargetPurpose = "Weesite.Mcp.FileUploads.Target.v1";
 
+    // A retry whose state was used (F-0323): after a lost answer, the file may be stored already.
+    internal const string UsedAlready =
+        "This requestState was used already, perhaps by a call whose answer didn't reach you, so the file may be in Media already: "
+        + "check with list_media before you call add_media_file again without it.";
+
     /// <summary>The extension's settings the editor endpoint advertises.</summary>
     /// <returns>A new settings object: out-of-band uploads, and inline files up to <see cref="MaxInlineBytes"/>.</returns>
     public static JsonObject Settings() => new() { ["upload"] = new JsonObject(), ["maxInlineBytes"] = MaxInlineBytes };
@@ -331,7 +336,7 @@ internal sealed class MediaFileUploads(
         var staged = await staging.ReadAsync(state.TargetId, cancellationToken);
         if (staged is { Used: true })
         {
-            throw new McpProtocolException("This requestState was used already. Call add_media_file again without it.", McpErrorCode.InvalidParams);
+            throw new McpProtocolException(UsedAlready, McpErrorCode.InvalidParams);
         }
 
         if (staged?.Data is not { } data)
@@ -347,7 +352,7 @@ internal sealed class MediaFileUploads(
         // 4: used once, on any replica.
         if (await store.TakeUploadAsync(TicketHash(state.Nonce), cancellationToken) is null)
         {
-            throw new McpProtocolException("This requestState was used already. Call add_media_file again without it.", McpErrorCode.InvalidParams);
+            throw new McpProtocolException(UsedAlready, McpErrorCode.InvalidParams);
         }
 
         // 5: stored as upload_media stores a file, with the same checks of its bytes.
