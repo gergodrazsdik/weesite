@@ -662,7 +662,7 @@
     <value>You may moderate comments on your own posts only.</value>
   </data>
   <data name="CommentErrorAdminsOnly" xml:space="preserve">
-    <value>Only an admin can remove a published comment.</value>
+    <value>Only an admin can remove a published comment, or approve a removed one again.</value>
   </data>
   <data name="CommentErrorNothingWaiting" xml:space="preserve">
     <value>Nothing waits on that comment any more.</value>

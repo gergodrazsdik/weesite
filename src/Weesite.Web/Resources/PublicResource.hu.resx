@@ -662,7 +662,7 @@
     <value>Csak a saját bejegyzéseid hozzászólásait moderálhatod.</value>
   </data>
   <data name="CommentErrorAdminsOnly" xml:space="preserve">
-    <value>Megjelent hozzászólást csak adminisztrátor távolíthat el.</value>
+    <value>Megjelent hozzászólást csak adminisztrátor távolíthat el, és eltávolítottat is csak ő hagyhat jóvá újra.</value>
   </data>
   <data name="CommentErrorNothingWaiting" xml:space="preserve">
     <value>Ennél a hozzászólásnál már semmi sem vár jóváhagyásra.</value>

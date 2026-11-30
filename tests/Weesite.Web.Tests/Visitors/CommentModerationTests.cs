@@ -244,6 +244,12 @@ internal sealed partial class CommentTests
         using var byAuthor = await Decide(author, "mine", onMine, "remove");
         using var removed = await Decide(admin, Post, id, "remove");
         var afterRemove = Stored(site).Single(c => c.Id == id);
+        var mineAfterAuthor = Stored(site).Single(c => c.Id == onMine).Status;
+
+        // Q-0017: only an admin takes a removal back, as only they remove.
+        using var removeMine = await Decide(admin, "mine", onMine, "remove");
+        using var restoreByAuthor = await Decide(author, "mine", onMine, "approve", Stored(site).Single(c => c.Id == onMine).Stamp);
+        var stillRemoved = Stored(site).Single(c => c.Id == onMine);
 
         await Assert.That(rejectEdit.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(afterReject.Status).IsEqualTo(CommentStatus.Approved);
@@ -254,12 +260,15 @@ internal sealed partial class CommentTests
         await Assert.That(removePending.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
         await Assert.That((await Json(removePending)).GetProperty("error").GetString()).IsEqualTo("not-published");
         await Assert.That(byAuthor.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
-        await Assert.That((await Json(byAuthor)).GetProperty("message").GetString()).IsEqualTo("Only an admin can remove a published comment.");
+        await Assert.That((await Json(byAuthor)).GetProperty("message").GetString()).IsEqualTo("Only an admin can remove a published comment, or approve a removed one again.");
+        await Assert.That(removeMine.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
+        await Assert.That(restoreByAuthor.StatusCode).IsEqualTo(HttpStatusCode.Forbidden);
+        await Assert.That(stillRemoved.Status).IsEqualTo(CommentStatus.Removed);
         await Assert.That(removed.StatusCode).IsEqualTo(HttpStatusCode.NoContent);
         await Assert.That(afterRemove.Status).IsEqualTo(CommentStatus.Removed);
         await Assert.That(afterRemove.PendingText).IsNull();
         await Assert.That(Stored(site).Single(c => c.Id == pending).Status).IsEqualTo(CommentStatus.Pending);
-        await Assert.That(Stored(site).Single(c => c.Id == onMine).Status).IsEqualTo(CommentStatus.Approved);
+        await Assert.That(mineAfterAuthor).IsEqualTo(CommentStatus.Approved);
     }
 
     [Test]
@@ -496,7 +505,7 @@ internal sealed partial class CommentTests
         using var removed = await ModerateOn(admin, "approved", "remove", id);
 
         var rejected = await admin.GetStringAsync(new Uri("/admin/comments?tab=rejected", UriKind.Relative));
-        await Assert.That(rejected).Contains("Removed ones are listed under Rejected and can be approved again until their text is cleared, after 30 days.");
+        await Assert.That(rejected).Contains("Removed ones are listed under Rejected, and admins can approve them again until their text is cleared, after 30 days.");
         await Assert.That(Card(rejected, id)).Contains("action=\"/admin/comments/approve\"");
 
         using var approved = await ModerateOn(admin, "rejected", "approve", id);

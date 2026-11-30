@@ -25,7 +25,7 @@ internal enum ModerationOutcome
     /// </summary>
     Changed,
 
-    /// <summary>Only admins may remove a published comment (T-0180).</summary>
+    /// <summary>Only admins may remove a published comment (T-0180), or approve a removed one again (Q-0017).</summary>
     AdminsOnly,
 
     /// <summary>There's nothing published to remove: it waits, or it's rejected, deleted or removed already.</summary>
@@ -113,21 +113,28 @@ internal sealed partial class CommentDesk
     public async Task<ModerationOutcome> ApproveAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken)
     {
         var cleared = false;
+        var adminsOnly = false;
+        var admin = user.IsInRole(nameof(EditorRole.Admin));
         var outcome = await ModerateAsync(user, post, id, AuditActions.CommentApproved, via, seen ?? "", c =>
         {
             cleared = c.Status == CommentStatus.Removed && c.Text.Length == 0;
+            // Only admins remove a published comment, so only they take a removal back (Q-0017).
+            adminsOnly = c.Status == CommentStatus.Removed && !admin;
             return c.Status switch
             {
                 // A rejected one too, until the clean-up deletes it: a rejection can be taken back
                 // (U-49). A removed one too, until the clean-up clears its text (Q-0017, F-0333): it's
                 // back on its post, in its marker's place, and its writer can edit or delete it again.
                 CommentStatus.Pending or CommentStatus.Rejected => c with { Status = CommentStatus.Approved },
-                CommentStatus.Removed when c.Text.Length > 0 => c with { Status = CommentStatus.Approved },
+                CommentStatus.Removed when c.Text.Length > 0 && admin => c with { Status = CommentStatus.Approved },
                 CommentStatus.Approved when c.PendingText is { } edit => c with { Text = edit, PendingText = null, Revised = time.GetUtcNow() },
                 _ => null,
             };
         }, cancellationToken);
-        return outcome == ModerationOutcome.NothingWaiting && cleared ? ModerationOutcome.TextCleared : outcome;
+        return outcome != ModerationOutcome.NothingWaiting ? outcome
+            : adminsOnly ? ModerationOutcome.AdminsOnly
+            : cleared ? ModerationOutcome.TextCleared
+            : outcome;
     }
 
     /// <summary>

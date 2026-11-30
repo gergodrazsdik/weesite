@@ -120,7 +120,7 @@ else
                     <p class="comment-text">@comment.Text</p>
                 }
                 <div class="form-actions">
-                    @if (comment.Waiting || comment.Status == CommentStatus.Rejected || (comment.Status == CommentStatus.Removed && comment.Text.Length > 0))
+                    @if (comment.Waiting || comment.Status == CommentStatus.Rejected || (comment.Status == CommentStatus.Removed && comment.Text.Length > 0 && IsAdmin))
                     {
                         @* A rejected comment can be approved after all (U-49): it's published then. So can a
                         removed one, back in its place on the post, until the clean-up clears its text (F-0333). *@
