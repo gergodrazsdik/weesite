@@ -45,7 +45,12 @@
                 {
                     <span class="pill @StatusClass(status)">@T["Status" + status]</span>
                 }
-                @if (SavedAt is { } saved)
+                @* While changes wait, their last save: the public version's would say an older time (F-0331). *@
+                @if (PendingSavedAt is { } changesSaved)
+                {
+                    <span class="saved">@T["ChangesSavedAt", Stamp(changesSaved)]</span>
+                }
+                else if (SavedAt is { } saved)
                 {
                     <span class="saved">@T["SavedAt", Stamp(saved)]</span>
                 }
@@ -810,6 +815,9 @@
     private (string? Body, int Count)? _words;
 
     private DateTimeOffset? SavedAt => Revisions.FirstOrDefault(r => r.IsCurrent)?.SavedAt;
+
+    // The pending changes' last save, while they wait (F-0331).
+    private DateTimeOffset? PendingSavedAt => HasPending ? PendingRevisions.FirstOrDefault(r => r.IsCurrent)?.SavedAt : null;
 
     // The public address of a stored, public item.
     // The stored slug, and only this item: after a failed save the form may hold another post's

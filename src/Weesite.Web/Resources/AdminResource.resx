@@ -820,6 +820,9 @@
   <data name="SavedAt" xml:space="preserve">
     <value>saved {0}</value>
   </data>
+  <data name="ChangesSavedAt" xml:space="preserve">
+    <value>changes saved {0}</value>
+  </data>
   <data name="WordsAndMinutes" xml:space="preserve">
     <value>{0} words · {1} min read</value>
   </data>

@@ -165,6 +165,9 @@ internal sealed class VersionsTests
         var restore = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md&version=v1&of=changes", UriKind.Relative)));
 
         await Assert.That(page).Contains(">Unpublished saves</h2>");
+        // F-0331: the header said when the public version was saved, not the changes.
+        await Assert.That(page).Contains("<span class=\"saved\">changes saved 2026-02-03");
+        await Assert.That(page).DoesNotContain("<span class=\"saved\">saved 2026-01-03");
         await Assert.That(page).Contains("href=\"/admin/diff?path=posts%2Fhello-world.md&amp;version=v1&amp;of=changes\"");
         await Assert.That(page).Contains("href=\"/admin/edit?path=posts%2Fhello-world.md&amp;version=v1&amp;of=changes\"");
         await Assert.That(all).Contains("<h1>Unpublished saves of Hello, world</h1>");
@@ -184,6 +187,7 @@ internal sealed class VersionsTests
         using var diff = await admin.GetAsync(new Uri("/admin/diff?path=posts%2Fhello-world.md&version=v1&of=changes", UriKind.Relative));
 
         await Assert.That(page).DoesNotContain("Unpublished saves");
+        await Assert.That(page).Contains("<span class=\"saved\">saved 2026-01-03");
         await Assert.That(diff.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(diff.Headers.Location?.PathAndQuery).IsEqualTo("/admin/edit?path=posts%2Fhello-world.md");
     }
@@ -214,7 +218,8 @@ internal sealed class VersionsTests
 
         public Task<IReadOnlyList<Revision>> ListRevisionsAsync(string path, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<Revision>>([.. Enumerable.Range(1, count).Reverse()
-                .Select(i => new Revision($"v{i}", new DateTimeOffset(2026, 1, i, 12, 0, 0, TimeSpan.Zero), i == count)),
+                // A pending copy's saves are a month later than its item's, so the two can be told apart.
+                .Select(i => new Revision($"v{i}", new DateTimeOffset(2026, Weesite.Content.ContentPaths.IsPending(path) ? 2 : 1, i, 12, 0, 0, TimeSpan.Zero), i == count)),
                 // The editor opens only listed versions (T-0122): "older", when a test uses it, is the oldest.
                 .. listOlder ? [new Revision("older", new DateTimeOffset(2025, 12, 1, 12, 0, 0, TimeSpan.Zero), false)] : Array.Empty<Revision>()]);
 
