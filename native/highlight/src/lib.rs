@@ -319,13 +319,40 @@ fn escape_into(html: &mut String, text: &str) {
 }
 
 /// The languages, as JSON: `[{"name":"C#","fences":["csharp","c#","cs","csx"]}, …]`, sorted by
-/// name. A language Weesite names itself (languages.rs) has its name and fence names first, the
-/// one the editor inserts leading; then, as for every other syntax, its file extensions and its
-/// name when that's one word, sorted, each only if it picks this syntax. Syntaxes no fence name
-/// picks, hidden ones and plain text are left out.
+/// name (`languages`).
 pub fn languages_json() -> String {
-    let set: &SyntaxSet = &SYNTAXES;
-    let mut languages: Vec<(&str, Vec<String>)> = set
+    let languages = languages();
+    let mut json = String::from("[");
+    for (i, (name, fences)) in languages.iter().enumerate() {
+        if i > 0 {
+            json.push(',');
+        }
+
+        json.push_str("{\"name\":");
+        json_string_into(&mut json, name);
+        json.push_str(",\"fences\":[");
+        for (j, fence) in fences.iter().enumerate() {
+            if j > 0 {
+                json.push(',');
+            }
+
+            json_string_into(&mut json, fence);
+        }
+
+        json.push_str("]}");
+    }
+
+    json.push(']');
+    json
+}
+
+// The languages, each a name and its fence names, sorted by name. A language Weesite names itself
+// (languages.rs) has its name and fence names first, the one the editor inserts leading; then, as
+// for every other syntax, its file extensions and its name when that's one word, sorted, each only
+// if it picks this syntax. Syntaxes no fence name picks, hidden ones and plain text are left out.
+fn languages() -> Vec<(&'static str, Vec<String>)> {
+    let set: &'static SyntaxSet = &SYNTAXES;
+    let mut languages: Vec<(&'static str, Vec<String>)> = set
         .syntaxes()
         .iter()
         .filter(|syntax| !syntax.hidden && syntax.name != "Plain Text")
@@ -366,29 +393,7 @@ pub fn languages_json() -> String {
         })
         .collect();
     languages.sort_by_key(|(name, _)| name.to_ascii_lowercase());
-
-    let mut json = String::from("[");
-    for (i, (name, fences)) in languages.iter().enumerate() {
-        if i > 0 {
-            json.push(',');
-        }
-
-        json.push_str("{\"name\":");
-        json_string_into(&mut json, name);
-        json.push_str(",\"fences\":[");
-        for (j, fence) in fences.iter().enumerate() {
-            if j > 0 {
-                json.push(',');
-            }
-
-            json_string_into(&mut json, fence);
-        }
-
-        json.push_str("]}");
-    }
-
-    json.push(']');
-    json
+    languages
 }
 
 fn json_string_into(json: &mut String, text: &str) {
@@ -712,5 +717,20 @@ mod tests {
             "{json}"
         );
         assert!(!json.contains("\"Plain Text\""));
+    }
+
+    #[test]
+    fn every_language_in_the_list_has_a_name_of_its_own() {
+        // F-0327: bat's JavaScript (fence htc) and Weesite's JavaScript (Babel) were both
+        // "JavaScript", so the editor's Code block dialog listed two.
+        let mut seen = HashMap::new();
+        for (name, fences) in languages() {
+            let lower = name.to_lowercase();
+            if let Some(before) = seen.insert(lower, fences.clone()) {
+                panic!("two languages named {name}: {before:?} and {fences:?}");
+            }
+        }
+
+        assert!(seen.contains_key("javascript"));
     }
 }

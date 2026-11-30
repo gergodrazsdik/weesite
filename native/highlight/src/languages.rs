@@ -49,6 +49,9 @@ pub const LANGUAGES: &[Language] = &[
     lang("JSON", "JSON", &["json", "jsonc"]),
     lang("Java", "Java", &["java"]),
     lang("Java Properties", "Properties", &["properties"]),
+    // bat's older JavaScript syntax, left with only .htc (Internet Explorer's HTML Components) once
+    // .js goes to Babel's: named for that, so the list doesn't have two JavaScripts (F-0327).
+    lang("JavaScript", "HTML Component", &["htc"]),
     // bat's own choice for .js: it reads modern JavaScript and JSX, so JavaScript React goes here too.
     lang("JavaScript (Babel)", "JavaScript", &["javascript", "js", "javascriptreact", "jsx", "mjs", "cjs"]),
     lang("Julia", "Julia", &["julia", "jl"]),

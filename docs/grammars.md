@@ -115,13 +115,13 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | HTML (Rails) | `erb`, `html.erb`, `rails`, `rhtml` |
 | HTML (Tcl) | `adp` |
 | HTML (Twig) | `html.twig`, `twig` |
+| HTML Component | `htc` |
 | HTTP Request and Response | `http` |
 | Idris | `idr`, `idris` |
 | Ignore | `ignore`, `gitignore`, `exclude` |
 | Ini | `ini`, `cfg`, `desktop`, `hgrc`, `inf`, `lng`, `reg`, `url` |
 | Java | `java`, `bsh` |
 | Java Server Page (JSP) | `jsp` |
-| JavaScript | `htc` |
 | JavaScript | `javascript`, `js`, `javascriptreact`, `jsx`, `mjs`, `cjs`, `babel`, `es6` |
 | JavaScript (Rails) | `js.erb` |
 | Jinja2 | `j2`, `jinja`, `jinja2` |
