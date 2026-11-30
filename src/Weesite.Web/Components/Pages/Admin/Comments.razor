@@ -15,7 +15,8 @@ published text beside the edit; the published text stays until the edit is appro
 Reject send the version shown, so a comment its writer changed since is left alone (F-0209); Reject
 here rejects what waits, never a published text. The Approved tab lists the published comments,
 newest first and a page at a time, so it stays usable with hundreds; admins remove one from there
-or on its post (F-0210, U-49). A rejected comment can still be approved from the Rejected tab. *@
+or on its post (F-0210, U-49). A rejected comment can still be approved from the Rejected tab. Each
+comment's buttons and tick box name its writer and time, so two by one writer tell apart (F-0334). *@
 <div class="admin-head">
     <AdminTitle Text="@T["CommentsTitle"]">@T["CommentsIntro", CommentCleanUp.RejectedDays]</AdminTitle>
     <RefreshLink Href="@Paging.With($"/admin/comments?tab={Tab}", CurrentPage)" />
@@ -27,7 +28,8 @@ or on its post (F-0210, U-49). A rejected comment can still be approved from the
 
 @if (Done is { } done && Notice(done) is { } notice)
 {
-    <p class="@(done is "gone" or "unchanged" or "changed" or "bulk-none" ? "notice error" : "notice success")" role="@(done is "gone" or "unchanged" or "changed" or "bulk-none" ? "alert" : "status")">@notice</p>
+    @* Focused as the editor's notices are (FormNotice, U-31, F-0334): the page starts where it says what happened. *@
+    <FormNotice Message="@notice" IsError="@(done is "gone" or "unchanged" or "changed" or "bulk-none")" />
     @if (done.StartsWith("bulk-", StringComparison.Ordinal) && Left > 0)
     {
         <FormNotice Message="@T["CommentsBulkLeft", Left]" IsError="true" />
@@ -67,12 +69,13 @@ else
         {
             var post = Posts.GetValueOrDefault(comment.Post);
             var isEdit = comment.Status == CommentStatus.Approved && comment.PendingText is not null;
+            var who = Who(comment);
             <li class="comment-card" id="comment-@comment.Id">
                 <p class="meta">
                     @if (Bulk)
                     {
                         <input type="checkbox" id="select-@comment.Id" form="bulk-moderation" name="selected" value="@CommentModeration.BulkValue(comment)" />
-                        <label for="select-@comment.Id" class="visually-hidden">@T["CommentsSelect", comment.Name]</label>
+                        <label for="select-@comment.Id" class="visually-hidden">@T["CommentsSelect", who]</label>
                     }
                     <strong>@comment.Name</strong>
                     <span class="muted">@T["CommentOn"]</span>
@@ -84,7 +87,7 @@ else
                     {
                         <span>@(post?.Title ?? comment.Post)</span>
                     }
-                    <span class="muted">· <time datetime="@comment.Written.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@Content.Current.Site.FormatTime(seconds: true, at: comment.Written)</time></span>
+                    <span class="muted">· <time datetime="@comment.Written.ToString("O", System.Globalization.CultureInfo.InvariantCulture)">@Time(comment)</time></span>
                     @if (isEdit)
                     {
                         <span class="pill new">@T["CommentEditPill"]</span>
@@ -125,7 +128,7 @@ else
                             <input type="hidden" name="id" value="@comment.Id" />
                             <input type="hidden" name="version" value="@comment.Stamp" />
                             <input type="hidden" name="tab" value="@Tab" />
-                            <button class="btn primary small" type="submit">@T[isEdit ? "CommentApproveEdit" : "CommentApprove"]<span class="visually-hidden"> (@comment.Name)</span></button>
+                            <button class="btn primary small" type="submit">@T[isEdit ? "CommentApproveEdit" : "CommentApprove"]<span class="visually-hidden"> (@who)</span></button>
                         </form>
                     }
                     @if (comment.Waiting)
@@ -136,7 +139,7 @@ else
                             <input type="hidden" name="id" value="@comment.Id" />
                             <input type="hidden" name="version" value="@comment.Stamp" />
                             <input type="hidden" name="tab" value="@Tab" />
-                            <button class="btn small" type="submit">@T[isEdit ? "CommentRejectEdit" : "CommentReject"]<span class="visually-hidden"> (@comment.Name)</span></button>
+                            <button class="btn small" type="submit">@T[isEdit ? "CommentRejectEdit" : "CommentReject"]<span class="visually-hidden"> (@who)</span></button>
                         </form>
                     }
                     @if (Tab == "approved" && comment.Status == CommentStatus.Approved && IsAdmin)
@@ -148,7 +151,7 @@ else
                             <input type="hidden" name="id" value="@comment.Id" />
                             <input type="hidden" name="version" value="@comment.Stamp" />
                             <input type="hidden" name="tab" value="@Tab" />
-                            <button class="btn small" type="submit">@T["CommentRemove"]<span class="visually-hidden"> (@comment.Name)</span></button>
+                            <button class="btn small" type="submit">@T["CommentRemove"]<span class="visually-hidden"> (@who)</span></button>
                         </form>
                     }
                     @* Delete apart, on the right (T-0161). *@
@@ -157,7 +160,7 @@ else
                         <input type="hidden" name="post" value="@comment.Post" />
                         <input type="hidden" name="id" value="@comment.Id" />
                         <input type="hidden" name="tab" value="@Tab" />
-                        <button class="btn danger small" type="submit">@T["CommentDelete"]<span class="visually-hidden"> (@comment.Name)</span></button>
+                        <button class="btn danger small" type="submit">@T["CommentDelete"]<span class="visually-hidden"> (@who)</span></button>
                     </form>
                 </div>
             </li>
@@ -266,6 +269,14 @@ else
         "bulk-none" => T["CommentsBulkNone"].Value,
         _ => null,
     };
+
+    // When it was written, as the list shows it, to the second.
+    private string Time(Comment comment) => Content.Current.Site.FormatTime(seconds: true, at: comment.Written);
+
+    // What its buttons and tick box name beside their action: its writer and its time, so two
+    // comments by one writer tell apart (F-0334); a removed one whose name was cleared, its time.
+    private string Who(Comment comment) =>
+        comment.Name.Length == 0 ? Time(comment) : T["CommentWho", comment.Name, Time(comment)].Value;
 
     private static int Counted(string? text) =>
         int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var number) ? number : 0;

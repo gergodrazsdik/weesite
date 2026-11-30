@@ -574,8 +574,8 @@
   <data name="CommentRejectedNote" xml:space="preserve">
     <value>Nem jelent meg. Törölheted.</value>
   </data>
-  <data name="CommentEdit" xml:space="preserve">
-    <value>Szerkesztés</value>
+  <data name="CommentEditYours" xml:space="preserve">
+    <value>Hozzászólásod szerkesztése ({0})</value>
   </data>
   <data name="CommentEditLabel" xml:space="preserve">
     <value>A hozzászólásod</value>
@@ -592,8 +592,8 @@
   <data name="CommentSavedPublic" xml:space="preserve">
     <value>Elmentve: a módosítás megjelent.</value>
   </data>
-  <data name="CommentDelete" xml:space="preserve">
-    <value>Törlés</value>
+  <data name="CommentDeleteYours" xml:space="preserve">
+    <value>Hozzászólásod törlése ({0})</value>
   </data>
   <data name="CommentDeleteConfirm" xml:space="preserve">
     <value>Végleges törlés</value>

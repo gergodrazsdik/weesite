@@ -574,8 +574,8 @@
   <data name="CommentRejectedNote" xml:space="preserve">
     <value>Not published. You can delete it.</value>
   </data>
-  <data name="CommentEdit" xml:space="preserve">
-    <value>Edit</value>
+  <data name="CommentEditYours" xml:space="preserve">
+    <value>Edit your comment from {0}</value>
   </data>
   <data name="CommentEditLabel" xml:space="preserve">
     <value>Your comment</value>
@@ -592,8 +592,8 @@
   <data name="CommentSavedPublic" xml:space="preserve">
     <value>Saved: the change is published.</value>
   </data>
-  <data name="CommentDelete" xml:space="preserve">
-    <value>Delete</value>
+  <data name="CommentDeleteYours" xml:space="preserve">
+    <value>Delete your comment from {0}</value>
   </data>
   <data name="CommentDeleteConfirm" xml:space="preserve">
     <value>Delete for good</value>

@@ -317,7 +317,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Expect(own).ToHaveCountAsync(2);
 
         var status = Page.Locator("ws-comments [data-status]");
-        await own.Filter(new() { HasText = "The one to keep." }).GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+        await own.Filter(new() { HasText = "The one to keep." }).GetByRole(AriaRole.Button, new() { Name = "Edit your comment" }).ClickAsync();
         await Page.GetByLabel("Your comment", new() { Exact = true }).FillAsync("Kept, and changed once.");
         await Page.GetByRole(AriaRole.Button, new() { Name = "Save" }).DblClickAsync();
         await Expect(status).ToHaveTextAsync("Saved. The change waits for moderation.");
@@ -325,12 +325,12 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Expect(own.Filter(new() { HasText = "Kept, and changed once." })).ToHaveCountAsync(1);
 
         var gone = own.Filter(new() { HasText = "The one to delete." });
-        await gone.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
+        await gone.GetByRole(AriaRole.Button, new() { Name = "Delete your comment" }).ClickAsync();
         await gone.GetByRole(AriaRole.Button, new() { Name = "Delete for good" }).DblClickAsync();
         await Expect(status).ToHaveTextAsync("Your comment was deleted.");
         await Expect(own).ToHaveCountAsync(1);
         await Expect(own).ToContainTextAsync("Kept, and changed once.");
-        await Expect(own.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true })).ToHaveCountAsync(1);
+        await Expect(own.GetByRole(AriaRole.Button, new() { Name = "Edit your comment" })).ToHaveCountAsync(1);
         await Assert.That(sent.ToArray()).IsEquivalentTo(["PUT", "DELETE"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
@@ -369,6 +369,8 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await form.GetByLabel("Comment").FillAsync("Lovely photos.");
         await form.GetByRole(AriaRole.Button, new() { Name = "Send comment" }).ClickAsync();
         await Expect(Page.Locator(".own-comments article")).ToContainTextAsync("Lovely photos.");
+        // Its exact time, as the script shows it from the server's answer (F-0336).
+        var added = await Page.Locator(".own-comments article .time-toggle").GetAttributeAsync("title");
 
         // An admin approves it in the admin.
         var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
@@ -377,8 +379,10 @@ internal sealed class CommentTests(CommentSite site) : PageTest
             var admin = await context.NewPageAsync();
             await admin.OpenAsync(site.At("/admin/comments"));
             var card = admin.Locator(".comment-card").Filter(new() { HasText = "Lovely photos." });
-            await card.GetByRole(AriaRole.Button, new() { Name = "Approve (Approved Writer)" }).ClickAsync();
+            await card.GetByRole(AriaRole.Button, new() { Name = "Approve (Approved Writer, " }).ClickAsync();
             await Expect(admin.GetByText("Approved: it's on the post.")).ToBeVisibleAsync();
+            // The page starts where it says what happened, as the editor's notices do (F-0334).
+            await Expect(admin.GetByText("Approved: it's on the post.")).ToBeFocusedAsync();
         }
 
         await Page.ReopenAsync();
@@ -391,10 +395,16 @@ internal sealed class CommentTests(CommentSite site) : PageTest
         await Expect(published.Locator(".comment-meta .comment-mark.own-label")).ToHaveTextAsync("your comment");
         await Expect(published.Locator(".comment-meta > :last-child")).ToHaveClassAsync("time-toggle");
 
-        // Your own comment has Reply too, in the same row as Edit and Delete, first (U-22).
+        // The script showed the time as the server renders it: in the site's format, not the
+        // browser's locale (F-0336).
+        var rendered = await published.Locator(".time-toggle").GetAttributeAsync("title");
+        await Assert.That(added).IsEqualTo(rendered);
+
+        // Your own comment has Reply too, in the same row as Edit and Delete, first (U-22); Edit
+        // and Delete say which comment, by its time (F-0334).
         await Expect(published.Locator("[data-actions] button")).ToHaveCountAsync(3);
         var actions = await published.Locator("[data-actions] button").EvaluateAllAsync<string[]>("buttons => buttons.map(b => b.getAttribute('aria-label'))");
-        await Assert.That(actions).IsEquivalentTo(["Reply to Approved Writer", "Edit", "Delete"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(actions).IsEquivalentTo(["Reply to Approved Writer", $"Edit your comment from {rendered}", $"Delete your comment from {rendered}"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Expect(Page.GetByRole(AriaRole.Link, new() { Name = "1 comment: read it or write one" })).ToBeVisibleAsync();
 
         // An edit waits in the published comment for a moderator, not as a comment of its own (F-0200).
@@ -451,14 +461,14 @@ internal sealed class CommentTests(CommentSite site) : PageTest
             // A moderator's edit of their published comment applies at once, and marks it edited
             // (F-0204), in place, from the server's answer rather than a reload (U-12).
             await admin.EvaluateAsync("() => { window.sameDocument = true; }");
-            await reply.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+            await reply.GetByRole(AriaRole.Button, new() { Name = "Edit your comment" }).ClickAsync();
             await admin.GetByLabel("Your comment", new() { Exact = true }).FillAsync("A reply after it, edited.");
             await admin.GetByRole(AriaRole.Button, new() { Name = "Save" }).ClickAsync();
             var editedHere = admin.Locator(".comment-list article").Filter(new() { HasText = "A reply after it, edited." });
             await Expect(admin.Locator("ws-comments [data-status]")).ToHaveTextAsync("Saved: the change is published.");
             await Expect(editedHere.Locator(".comment-mark.edited")).ToHaveTextAsync("edited");
             await Expect(editedHere.Locator(".comment-text")).ToHaveCountAsync(1);
-            await Expect(editedHere.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true })).ToBeFocusedAsync();
+            await Expect(editedHere.GetByRole(AriaRole.Button, new() { Name = "Edit your comment" })).ToBeFocusedAsync();
             await Assert.That(await admin.EvaluateAsync<bool>("() => window.sameDocument === true")).IsTrue();
         }
 
@@ -770,7 +780,7 @@ internal sealed class CommentTests(CommentSite site) : PageTest
                 await list.ScrollIntoViewIfNeededAsync();
                 await page.ScreenshotAsync(new() { Path = Path.Combine(output, $"comments-{width}-{label}.png"), FullPage = true, Clip = await ClipAsync(page, list, width) });
 
-                await mine.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+                await mine.GetByRole(AriaRole.Button, new() { Name = "Edit your comment" }).ClickAsync();
                 await page.ScreenshotAsync(new() { Path = Path.Combine(output, $"comments-editing-{width}-{label}.png"), FullPage = true, Clip = await ClipAsync(page, mine, width) });
                 await page.GetByRole(AriaRole.Button, new() { Name = "Cancel" }).ClickAsync();
 

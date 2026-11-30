@@ -685,8 +685,8 @@ class WsComments extends HTMLElement {
 
   controls(comment, token) {
     const box = element("div", "own-controls");
-    const edit = iconButton(this.dataset.edit, "edit");
-    const remove = iconButton(this.dataset.delete, "delete", "btn small icon danger");
+    const edit = iconButton(fill(this.dataset.edit, writtenAt(comment)), "edit");
+    const remove = iconButton(fill(this.dataset.delete, writtenAt(comment)), "delete", "btn small icon danger");
     if (comment.status !== "rejected") {
       box.append(edit);
     }

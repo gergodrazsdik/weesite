@@ -478,4 +478,46 @@ internal sealed partial class CommentTests
         await Assert.That(edit.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
         await Assert.That(Stored(site).Single(c => c.Id == first).Text).IsEqualTo("Something to remove");
     }
+
+    [Test]
+    public async Task Two_comments_by_one_writer_have_buttons_and_tick_boxes_that_tell_them_apart()
+    {
+        // F-0334: each names the comment's writer and its time, as the list shows it.
+        var clock = new TestClock();
+        await using var root = new SiteFactory();
+        await using var site = Site(root, clock: clock);
+        using var client = site.CreateClient();
+        using var admin = AdminClient(site);
+
+        var (first, _) = await SendAsync(client, site, "Ada", "The first");
+        clock.Advance(TimeSpan.FromMinutes(5));
+        var (second, _) = await SendAsync(client, site, "Ada", "The second");
+        var page = await admin.GetStringAsync(new Uri("/admin/comments", UriKind.Relative));
+        var siteSettings = site.Services.GetRequiredService<Weesite.Content.ContentCatalogProvider>().Current.Site;
+
+        foreach (var id in (string[])[first, second])
+        {
+            var who = $"Ada, {siteSettings.FormatTime(Stored(site).Single(c => c.Id == id).Written, seconds: true)}";
+            var card = Card(page, id);
+            await Assert.That(card).Contains($"class=\"visually-hidden\">Select the comment by {who}</label>");
+            await Assert.That(card).Contains($"Approve<span class=\"visually-hidden\"> ({who})</span>");
+            await Assert.That(card).Contains($"Reject<span class=\"visually-hidden\"> ({who})</span>");
+            await Assert.That(card).Contains($"Delete<span class=\"visually-hidden\"> ({who})</span>");
+        }
+
+        await Assert.That(Card(page, first)).IsNotEqualTo(Card(page, second));
+    }
+
+    // One comment's card on the admin's Comments page.
+    private static string Card(string page, string id)
+    {
+        var at = page.IndexOf($"<li class=\"comment-card\" id=\"comment-{id}\"", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return "";
+        }
+
+        var end = page.IndexOf("</li>", at, StringComparison.Ordinal);
+        return page[at..end];
+    }
 }
