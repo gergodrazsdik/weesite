@@ -31,6 +31,10 @@ const remember = (name) => writeText(NAME, name);
 // The site's language: dates and numbers follow it, not the post's (docs/languages.md).
 const siteLang = () => document.documentElement.lang || undefined;
 
+// When a comment from the server's answers was written, as the site shows times (its zone and
+// clock): the server formats it (createdText), as it does the comments it renders (F-0336).
+const writtenAt = (comment) => comment.createdText ?? new Date(comment.created).toLocaleString(siteLang());
+
 class WsComments extends HTMLElement {
   connectedCallback() {
     if (this.dataset.ready) {
@@ -351,7 +355,7 @@ class WsComments extends HTMLElement {
     if (mark) {
       meta.append(element("span", "comment-mark", mark));
     }
-    const time = element("time", "comment-time", new Date(comment.created).toLocaleString(siteLang()));
+    const time = element("time", "comment-time", writtenAt(comment));
     time.dateTime = comment.created;
     time.title = time.textContent;
     meta.append(time);
@@ -576,7 +580,7 @@ class WsComments extends HTMLElement {
     if (mark) {
       meta.append(element("span", "comment-mark", mark));
     }
-    const time = element("time", "comment-time", new Date(comment.created).toLocaleString(siteLang()));
+    const time = element("time", "comment-time", writtenAt(comment));
     time.dateTime = comment.created;
     time.title = time.textContent;
     meta.append(time);

@@ -122,6 +122,9 @@ internal sealed partial class CommentDesk(
     // How many times a change is read and tried again when the comment changed meanwhile (F-0209).
     private const int Attempts = 3;
 
+    /// <summary>Gets the site's settings now: its time format, for the browser's view of a comment (F-0336).</summary>
+    public SiteSettings Site => content.Current.Site;
+
     /// <summary>Gets a published post by slug, or null.</summary>
     /// <param name="slug">The slug.</param>
     /// <returns>The post.</returns>

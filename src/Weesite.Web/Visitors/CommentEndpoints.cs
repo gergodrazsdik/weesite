@@ -17,15 +17,20 @@ namespace Weesite.Web.Visitors;
 /// <param name="By"><c>author</c> or <c>editor</c> when a signed-in editor wrote it.</param>
 /// <param name="Version">The comment's version stamp: a moderator sends it back with a decision, so
 /// it applies only to the comment as they read it (F-0209).</param>
-internal sealed record OwnComment(string Id, string Name, string Text, string? PendingText, string Status, string Created, string? Token = null, string? By = null, string? Version = null)
+/// <param name="CreatedText">When it was written, as the site shows a comment's time (its zone and
+/// clock, <see cref="Weesite.Content.SiteSettings.FormatTime"/>), so a comment the script adds reads
+/// as those the server renders, not in the browser's locale (F-0336).</param>
+internal sealed record OwnComment(string Id, string Name, string Text, string? PendingText, string Status, string Created, string? Token = null, string? By = null, string? Version = null, string? CreatedText = null)
 {
     /// <summary>Makes the browser's view of a comment.</summary>
     /// <param name="comment">The comment.</param>
+    /// <param name="site">The site's settings, for its time format.</param>
     /// <param name="token">The token, for a new one.</param>
     /// <returns>The view.</returns>
-    public static OwnComment Of(Comment comment, string? token = null)
+    public static OwnComment Of(Comment comment, Weesite.Content.SiteSettings site, string? token = null)
     {
         ArgumentNullException.ThrowIfNull(comment);
+        ArgumentNullException.ThrowIfNull(site);
         return new(
             comment.Id,
             comment.Name,
@@ -35,7 +40,8 @@ internal sealed record OwnComment(string Id, string Name, string Text, string? P
             comment.Created.UtcDateTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
             token,
             comment.By,
-            comment.Stamp);
+            comment.Stamp,
+            site.FormatTime(comment.Created));
     }
 }
 
@@ -130,7 +136,7 @@ internal static class CommentEndpoints
 
             var result = await desk.SubmitAsync(context, sent, context.RequestAborted);
             return result.Outcome is CommentOutcome.Done or CommentOutcome.Pretended
-                ? Results.Ok(OwnComment.Of(result.Comment!, result.Token))
+                ? Results.Ok(OwnComment.Of(result.Comment!, desk.Site, result.Token))
                 : Refused(result, t);
         });
 
@@ -138,7 +144,7 @@ internal static class CommentEndpoints
         {
             context.Response.Headers.CacheControl = "no-store";
             var result = await desk.OwnAsync(post, id, TokenOf(context), context.RequestAborted);
-            return result.Comment is { } comment ? Results.Ok(OwnComment.Of(comment)) : Refused(result, t);
+            return result.Comment is { } comment ? Results.Ok(OwnComment.Of(comment, desk.Site)) : Refused(result, t);
         });
 
         app.MapPut("/visitor/comments/{id}", async (HttpContext context, CommentDesk desk, IStringLocalizer<PublicResource> t, string id, string? post) =>
@@ -151,7 +157,7 @@ internal static class CommentEndpoints
             }
 
             var result = await desk.EditAsync(context, post, id, TokenOf(context), edit, context.RequestAborted);
-            return result.Outcome == CommentOutcome.Done ? Results.Ok(OwnComment.Of(result.Comment!)) : Refused(result, t);
+            return result.Outcome == CommentOutcome.Done ? Results.Ok(OwnComment.Of(result.Comment!, desk.Site)) : Refused(result, t);
         });
 
         // Who's here, for the post's script (T-0161): a signed-in editor comments under their own
@@ -178,7 +184,7 @@ internal static class CommentEndpoints
             }
 
             var waiting = await desk.WaitingOnAsync(context.User, item, context.RequestAborted);
-            return Results.Ok(waiting.Select(c => OwnComment.Of(c)).ToList());
+            return Results.Ok(waiting.Select(c => OwnComment.Of(c, desk.Site)).ToList());
         });
 
         // Approving or rejecting on the post (T-0161): the editor's cookie and JSON, which another

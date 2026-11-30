@@ -286,6 +286,24 @@ internal sealed partial class CommentTests
     }
 
     [Test]
+    public async Task The_answers_give_a_comments_time_as_the_site_shows_it()
+    {
+        // F-0336: a comment the script adds shows its time as the server renders one, in the site's
+        // zone and clock, not the browser's locale; the server formats it.
+        await using var root = new SiteFactory();
+        await using var site = Site(root);
+        using var client = site.CreateClient();
+
+        var mine = await Json(await Submit(client, site, "Ada", "What time is it?"));
+        var id = mine.GetProperty("id").GetString()!;
+        var own = await Json(await Own(client, HttpMethod.Get, id, mine.GetProperty("token").GetString()));
+        var shown = site.Services.GetRequiredService<ContentCatalogProvider>().Current.Site.FormatTime(Stored(site).Single().Created);
+
+        await Assert.That(mine.GetProperty("createdText").GetString()).IsEqualTo(shown);
+        await Assert.That(own.GetProperty("createdText").GetString()).IsEqualTo(shown);
+    }
+
+    [Test]
     public async Task Without_a_proof_of_work_nothing_is_kept()
     {
         await using var root = new SiteFactory();
