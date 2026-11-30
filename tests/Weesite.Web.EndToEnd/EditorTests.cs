@@ -422,7 +422,7 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
 
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/edit\\?path=posts%2F[^&]+$"));
-        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved.");
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved and published.");
         // U-31: the focus is on the notice, not on the page's top.
         await Expect(Page.Locator(".notice[role=status]")).ToBeFocusedAsync();
         await Page.OpenAsync(site.At("/blog/written-in-the-browser"));
@@ -439,7 +439,7 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         await Page.GetByLabel("Published").CheckAsync();
         await Page.GetByLabel("Text (Markdown)").FillAsync("The published text.");
         await Page.GetByLabel("Text (Markdown)").PressAsync("Control+s");
-        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved.");
+        await Expect(Page.Locator(".notice[role=status]")).ToHaveTextAsync("Saved and published.");
         // The page's scripts have run (F-0308): Ctrl+S is theirs.
         await Expect(Page.Locator(".notice[role=status]")).ToBeFocusedAsync();
 
@@ -576,8 +576,13 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         await Expect(Page.GetByText("Live at /blog/notes-on-static-rendering.")).ToBeHiddenAsync();
         await status.GetByRole(AriaRole.Radio, new() { Name = "Draft" }).CheckAsync();
 
-        // A draft has no help line (F-0099): none of the others shows.
+        // A public item's Draft says Save takes it off at once (F-0336), and only that shows.
         await Expect(Page.GetByText("Goes public at the time below")).ToBeHiddenAsync();
+        await Expect(Page.Locator(".status-help:visible")).ToHaveTextAsync("Save takes it off the site at once; only editors see it until it's published again.");
+
+        // Otherwise a draft has no help line (F-0099): none of the others shows.
+        await Page.OpenAsync(site.At("/admin/new/post"));
+        await Expect(Page.GetByRole(AriaRole.Radiogroup, new() { Name = "Status" }).GetByRole(AriaRole.Radio, new() { Name = "Draft" })).ToBeCheckedAsync();
         await Expect(Page.Locator(".status-help:visible")).ToHaveCountAsync(0);
     }
 

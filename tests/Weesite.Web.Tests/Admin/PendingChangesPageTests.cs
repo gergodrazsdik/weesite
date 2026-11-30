@@ -270,6 +270,24 @@ internal sealed class PendingChangesPageTests
         await Assert.That(reloaded).DoesNotContain("data-schedule-error");
     }
 
+    [Test]
+    public async Task Publishing_a_draft_says_it_was_published()
+    {
+        // F-0336: Save with the status Published on a draft said only "Saved.".
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var blank = await admin.GetStringAsync(new Uri("/admin/new/post", UriKind.Relative));
+        using var created = await EditorPageTests.Post(admin, "/admin/new/post", blank, "save", ("Title", "A draft"), ("Slug", "a-draft"), ("Status", "draft"), ("Date", "2026-11-09"), ("Body", "Text."));
+        var asDraft = await admin.GetStringAsync(created.Headers.Location);
+        using var published = await EditorPageTests.Post(admin, "/admin/edit", asDraft, "save", [.. EditorPageTests.Fields(asDraft), ("Status", "published")]);
+        var asPublished = await admin.GetStringAsync(published.Headers.Location);
+
+        await Assert.That(asDraft).Contains(">Saved.</span>");
+        await Assert.That(asPublished).Contains(">Saved and published.</span>");
+    }
+
     // The pending copy's ETag, as the discard form carries it.
     private static string DiscardETag(string page) =>
         System.Text.RegularExpressions.Regex.Match(page, "<input type=\"hidden\" name=\"etag\" value=\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.NonBacktracking).Groups[1].Value;

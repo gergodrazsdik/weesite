@@ -31,6 +31,21 @@ internal sealed partial class EditorPageTests(SharedSite shared)
     }
 
     [Test]
+    public async Task The_status_help_says_draft_and_archived_take_a_public_item_off_at_once()
+    {
+        // F-0336: beside Published's "Save keeps your changes here", Archived didn't say that Save
+        // applies it at once, and Draft had no help; a draft that isn't public needs none (F-0099).
+        using var admin = Client(shared.Factory, EditorRole.Admin);
+
+        var live = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fhello-world.md", UriKind.Relative)));
+        var draft = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri("/admin/edit?path=posts%2Fnotes-for-a-future-post.md", UriKind.Relative)));
+
+        await Assert.That(live).Contains("data-status=\"draft\">Save takes it off the site at once; only editors see it until it's published again.</p>");
+        await Assert.That(live).Contains("data-status=\"archived\">Save takes it off the site at once: its address then answers \"removed\" (410)");
+        await Assert.That(draft).DoesNotContain("data-status=\"draft\"");
+    }
+
+    [Test]
     public async Task The_posts_and_pages_lists_sort_by_their_headings_and_keep_the_sort()
     {
         // U-37: links, as the posts report's, so it works without scripts; the filter, the tabs and
@@ -359,7 +374,7 @@ internal sealed partial class EditorPageTests(SharedSite shared)
         var afterAgain = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
         var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
 
-        await Assert.That(afterSave).Contains("Saved.");
+        await Assert.That(afterSave).Contains("Saved and published.");
         await Assert.That(again.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(afterAgain).Contains("Nothing had changed, so no new version was saved.");
         await Assert.That(File.GetLastWriteTimeUtc(file)).IsEqualTo(written);

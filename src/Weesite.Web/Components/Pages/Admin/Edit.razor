@@ -209,7 +209,13 @@
                             <label><InputRadio Value="@("archived")" /><span>@T["StatusArchived"]</span></label>
                         </div>
                     </InputRadioGroup>
-                    @* One line per status; the stylesheet shows the chosen one. *@
+                    @* One line per status; the stylesheet shows the chosen one. A public item's Draft and
+                    Archived take it off the site as soon as Save is pressed (ADR 0013, F-0336); a draft
+                    otherwise needs no line (F-0099). *@
+                    @if (ViewUrl is not null)
+                    {
+                        <p class="help status-help" data-status="draft">@T["StatusHelpDraftLive"]</p>
+                    }
                     <p class="help status-help" data-status="published">@(ViewUrl is { } live ? T["StatusHelpLive", live] : T["StatusHelpPublish"])</p>
                     <p class="help status-help" data-status="scheduled">@T["StatusHelpScheduled"]</p>
                     <p class="help status-help" data-status="archived">@T["StatusHelpArchived"]</p>
@@ -436,7 +442,7 @@
     [SupplyParameterFromTempData(Name = "created")]
     public string? Created { get; set; }
 
-    /// <summary>Gets or sets whether the last save published pending changes (ADR 0013).</summary>
+    /// <summary>Gets or sets whether the last save put the item or its changes on the site (ADR 0013, F-0336).</summary>
     [SupplyParameterFromTempData(Name = "published")]
     public string? Published { get; set; }
 
@@ -711,8 +717,10 @@
 
                 // The same actions as over MCP, without its prefix (F-0077): who created, saved,
                 // published, scheduled, unpublished, archived or restored what.
+                // Published: a draft (or a new item) saved as published, or a public item's changes
+                // put on the site, by Save and publish or with the ones that waited (ADR 0013, F-0336).
                 Created = isNew ? "1" : null;
-                Published = stored is { Pending: true } && !saved.Pending ? "1" : null;
+                Published = draft.Status == ContentStatus.Published && !saved.Pending ? "1" : null;
                 await SavedAsync(AuditAction(isNew, stored, draft, saved), saved.Path, $"/admin/edit?path={Uri.EscapeDataString(saved.Path)}");
                 return false;
             case ContentConflict { PublicChanged: true }:

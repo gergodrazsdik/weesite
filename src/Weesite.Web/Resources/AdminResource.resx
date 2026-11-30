@@ -304,6 +304,9 @@
   <data name="StatusHelpPublish" xml:space="preserve">
     <value>Goes on the site when you save.</value>
   </data>
+  <data name="StatusHelpDraftLive" xml:space="preserve">
+    <value>Save takes it off the site at once; only editors see it until it's published again.</value>
+  </data>
   <data name="StatusHelpScheduled" xml:space="preserve">
     <value>Goes public at the time below; until then only editors see it.</value>
   </data>
@@ -1016,7 +1019,7 @@
     <value>Archived</value>
   </data>
   <data name="StatusHelpArchived" xml:space="preserve">
-    <value>Off the site: its address answers "removed" (410), and it's in no list, feed, search or sitemap. Choose Draft to bring it back.</value>
+    <value>Save takes it off the site at once: its address then answers "removed" (410), and it's in no list, feed, search or sitemap. Choose Draft to bring it back.</value>
   </data>
   <data name="TabArchived" xml:space="preserve">
     <value>Archived</value>
