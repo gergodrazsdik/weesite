@@ -8,7 +8,7 @@ name: infra-apply
 # the GitHub environment applies that saved plan with the environment's
 # apply identity. prod waits for its reviewer, who sees the prod plan
 # summary first. Runs only when infrastructure files changed since the last
-# successful run (or by hand).
+# successful run that compared (scripts/last-applied.sh), or by hand.
 
 on:
   push:
@@ -22,9 +22,11 @@ defaults:
   run:
     shell: bash
 
-# One apply at a time, never cancelled halfway.
+# One apply at a time, never cancelled halfway. Per ref, since only the default branch plans
+# or applies: a no-op run on another branch (upstream's stable, which `just release` moves)
+# can't take the place of a run waiting on the default branch (F-0314).
 concurrency:
-  group: infra-apply
+  group: infra-apply-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -48,7 +50,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      actions: read # the last successful run (scripts/last-applied.sh)
+      actions: read # the last successful run and its jobs (scripts/last-applied.sh)
       contents: read
     outputs:
       changed: ${{ steps.changes.outputs.changed }}
@@ -57,29 +59,41 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Look for infrastructure changes
-        id: changes
+      # Two steps, so a run that compared nothing says so: scripts/last-applied.sh takes a run
+      # as the baseline only if its "Look for infrastructure changes" step ran (F-0314). Keep
+      # that step's name, and the job's.
+      - name: Check that this branch applies
+        id: applies
         env:
-          EVENT: ${{ github.event_name }}
-          HEAD_SHA: ${{ github.sha }}
           BOOTSTRAPPED: ${{ vars.TF_STATE_STORAGE_ACCOUNT != '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$BOOTSTRAPPED" != true ]; then
             echo "No TF_STATE_* repository variables: this repository has no bootstrap yet (docs/deploy.md), so nothing to apply." >> "$GITHUB_STEP_SUMMARY"
-            echo "changed=false" | tee -a "$GITHUB_OUTPUT"
+            echo "applies=false" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
-          # The environments take only the default branch, which the event doesn't always name (T-0183).
+          # The environments take only the default branch, which the event doesn't always name
+          # (T-0183). The full ref, so a tag named like the branch doesn't pass.
           default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
-          if [ "$GITHUB_REF_NAME" != "$default" ]; then
-            echo "$GITHUB_REF_NAME isn't the default branch ($default): only that one applies." >> "$GITHUB_STEP_SUMMARY"
-            echo "changed=false" | tee -a "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != "refs/heads/$default" ]; then
+            echo "$GITHUB_REF isn't the default branch ($default): only that one applies." >> "$GITHUB_STEP_SUMMARY"
+            echo "applies=false" | tee -a "$GITHUB_OUTPUT"
             exit 0
           fi
-          # A push compares with the last successful run, not the push's own
-          # base: runs for earlier pushes may have been cancelled (F-0048).
-          # By hand (workflow_dispatch), or with no earlier success, everything.
+          echo "applies=true" | tee -a "$GITHUB_OUTPUT"
+      - name: Look for infrastructure changes
+        id: changes
+        if: steps.applies.outputs.applies == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A push compares with the last successful run that compared, not
+          # the push's own base: runs for earlier pushes may have been
+          # cancelled (F-0048). By hand (workflow_dispatch), or with no
+          # earlier such run, everything.
           base=""
           if [ "$EVENT" = push ]; then
             base=$(scripts/last-applied.sh "$HEAD_SHA")
