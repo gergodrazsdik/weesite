@@ -34,13 +34,12 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
 
     // The library's languages and the blocks highlighted, shared by every highlighter: its
     // syntaxes load once per process and never change while the app runs.
-    private static readonly Lazy<Shared> State = new(() => new Shared(() => NativeHighlighter.IsAvailable ? NativeHighlighter.Languages() : []));
+    private static readonly Lazy<Shared> Default = new(() => new Shared(() => NativeHighlighter.IsAvailable ? NativeHighlighter.Languages() : []));
 
     // Fence names that ask for plain code on purpose: no syntax, and nothing to warn about.
     private static readonly FrozenSet<string> PlainNames = FrozenSet.Create(StringComparer.OrdinalIgnoreCase, "text", "plaintext", "plain", "txt");
 
     private readonly TimeSpan _lineTimeLimit = lineTimeLimit ?? DefaultLineTimeLimit;
-    private readonly Shared _shared = State.Value;
 
     /// <summary>Gets a value indicating whether the native highlighter is there; without it, code renders plain.</summary>
     public static bool IsAvailable => NativeHighlighter.IsAvailable;
@@ -49,13 +48,16 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
     /// Gets why the library, though it loaded, couldn't list its languages, or null. Every block
     /// then renders plain, as without the library (F-0271).
     /// </summary>
-    public static string? LanguagesFailure => State.Value.Failure;
+    public static string? LanguagesFailure => Default.Value.Failure;
 
     /// <summary>Gets or sets the call into the library: tests stand in a failing one.</summary>
     internal Func<string, string, TimeSpan, int, NativeHighlight?> Native { get; init; } = NativeHighlighter.Highlight;
 
+    /// <summary>Gets or sets the languages and the blocks highlighted: the library's; tests stand in their own.</summary>
+    internal Shared State { get; init; } = Default.Value;
+
     /// <summary>Gets the languages with a syntax, by name, each with the fence names that pick it.</summary>
-    public IReadOnlyList<CodeLanguage> Languages => _shared.Languages;
+    public IReadOnlyList<CodeLanguage> Languages => State.Languages;
 
     /// <summary>
     /// Loads the library and its syntaxes and highlights one line of shell in the background, so
@@ -78,7 +80,7 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
     /// <summary>Gets a value indicating whether a fence language has a syntax.</summary>
     /// <param name="language">The fence's language, such as <c>csharp</c> or <c>sh</c>.</param>
     /// <returns>Whether the code will be highlighted.</returns>
-    public bool Supports(string? language) => language is not null && _shared.Fences.ContainsKey(language);
+    public bool Supports(string? language) => language is not null && State.Fences.ContainsKey(language);
 
     /// <summary>Renders code as HTML: highlighted spans if the language is known, escaped text otherwise.</summary>
     /// <param name="code">The code.</param>
@@ -92,16 +94,17 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
     {
         ArgumentNullException.ThrowIfNull(code);
         budget ??= new HighlightBudget();
-        var shared = _shared;
+        var shared = State;
 
-        if (language is null || !shared.Fences.TryGetValue(language, out var name)
+        if (language is null || !shared.Fences.TryGetValue(language, out var syntax)
             || code.Length > MaxBlockLength || budget.Remaining <= TimeSpan.Zero)
         {
             return WebUtility.HtmlEncode(code);
         }
 
-        // The same block comes out the same: what was highlighted is kept (see below).
-        if (shared.Cache.Find(name, code) is { } cached)
+        // The same block comes out the same: what was highlighted is kept (see below), by the
+        // language the fence picks, not its name, which two syntaxes could share (F-0327).
+        if (shared.Cache.Find(syntax, code) is { } cached)
         {
             return cached;
         }
@@ -116,8 +119,8 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
             // The library failed on this block (it caught a panic): plain, as for no syntax. Kept
             // like that, so the same block doesn't fail and log again at every render (F-0271).
             var plain = WebUtility.HtmlEncode(code);
-            shared.Cache.Keep(name, code, plain);
-            LogBlockFailed(_logger, name, code.Length, ex.Message);
+            shared.Cache.Keep(syntax, code, plain);
+            LogBlockFailed(_logger, shared.Languages[syntax].Name, code.Length, ex.Message);
 
             return plain;
         }
@@ -136,7 +139,7 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
         // another render.
         if (result.Stop is not HighlightStop.OutOfTime || result.Spent >= _lineTimeLimit)
         {
-            shared.Cache.Keep(name, code, result.Html);
+            shared.Cache.Keep(syntax, code, result.Html);
         }
 
         return result.Html;
@@ -163,12 +166,13 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
                 Failure = ex.Message;
             }
 
-            var fences = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var language in Languages)
+            // Each language is one syntax of the library's: a fence name maps to its place in the list.
+            var fences = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var index = 0; index < Languages.Count; index++)
             {
-                foreach (var fence in language.FenceNames)
+                foreach (var fence in Languages[index].FenceNames)
                 {
-                    fences.TryAdd(fence, language.Name);
+                    fences.TryAdd(fence, index);
                 }
             }
 
@@ -181,10 +185,10 @@ public sealed partial class CodeHighlighter(TimeSpan? lineTimeLimit = null, ILog
         /// <summary>Gets why the languages couldn't be listed, or null.</summary>
         public string? Failure { get; }
 
-        /// <summary>Gets the fence names, mapped to the names of their languages.</summary>
-        public FrozenDictionary<string, string> Fences { get; }
+        /// <summary>Gets the fence names, mapped to their languages' places in <see cref="Languages"/>.</summary>
+        public FrozenDictionary<string, int> Fences { get; }
 
-        /// <summary>Gets the blocks highlighted before, by language and code.</summary>
+        /// <summary>Gets the blocks highlighted before, by language (its place in <see cref="Languages"/>) and code.</summary>
         public HighlightCache Cache { get; } = new();
     }
 }
@@ -214,7 +218,7 @@ public sealed class HighlightBudget(TimeSpan? total = null)
 }
 
 /// <summary>
-/// Highlighted blocks, by language and code, up to <see cref="MaxCharacters"/> in all; when full it
+/// Highlighted blocks, by language (its place in the list of languages) and code, up to <see cref="MaxCharacters"/> in all; when full it
 /// starts again, which costs one more render of each block, not correctness.
 /// </summary>
 internal sealed class HighlightCache
@@ -222,20 +226,20 @@ internal sealed class HighlightCache
     /// <summary>The most characters of code and HTML kept (about 16 MB).</summary>
     public const int MaxCharacters = 8_000_000;
 
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<(string Language, string Code), string> _blocks = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<(int Language, string Code), string> _blocks = new();
     private long _characters;
 
     /// <summary>Finds a block highlighted before.</summary>
-    /// <param name="language">The language's name.</param>
+    /// <param name="language">The language's place in the list.</param>
     /// <param name="code">The code.</param>
     /// <returns>Its HTML, or null.</returns>
-    public string? Find(string language, string code) => _blocks.GetValueOrDefault((language, code));
+    public string? Find(int language, string code) => _blocks.GetValueOrDefault((language, code));
 
     /// <summary>Keeps a highlighted block.</summary>
-    /// <param name="language">The language's name.</param>
+    /// <param name="language">The language's place in the list.</param>
     /// <param name="code">The code.</param>
     /// <param name="html">Its HTML.</param>
-    public void Keep(string language, string code, string html)
+    public void Keep(int language, string code, string html)
     {
         if (Interlocked.Add(ref _characters, code.Length + html.Length) > MaxCharacters)
         {
