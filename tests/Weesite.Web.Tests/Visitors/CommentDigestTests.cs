@@ -1,5 +1,6 @@
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 using Weesite.Content;
@@ -144,8 +145,9 @@ internal sealed partial class CommentTests
     public async Task A_digest_lost_halfway_is_finished_by_another_replica_and_the_lost_one_stops()
     {
         // F-0269: a replica that stalls mid-send (or is lost: the memory limit, F-0268) leaves the
-        // rest owed; the next minute another replica sends them, and if the first comes back it
-        // finds the state moved on and sends nothing more.
+        // rest owed; once it hasn't written the state for longer than a send may take (F-0316),
+        // another replica sends them, and if the first comes back it finds the state moved on and
+        // sends nothing more.
         var clock = new TestClock();
         await using var root = new SiteFactory();
         await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
@@ -162,7 +164,7 @@ internal sealed partial class CommentTests
         var stalled = lost.RunOnceAsync(CancellationToken.None);
         await lostMail.Holding.Task;
 
-        clock.Advance(DigestSender.Tick);
+        clock.Advance(DigestSender.TakeOver);
         var rest = await other.RunOnceAsync(CancellationToken.None);
         stall.SetException(new IOException("The connection was lost."));
         var lostSent = await stalled;
@@ -173,6 +175,87 @@ internal sealed partial class CommentTests
         await Assert.That(otherMail.Sent.Select(m => m.To)).IsEquivalentTo(["refused@example.com", "third@example.com"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(lostMail.Tried).DoesNotContain("third@example.com");
         await Assert.That((await other.States.GetAsync("comments", CancellationToken.None))!.Owed).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_replica_slow_in_the_middle_of_a_send_isnt_taken_over_and_nobody_gets_it_twice()
+    {
+        // F-0316: the next minute, another replica took over any state that still owed mails, also
+        // one whose replica was in the middle of a send that then succeeded: that recipient got
+        // the digest twice.
+        var clock = new TestClock();
+        await using var root = new SiteFactory();
+        await using var site = Site(root, clock: clock, more: b => b.UseSetting("Site:Admins", Moderators));
+        using var client = site.CreateClient();
+        await SendAsync(client, site, "Ada", "A comment to moderate.");
+        clock.Advance(DigestSender.Settle + TimeSpan.FromMinutes(1));
+
+        var slow = new TaskCompletionSource();
+        var slowMail = new ScriptedSender();
+        slowMail.Holds["refused@example.com"] = slow.Task;
+        var otherMail = new ScriptedSender();
+        using var busy = Digests(site, slowMail, clock);
+        using var other = Digests(site, otherMail, clock, busy.States);
+        var sending = busy.RunOnceAsync(CancellationToken.None);
+        await slowMail.Holding.Task;
+
+        clock.Advance(DigestSender.Tick);
+        var meanwhile = await other.RunOnceAsync(CancellationToken.None);
+        slow.SetResult();
+        var sent = await sending;
+        clock.Advance(DigestSender.Tick);
+        var after = await other.RunOnceAsync(CancellationToken.None);
+
+        await Assert.That(meanwhile).IsEqualTo(0);
+        await Assert.That(after).IsEqualTo(0);
+        await Assert.That(otherMail.Tried).IsEmpty();
+        await Assert.That(sent).IsEqualTo(3);
+        await Assert.That(slowMail.Sent.Select(m => m.To)).IsEquivalentTo(["first@example.com", "refused@example.com", "third@example.com"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        var state = (await busy.States.GetAsync("comments", CancellationToken.None))!;
+        await Assert.That(state.Owed).IsEmpty();
+        await Assert.That(state.SendingAt).IsNull();
+    }
+
+    [Test]
+    public async Task An_owed_recipient_the_rebuilt_digest_has_no_mail_for_is_dropped_not_given_up()
+    {
+        // F-0327: a recipient still owed whose mail was gone when the digest was built again (their
+        // comments moderated meanwhile) stayed owed, and was logged as a failure after the hour.
+        var clock = new TestClock();
+        await using var root = new SiteFactory();
+        using var log = new LogLines();
+        using var loggers = LoggerFactory.Create(b => b.AddProvider(log));
+        var digest = new FixedDigest { Mails = [Mail("first@example.com"), Mail("second@example.com")] };
+        var mail = new ScriptedSender { ["second@example.com"] = () => new IOException("The server didn't answer.") };
+        var states = new MemoryDigestStateStore();
+        using var sender = new DigestSender([digest], states, mail, root.Services.GetRequiredService<ContentCatalogProvider>(), clock, loggers.CreateLogger<DigestSender>());
+        var first = await sender.RunOnceAsync(CancellationToken.None);
+
+        digest.Mails = [Mail("first@example.com")];
+        clock.Advance(DigestSender.Tick);
+        var retried = await sender.RunOnceAsync(CancellationToken.None);
+        var owed = (await states.GetAsync(digest.Name, CancellationToken.None))!.Owed;
+        clock.Advance(DigestSender.Interval);
+        await sender.RunOnceAsync(CancellationToken.None);
+
+        await Assert.That(first).IsEqualTo(1);
+        await Assert.That(retried).IsEqualTo(0);
+        await Assert.That(owed).IsEmpty();
+        await Assert.That(mail.Tried.Count(to => to == "second@example.com")).IsEqualTo(1);
+        await Assert.That(log.Lines).DoesNotContain(l => l.Contains("still failed", StringComparison.Ordinal));
+    }
+
+    private static DigestMail Mail(string to) => new(to, "A digest", "Text", "<p>Text</p>");
+
+    /// <summary>A digest with the mails a test gives it, whatever the range.</summary>
+    private sealed class FixedDigest : IDigest
+    {
+        public string Name => "fixed";
+
+        public IReadOnlyList<DigestMail> Mails { get; set; } = [];
+
+        public Task<IReadOnlyList<DigestMail>> BuildAsync(DateTimeOffset after, DateTimeOffset until, CancellationToken cancellationToken) =>
+            Task.FromResult(Mails);
     }
 
     [Test]

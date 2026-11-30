@@ -79,6 +79,22 @@ internal abstract class DigestStateStoreContract
         await Assert.That(done!.Owed).IsEmpty();
         await Assert.That(done.Until).IsEqualTo(Now);
     }
+
+    [Test]
+    public async Task When_a_replica_sending_the_owed_mails_last_wrote_is_kept_until_it_says_it_s_done()
+    {
+        // F-0316: another replica takes the owed mails over only once the sending one is gone.
+        var store = await CreateAsync();
+        var sending = Now.AddSeconds(30);
+        await store.TrySetAsync("comments", new DigestState(Now, Now, null) { Owed = ["a@example.com"], OwedAfter = Now.AddHours(-1), SendingAt = sending }, CancellationToken.None);
+        var read = await store.GetAsync("comments", CancellationToken.None);
+        await store.TrySetAsync("comments", read! with { SendingAt = null }, CancellationToken.None);
+        var done = await store.GetAsync("comments", CancellationToken.None);
+
+        await Assert.That(read.SendingAt).IsEqualTo(sending);
+        await Assert.That(done!.SendingAt).IsNull();
+        await Assert.That(done.Owed).IsEquivalentTo(["a@example.com"]);
+    }
 }
 
 /// <summary>The digest state's cases against memory.</summary>

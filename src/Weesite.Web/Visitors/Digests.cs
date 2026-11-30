@@ -42,6 +42,12 @@ internal sealed record DigestState(DateTimeOffset Until, DateTimeOffset SentAt, 
 
     /// <summary>Gets where the range the owed mails cover starts; it ends at <see cref="Until"/>.</summary>
     public DateTimeOffset OwedAfter { get; init; }
+
+    /// <summary>
+    /// Gets when the replica sending the owed mails last wrote the state, or null when none is
+    /// sending them: so another replica takes them over only once that one is gone (F-0316).
+    /// </summary>
+    public DateTimeOffset? SendingAt { get; init; }
 }
 
 /// <summary>
@@ -119,6 +125,7 @@ internal sealed class TableDigestStateStore(TableServiceClient tables) : IDigest
             {
                 Owed = found.GetString("Owed") is { Length: > 0 } owed ? owed.Split('\n') : [],
                 OwedAfter = found.GetDateTimeOffset("OwedAfter") ?? DateTimeOffset.MinValue,
+                SendingAt = found.GetDateTimeOffset("SendingAt"),
             }
             : null;
     }
@@ -134,6 +141,11 @@ internal sealed class TableDigestStateStore(TableServiceClient tables) : IDigest
             // Addresses hold no line breaks.
             entity["Owed"] = string.Join('\n', state.Owed);
             entity["OwedAfter"] = state.OwedAfter.ToUniversalTime();
+        }
+
+        if (state.SendingAt is { } sending)
+        {
+            entity["SendingAt"] = sending.ToUniversalTime();
         }
 
         try
@@ -161,8 +173,10 @@ internal sealed class TableDigestStateStore(TableServiceClient tables) : IDigest
 /// doesn't accept, or one that can't be read) is logged and not sent again; when every send failed
 /// in a way that may pass, the state goes back and the next minute tries again; when some went,
 /// the state keeps them sent and the next minutes send only the ones still owed, until the next
-/// digest is due. Without SMTP, nothing is sent and the state stays, so what's waiting goes once
-/// mail is set up. Test scales to zero: a waiting digest goes when the app next wakes.
+/// digest is due. A replica stopped or lost halfway leaves the rest owed for another: at once when
+/// it stopped and said so, after <see cref="TakeOver"/> when it was lost, as it may still be in the
+/// middle of a send (F-0269, F-0316). Without SMTP, nothing is sent and the state stays, so what's
+/// waiting goes once mail is set up. Test scales to zero: a waiting digest goes when the app next wakes.
 /// </summary>
 /// <param name="digests">The digests.</param>
 /// <param name="states">Their state.</param>
@@ -193,6 +207,13 @@ internal sealed partial class DigestSender(
 
     /// <summary>How far back the first digest looks, when there's no state yet.</summary>
     public static readonly TimeSpan FirstLook = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// How long after a replica last wrote a digest's state, mid-send, another may take over the
+    /// mails it still owes: one send at most (the SMTP timeout) and a tick. Sooner, the first could
+    /// still be sending a mail the state owes, and that recipient would get it twice (F-0316).
+    /// </summary>
+    public static readonly TimeSpan TakeOver = SmtpEmailSender.Timeout + Tick;
 
     /// <summary>Looks at every digest once, and sends those that are due.</summary>
     /// <param name="cancellationToken">Stops it.</param>
@@ -284,8 +305,9 @@ internal sealed partial class DigestSender(
         }
 
         // Claimed, owing every recipient: another replica's write now fails, and it waits the hour.
-        // Should this replica stop or be lost halfway, the next minute sends the rest (F-0269).
-        var claim = new DigestState(until, now, state?.Version) { Owed = [.. mails.Select(m => m.To).Distinct(StringComparer.OrdinalIgnoreCase)], OwedAfter = after };
+        // Should this replica stop halfway, the next minute sends the rest; should it be lost, the
+        // first minute after TakeOver does (F-0269, F-0316).
+        var claim = new DigestState(until, now, state?.Version) { Owed = [.. mails.Select(m => m.To).Distinct(StringComparer.OrdinalIgnoreCase)], OwedAfter = after, SendingAt = now };
         if (await states.TrySetAsync(digest.Name, claim, cancellationToken) is not { } claimed)
         {
             return 0;
@@ -309,12 +331,20 @@ internal sealed partial class DigestSender(
         return sent;
     }
 
-    // Sends the mails a digest still owes, rebuilt for their range, to those recipients only. Each
-    // try claims the state first, so one replica sends them; they're tried until the next digest
-    // is due, and then given up, as that digest won't repeat them.
+    // Sends the mails a digest still owes, rebuilt for their range, to those recipients only. Not
+    // while another replica is sending them: one that wrote the state less than TakeOver ago may be
+    // in the middle of a send, which the state can't say yet (F-0316). Each try claims the state
+    // first, so one replica sends them; they're tried until the next digest is due, and then given
+    // up, as that digest won't repeat them. A recipient the rebuilt digest has no mail for any more
+    // (their comments moderated meanwhile, or no longer a moderator) is owed nothing.
     private async Task<int> SendOwedAsync(IDigest digest, DigestState state, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        if (await states.TrySetAsync(digest.Name, state, cancellationToken) is not { } claimed)
+        if (state.SendingAt is { } sending && now - sending < TakeOver)
+        {
+            return 0;
+        }
+
+        if (await states.TrySetAsync(digest.Name, state with { SendingAt = now }, cancellationToken) is not { } claimed)
         {
             return 0;
         }
@@ -322,13 +352,14 @@ internal sealed partial class DigestSender(
         if (now - state.SentAt >= Interval)
         {
             LogGaveUp(logger, digest.Name, state.Owed.Count);
-            await states.TrySetAsync(digest.Name, state with { Version = claimed, Owed = [] }, CancellationToken.None);
+            await states.TrySetAsync(digest.Name, state with { Version = claimed, Owed = [], SendingAt = null }, CancellationToken.None);
             return 0;
         }
 
         var owed = state.Owed.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var mails = (await digest.BuildAsync(state.OwedAfter, state.Until, cancellationToken)).Where(m => owed.Contains(m.To)).ToList();
-        var (sent, _, _) = await SendAllAsync(digest.Name, state with { Version = claimed }, mails, cancellationToken);
+        var still = state.Owed.Where(to => mails.Any(m => string.Equals(m.To, to, StringComparison.OrdinalIgnoreCase))).ToList();
+        var (sent, _, _) = await SendAllAsync(digest.Name, state with { Version = claimed, Owed = still, SendingAt = now }, mails, cancellationToken);
         if (sent > 0)
         {
             LogSent(logger, digest.Name, sent);
@@ -341,7 +372,9 @@ internal sealed partial class DigestSender(
     // the first (the claim stands for that one) it writes the state again, owing only those not
     // done yet (sent, or refused for good), and once more at the end: so a replica stopped or lost
     // halfway leaves only the rest owed (F-0269), and a write that fails means another replica took
-    // over the rest, so this one stops rather than send a mail twice. A recipient whose send failed
+    // over the rest, so this one stops rather than send a mail twice. Each of those writes says when
+    // (SendingAt), so no other replica takes over while this one may be sending; the last says none
+    // is, so the next minute, on any replica, may try what's still owed. A recipient whose send failed
     // in a way that may pass stays owed. Cancelled (shutting down), it stops, and what's left stays
     // owed for the next minute, on any replica. Returns how many went, how many the server refused
     // for good, and the state's version now, null once another replica took over.
@@ -351,16 +384,14 @@ internal sealed partial class DigestSender(
         var refused = 0;
         var owed = claimed.Owed.ToList();
         var version = claimed.Version;
-        var written = owed.Count;
         for (var i = 0; i < mails.Count && !cancellationToken.IsCancellationRequested; i++)
         {
             // Not stopped with the app: once a mail went, the state must say so.
-            if (i > 0 && (version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed] }, CancellationToken.None)) is null)
+            if (i > 0 && (version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed], SendingAt = time.GetUtcNow() }, CancellationToken.None)) is null)
             {
                 return (sent, refused, null);
             }
 
-            written = owed.Count;
             var mail = mails[i];
             try
             {
@@ -387,11 +418,8 @@ internal sealed partial class DigestSender(
             owed.RemoveAll(to => string.Equals(to, mail.To, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (owed.Count != written)
-        {
-            version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed] }, CancellationToken.None);
-        }
-
+        // Done here, whatever is still owed: the next minute needn't wait for TakeOver.
+        version = await states.TrySetAsync(name, claimed with { Version = version, Owed = [.. owed], SendingAt = null }, CancellationToken.None);
         return (sent, refused, version);
     }
 
