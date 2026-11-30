@@ -145,9 +145,14 @@ resource "azurerm_container_app" "web" {
       # memory, too much beside the native memory (the embedding model, the highlighter, the
       # runtime itself): prod's heap kept up to 270 MiB it no longer needed, and the container was
       # restarted at its memory limit every day or two. With a ceiling the GC collects before the
-      # container runs out. DOTNET_GCHeapHardLimit in var.app_settings replaces it.
+      # container runs out. DOTNET_GCHeapHardLimit or DOTNET_GCHeapHardLimitPercent in
+      # var.app_settings replaces it (any case; the runtime ignores the percentage beside a limit,
+      # F-0327), and so do their older COMPlus_ names, which the DOTNET_ one would override.
       dynamic "env" {
-        for_each = contains([for name in keys(var.app_settings) : lower(name)], "dotnet_gcheaphardlimit") ? [] : [local.web_size.gc_heap_limit]
+        for_each = length(setintersection(
+          [for name in keys(var.app_settings) : lower(name)],
+          ["dotnet_gcheaphardlimit", "dotnet_gcheaphardlimitpercent", "complus_gcheaphardlimit", "complus_gcheaphardlimitpercent"],
+        )) > 0 ? [] : [local.web_size.gc_heap_limit]
 
         content {
           name  = "DOTNET_GCHeapHardLimit"
