@@ -200,10 +200,62 @@ internal sealed class ImageTests
         });
         var renderer = new MarkdownRenderer(new CodeHighlighter());
 
-        var html = renderer.Render("![A photo](/media/abc123-photo.jpg)", index).Html;
+        var html = renderer.Render("![A view](/media/abc123-photo.jpg)\n\n![A photo](/media/abc123-photo.jpg)", index).Html;
 
-        await Assert.That(html).Contains("srcset=\"/media/abc123-photo-480w.webp 480w, /media/abc123-photo-960w.webp 960w, /media/abc123-photo.jpg 1200w\"");
+        await Assert.That(html).Contains("srcset=\"/media/abc123-photo-480w.webp 480w, /media/abc123-photo-960w.webp 960w, /media/abc123-photo.jpg 1200w\" sizes=\"(min-width: 44rem) 42rem, 100vw\"");
         await Assert.That(html).Contains("width=\"1200\" height=\"800\" alt=\"A photo\" loading=\"lazy\" decoding=\"async\"");
+    }
+
+    [Test]
+    public async Task The_first_image_of_each_document_loads_at_once_and_the_rest_lazily()
+    {
+        // F-0340: the first image is often the page's largest paint. Each render starts again,
+        // including one of the same text from the cache.
+        var index = new MediaIndex(new Dictionary<string, ImageInfo>
+        {
+            ["abc123-photo.jpg"] = new(1200, 800, [(480, "abc123-photo-480w.webp")]),
+            ["def456-plain.png"] = new(300, 200, []),
+        });
+        var renderer = new MarkdownRenderer(new CodeHighlighter());
+        const string Text = "Text.\n\n![First](/media/abc123-photo.jpg \"A caption\")\n\n![Second](/media/def456-plain.png){.left}\n\n![Third](/media/abc123-photo.jpg)\n";
+
+        var first = renderer.Render(Text, index).Html;
+        var other = renderer.Render("![Another first](/media/def456-plain.png)\n\n![Another second](/media/abc123-photo.jpg)", index).Html;
+        var again = renderer.Render(Text, index).Html;
+
+        await Assert.That(first).Contains("alt=\"First\" decoding=\"async\" />");
+        await Assert.That(first).Contains("alt=\"Second\" loading=\"lazy\" decoding=\"async\" />");
+        await Assert.That(first).Contains("alt=\"Third\" loading=\"lazy\" decoding=\"async\" />");
+        await Assert.That(other).Contains("alt=\"Another first\" decoding=\"async\" />");
+        await Assert.That(other).Contains("alt=\"Another second\" loading=\"lazy\" decoding=\"async\" />");
+        await Assert.That(again).IsEqualTo(first);
+    }
+
+    [Test]
+    public async Task An_unmeasured_image_counts_as_the_first()
+    {
+        // An SVG has no size in the index: Markdig writes it, without lazy loading, so the image
+        // after it is the second.
+        var index = new MediaIndex(
+            new Dictionary<string, ImageInfo> { ["abc123-photo.jpg"] = new(1200, 800, []) },
+            ["abc123-photo.jpg", "def456-diagram.svg"]);
+        var renderer = new MarkdownRenderer(new CodeHighlighter());
+
+        var html = renderer.Render("![A diagram](/media/def456-diagram.svg)\n\n![A photo](/media/abc123-photo.jpg)", index).Html;
+
+        await Assert.That(html).Contains("<img src=\"/media/def456-diagram.svg\" alt=\"A diagram\" />");
+        await Assert.That(html).Contains("alt=\"A photo\" loading=\"lazy\" decoding=\"async\" />");
+    }
+
+    [Test]
+    public async Task A_srcset_lists_the_variants_then_the_original()
+    {
+        var info = new ImageInfo(2400, 900, [(480, "abc123-banner-480w.webp"), (960, "abc123-banner-960w.webp"), (1600, "abc123-banner-1600w.webp")]);
+
+        var srcset = ResponsiveImage.SrcSet("/media/abc123-banner.jpg", info);
+
+        await Assert.That(srcset).IsEqualTo("/media/abc123-banner-480w.webp 480w, /media/abc123-banner-960w.webp 960w, /media/abc123-banner-1600w.webp 1600w, /media/abc123-banner.jpg 2400w");
+        await Assert.That(ResponsiveImage.SrcSet("/media/abc123-banner.jpg", info with { Variants = [] })).IsNull();
     }
 
     [Test]

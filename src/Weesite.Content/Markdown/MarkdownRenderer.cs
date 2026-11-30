@@ -420,7 +420,8 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 
     /// <summary>
     /// Writes images from <c>/media/</c> with their size, a <c>srcset</c> of the WebP variants,
-    /// lazy loading and async decoding; everything else as Markdig does.
+    /// lazy loading but for the document's first image, and async decoding; everything else as
+    /// Markdig does.
     /// </summary>
     private sealed class ResponsiveImageRenderer(MediaLookups media) : LinkInlineRenderer
     {
@@ -428,6 +429,8 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
 
         // The reading column is about 42rem wide (T-0036); narrower screens use the full width.
         private const string Sizes = "(min-width: 44rem) 42rem, 100vw";
+
+        private bool _imageWritten;
 
         protected override void Write(HtmlRenderer renderer, LinkInline link)
         {
@@ -467,6 +470,12 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
             if (!link.IsImage || link.Url is null || !link.Url.StartsWith(Prefix, StringComparison.Ordinal)
                 || media.Find(link.Url[Prefix.Length..]) is not { } info)
             {
+                // Markdig writes another image without lazy loading: it's the first one, if first.
+                if (link.IsImage)
+                {
+                    FirstImage();
+                }
+
                 base.Write(renderer, link);
                 return;
             }
@@ -477,22 +486,32 @@ public sealed partial class MarkdownRenderer(CodeHighlighter highlighter)
                 renderer.Write(" class=\"").WriteEscape(string.Join(' ', classes)).Write('"');
             }
 
-            if (info.Variants.Count > 0)
+            if (ResponsiveImage.Candidates(link.Url, info) is { Count: > 0 } candidates)
             {
                 renderer.Write(" srcset=\"");
-                foreach (var (width, name) in info.Variants)
+                for (var i = 0; i < candidates.Count; i++)
                 {
-                    renderer.WriteEscapeUrl(Prefix + name).Write(' ').Write(width.ToString(CultureInfo.InvariantCulture)).Write("w, ");
+                    renderer.Write(i > 0 ? ", " : "").WriteEscapeUrl(candidates[i].Address).Write(' ')
+                        .Write(candidates[i].Width.ToString(CultureInfo.InvariantCulture)).Write('w');
                 }
 
-                renderer.WriteEscapeUrl(link.Url).Write(' ').Write(info.Width.ToString(CultureInfo.InvariantCulture)).Write("w\"");
-                renderer.Write(" sizes=\"").Write(Sizes).Write('"');
+                renderer.Write("\" sizes=\"").Write(Sizes).Write('"');
             }
 
             renderer.Write(" width=\"").Write(info.Width.ToString(CultureInfo.InvariantCulture)).Write('"');
             renderer.Write(" height=\"").Write(info.Height.ToString(CultureInfo.InvariantCulture)).Write('"');
             renderer.Write(" alt=\"").WriteEscape(LinkPolicy.AltText(link)).Write('"');
-            renderer.Write(" loading=\"lazy\" decoding=\"async\" />");
+            renderer.Write(FirstImage() ? " decoding=\"async\" />" : " loading=\"lazy\" decoding=\"async\" />");
+        }
+
+        // Whether this is the document's first image, often the page's largest paint: it loads at
+        // once, the rest lazily (F-0340). A renderer writes one document, so a render's first image
+        // is its own, cached with its text.
+        private bool FirstImage()
+        {
+            var first = !_imageWritten;
+            _imageWritten = true;
+            return first;
         }
     }
 
