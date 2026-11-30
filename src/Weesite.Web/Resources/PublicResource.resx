@@ -739,4 +739,13 @@
   <data name="ContactFixFields" xml:space="preserve">
     <value>The message wasn't sent. Fix these and send it again:</value>
   </data>
+  <data name="BlogDescription" xml:space="preserve">
+    <value>All posts on {0}, newest first. Browse them by tag or follow them in a feed reader.</value>
+  </data>
+  <data name="TagsDescription" xml:space="preserve">
+    <value>The topics of the posts on {0}: every tag, with how many posts it has and a feed of its own.</value>
+  </data>
+  <data name="TagDescription" xml:space="preserve">
+    <value>Posts tagged #{0} on {1}, newest first, with a feed of their own for feed readers.</value>
+  </data>
 </root>

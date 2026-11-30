@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -141,18 +142,36 @@ internal sealed partial class SeoTests(SharedSite shared)
     }
 
     [Test]
-    public async Task A_tag_page_is_described_by_the_tags_description_or_the_tagline()
+    public async Task A_tag_page_is_described_by_the_tags_description_or_one_of_its_own()
     {
-        // T-0142: every tag page used to say the tagline.
+        // T-0142: every tag page used to say the tagline; F-0339: those without a description still did.
         using var client = shared.Factory.CreateClient();
-        var tagline = WebUtility.HtmlEncode(shared.Factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site.Tagline);
+        var site = WebUtility.HtmlEncode(shared.Factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site.Name);
 
         var described = await client.GetStringAsync(new Uri("/blog/tags/web", UriKind.Relative));
         var plain = await client.GetStringAsync(new Uri("/blog/tags/notes", UriKind.Relative));
 
         await Assert.That(described).Contains("<meta name=\"description\" content=\"web pages: markup, CSS and accessibility\" />");
         await Assert.That(described).Contains("<meta property=\"og:description\" content=\"web pages: markup, CSS and accessibility\" />");
-        await Assert.That(plain).Contains($"<meta name=\"description\" content=\"{tagline}\" />");
+        await Assert.That(plain).Contains($"<meta name=\"description\" content=\"Posts tagged #notes on {site}, newest first, with a feed of their own for feed readers.\" />");
+        await Assert.That(plain).Contains($"<meta property=\"og:description\" content=\"Posts tagged #notes on {site}, newest first, with a feed of their own for feed readers.\" />");
+    }
+
+    [Test]
+    [Arguments("/blog", "All posts on {0}, newest first. Browse them by tag or follow them in a feed reader.")]
+    [Arguments("/blog/tags", "The topics of the posts on {0}: every tag, with how many posts it has and a feed of its own.")]
+    public async Task The_blog_and_tags_index_have_descriptions_of_their_own(string path, string description)
+    {
+        // F-0339: both used to say the site's tagline, as the home page does.
+        using var client = shared.Factory.CreateClient();
+        var site = shared.Factory.Services.GetRequiredService<ContentCatalogProvider>().Current.Site;
+        var expected = WebUtility.HtmlEncode(string.Format(CultureInfo.InvariantCulture, description, site.Name));
+
+        var html = await client.GetStringAsync(new Uri(path, UriKind.Relative));
+
+        await Assert.That(html).Contains($"<meta name=\"description\" content=\"{expected}\" />");
+        await Assert.That(html).Contains($"<meta property=\"og:description\" content=\"{expected}\" />");
+        await Assert.That(html).DoesNotContain($"<meta name=\"description\" content=\"{WebUtility.HtmlEncode(site.Tagline)}\" />");
     }
 
     [Test]

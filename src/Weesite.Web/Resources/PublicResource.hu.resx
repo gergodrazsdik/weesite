@@ -739,4 +739,13 @@
   <data name="ContactFixFields" xml:space="preserve">
     <value>Az üzenet még nincs elküldve. Javítsd ezeket, és küldd el újra:</value>
   </data>
+  <data name="BlogDescription" xml:space="preserve">
+    <value>{0}: minden bejegyzés, a legújabbal kezdve. Címkék szerint is böngészhetők, és hírolvasóval is követhetők.</value>
+  </data>
+  <data name="TagsDescription" xml:space="preserve">
+    <value>{0}: a bejegyzések témái, minden címke a bejegyzései számával és saját hírcsatornával.</value>
+  </data>
+  <data name="TagDescription" xml:space="preserve">
+    <value>{1}: a #{0} címkéjű bejegyzések, a legújabbal kezdve. A címke hírolvasóval is követhető.</value>
+  </data>
 </root>

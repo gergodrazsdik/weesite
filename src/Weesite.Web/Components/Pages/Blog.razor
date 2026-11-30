@@ -3,7 +3,7 @@
 @inject IStringLocalizer<PublicResource> T
 
 <PageTitle>@T["Blog"] · @Content.Current.Site.Name</PageTitle>
-<PageMeta Title="@T["Blog"]" />
+<PageMeta Title="@T["Blog"]" Summary="@T["BlogDescription", Content.Current.Site.Name]" />
 
 <p class="kicker">@T["BlogKicker"]</p>
 <h1 class="page-title">@T["Blog"]</h1>

@@ -6,8 +6,9 @@
 @if (Posts is { } posts)
 {
     <PageTitle>@T["TaggedPosts", Name] · @Content.Current.Site.Name</PageTitle>
-    @* The tag's description, at most 160 characters, describes its page to search engines and link previews (T-0142). *@
-    <PageMeta Title="@T["TaggedPosts", Name]" Tag="@Name" Summary="@Content.Current.Site.DescriptionOf(Name)" />
+    @* The tag's description, at most 160 characters, describes its page to search engines and link
+    previews (T-0142); a tag without one gets a description of its own, not the site's tagline (F-0339). *@
+    <PageMeta Title="@T["TaggedPosts", Name]" Tag="@Name" Summary="@(Content.Current.Site.DescriptionOf(Name) ?? T["TagDescription", Name, Content.Current.Site.Name])" />
 
     <nav class="crumbs" aria-label="@T["Breadcrumbs"]"><a href="/blog">@T["CrumbBlog"]</a> / <a href="/blog/tags">@T["CrumbTags"]</a> / <span aria-current="page">@Name</span></nav>
     <h1 class="page-title">@T["PostsTaggedPrefix"] <span class="@($"tag big {TagColours.ClassOf(Content.Current.Site, Name)}".TrimEnd())">#@Name</span></h1>
