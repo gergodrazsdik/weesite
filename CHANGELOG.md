@@ -36,6 +36,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **Restoring one of a published item's unpublished saves made while its changes were scheduled no longer takes the item off the site.**
+- **An app without publishing, or set to ask first, no longer has its edits published at a time an editor set** for other changes: its save takes the time off the changes, and the app is told.
+- **Pending changes aren't left behind** when someone unpublishes, archives or schedules a published item from a version opened before the changes were saved (that's now a conflict to reload), and a new post or page no longer picks up changes left by a deleted item at the same address.
+- **Changes already published are no longer refused as "changed since"**, such as after a failed clean-up, and a failed clean-up after publishing no longer shows as an error. Pending changes imported from a backup are checked against the published version when they're published, and the scheduled publishing no longer records changes it didn't publish.
+- **Saving a published item's text back over its pending changes says the changes were discarded**, not "Saved and published", and the audit log records it so. Scheduling changes on an item whose own publish time has just come says why it can't yet.
+- **A malformed SMTP setting no longer stops the site:** mail counts as not set up and the log says why, once; `just smtp` refuses such values.
+- **With two or more replicas, a comment or message digest no longer goes to someone twice** when a replica is slow in the middle of a send.
+- **While the Key Vault secrets load, a signed-in editor's public pages no longer wait or answer 500**: they show as to a visitor until then.
+- **A preview link's token no longer appears in the logs**, and repeated Key Vault load failures are logged as a count with the first and last few, not one line each.
+- **Uploads through the MCP files extension** no longer let parallel uploads to one target use up a replica's memory, and after a lost answer a retried confirmed publish or upload no longer says "Nothing changed": it says the change may have happened and how to check.
+- **A fork that switches to `stable` no longer skips infrastructure changes:** `infra-apply` counts a run as applied only if it compared the commits, and a run on another branch no longer holds up one on the default branch. The workflows' default-branch checks compare the whole ref.
+- **`DOTNET_GCHeapHardLimitPercent` in `APP_SETTINGS_*` takes effect:** the default heap limit is left out beside it.
+- **The container image carries the licence and the third-party notices** (`/app/licenses/`), the code highlighter's syntaxes, grammars, syntect and Oniguruma included.
+- **A double click on "Delete for good" or Save on your own comment** no longer sends it twice or shows your comments twice; approving a waiting comment on a post closed since no longer gives it a Reply button.
+- **Texts filled in by the scripts** no longer fill a placeholder that a value contains, such as a commenter named `{1}`.
+- **`/admin/comments` no longer answers 500** when the count in its address isn't a number.
+- **One "JavaScript" in the code languages list:** bat's older syntax for `.htc` is listed as "HTML Component", and the same code under two fences no longer shares highlighted output.
 - **Only posts and pages load as items.** Any other Markdown file in the `content` container, such as a stray `notes/todo.md` or `README.md`, loaded as an item, showed on the site and went into backups. Now only files under `posts/` and `pages/` do. A site loaded from a folder (`Content:Path`) also loads `.MD` files, as one in Blob Storage did.
 - **A commenter's name with a `$` sequence in it**, such as `$&`, shows as written in the comments' reply, quote and "commenting as" texts.
 - **The Audit log names every app action.** An app's edits through `edit_item`, its tag changes, the preview links it made and the answers to "ask before publishing" showed as their codes made into words, such as "Publish not asked (through an app)". They now read "Edited", "Changed an item's tags", "Made a preview link", "Confirmed publishing", "Declined publishing" and "Couldn't ask before publishing".
@@ -59,6 +76,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- **An app allowed only drafts and edits can no longer change what visitors see by replacing an image or file that a public post or page uses**: that needs an app allowed to publish, which asks first when you chose so. Files only drafts use can still be replaced.
 - **No telemetry to Microsoft from the search model.** ONNX Runtime, which runs the embedding model, sends usage data to Microsoft by default in its official builds, on Linux too: each time the app or the re-index job started, it uploaded an event with a device ID, the operating system, the CPU, the memory and the process name, and where it could, kept the device ID and a queue of events in `~/.cache/Microsoft/DeveloperTools/.onnxruntime/`. The app now turns this off before it loads the model, and the image sets `ORT_DISABLE_TELEMETRY=1`. No visitor data was in these events. Nothing to do on an upgrade; on a machine where you ran Weesite before, you can delete that folder.
 
 ## [1.1.0] - 2026-11-24
