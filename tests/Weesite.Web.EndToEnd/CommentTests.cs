@@ -335,6 +335,32 @@ internal sealed class CommentTests(CommentSite site) : PageTest
     }
 
     [Test]
+    public async Task A_comment_approved_once_the_post_is_closed_gets_no_reply()
+    {
+        // F-0327: the page shows the comments, but the server now says the post takes no more (it
+        // closed since the page was made): approving a waiting comment gave it Reply, with no form
+        // to reply in.
+        var now = DateTimeOffset.UtcNow;
+        await site.Store.SaveAsync(new Comment(Comment.NewId(now), "posts/encrypting-opentofu-state-with-key-vault.md", "Late Writer", "Sent before the post closed.", null, CommentStatus.Pending, now, null, null, "sample"), CancellationToken.None);
+
+        var context = await Browser.NewOwnContextAsync(new() { ExtraHTTPHeaders = new Dictionary<string, string> { ["X-Test-Role"] = "Admin" } });
+        await using (context)
+        {
+            var admin = await context.NewPageAsync();
+            await admin.RouteAsync("**/visitor/comments/form*", route => route.FulfillAsync(new() { Status = 200, ContentType = "application/json", Body = """{"open":false,"token":null}""" }));
+            await admin.OpenAsync(site.At("/blog/encrypting-opentofu-state-with-key-vault"));
+            var waiting = admin.Locator("ws-comments article.waiting").Filter(new() { HasText = "Sent before the post closed." });
+            await waiting.GetByRole(AriaRole.Button, new() { Name = "Approve" }).ClickAsync();
+
+            var published = admin.Locator(".comment-list article").Filter(new() { HasText = "Sent before the post closed." });
+            await Expect(admin.Locator("ws-comments [data-status]")).ToHaveTextAsync("Approved.");
+            await Expect(published).ToBeVisibleAsync();
+            await Expect(published.GetByRole(AriaRole.Button, new() { Name = "Remove" })).ToBeVisibleAsync();
+            await Expect(published.GetByRole(AriaRole.Button, new() { Name = "Reply to Late Writer" })).ToHaveCountAsync(0);
+        }
+    }
+
+    [Test]
     public async Task An_approved_comment_is_public_and_its_writer_can_still_change_it()
     {
         await Page.OpenAsync(site.At("/blog/walking-the-south-coast-of-crete"));

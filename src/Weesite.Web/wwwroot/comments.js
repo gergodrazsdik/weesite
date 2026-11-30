@@ -429,8 +429,12 @@ class WsComments extends HTMLElement {
   // only in part, cut between words, so the quote leaves room for the reply within the limit
   // (F-0250); the server doesn't count the links in quoted lines that the post's comments have.
   // Every published comment gets Reply, one's own too (U-22), first among its buttons. The header
-  // is in one language, its words and its date (U-16): the server chose it (CommentQuote).
+  // is in one language, its words and its date (U-16): the server chose it (CommentQuote). A post
+  // closed to comments has no form to reply in, so none, also for one a moderator approves (F-0327).
   replies() {
+    if (!this.open) {
+      return;
+    }
     const text = this.form.elements.namedItem("text");
     const lang = this.dataset.quoteLang || siteLang();
     for (const article of this.section.querySelectorAll("[data-comment-list] article[data-comment-id]:not(.deleted)")) {
