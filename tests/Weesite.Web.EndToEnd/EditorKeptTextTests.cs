@@ -201,6 +201,68 @@ internal sealed partial class EditorTests
     }
 
     [Test]
+    public async Task An_edit_typed_just_before_leaving_asks_and_is_kept_before_the_page_has_loaded()
+    {
+        // F-0329: the copy was written 800 ms after typing stopped, and nothing wrote it on leaving;
+        // and the leave check's baseline waited for the page's load, which a slow image holds up.
+        const string Key = "weesite:unsaved:editor-94f6dcc0f4cf:posts/hello-world.md";
+        var asked = new List<string>();
+        Page.Dialog += (_, dialog) =>
+        {
+            asked.Add(dialog.Type);
+            _ = dialog.AcceptAsync();
+        };
+
+        // The social card's image never comes, so the page never loads.
+        await Page.RouteAsync("**/og/**", _ => Task.CompletedTask);
+        await Page.OpenAsync(site.At("/admin/edit?path=posts%2Fhello-world.md"), new() { WaitUntil = WaitUntilState.DOMContentLoaded });
+        await Expect(Page.GetByRole(AriaRole.Toolbar, new() { Name = "Formatting" })).ToBeVisibleAsync();
+        await Assert.That(await Page.EvaluateAsync<string>("() => document.readyState")).IsNotEqualTo("complete");
+
+        var body = Page.GetByLabel("Text (Markdown)");
+        await body.PressAsync("Control+End");
+        await body.PressSequentiallyAsync(" Typed just before leaving.");
+        await Page.GetByRole(AriaRole.Link, new() { Name = "Posts" }).First.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
+        await Assert.That(asked).IsEquivalentTo(["beforeunload"]);
+        await Assert.That(await Page.EvaluateAsync<string?>($"() => localStorage.getItem('{Key}')")).Contains("Typed just before leaving.");
+
+        await Page.UnrouteAllAsync(new() { Behavior = UnrouteBehavior.IgnoreErrors });
+        await Page.OpenAsync(site.At("/admin/edit?path=posts%2Fhello-world.md"));
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Restore" }).ClickAsync();
+        await Expect(Page.GetByLabel("Text (Markdown)")).ToHaveValueAsync(new System.Text.RegularExpressions.Regex("Typed just before leaving\\.$"));
+    }
+
+    [Test]
+    public async Task A_save_that_changed_nothing_drops_the_kept_copy_and_new_edits_hide_saved()
+    {
+        // F-0330: text removed by hand within the 800 ms before saving was kept, and as the save
+        // changed nothing, the version stayed and the copy was offered back. F-0336: "Saved."
+        // stayed on screen beside new unsaved edits.
+        const string Key = "weesite:unsaved:editor-94f6dcc0f4cf:posts/notes-on-static-rendering.md";
+        await Page.OpenAsync(site.At("/admin/edit?path=posts%2Fnotes-on-static-rendering.md"));
+        var body = Page.GetByLabel("Text (Markdown)");
+        var text = await body.InputValueAsync();
+        await body.FillAsync(text + " Removed again.");
+        await Page.WaitForFunctionAsync($"() => (localStorage.getItem('{Key}') ?? '').includes('Removed again.')");
+
+        await body.FillAsync(text);
+        await body.PressAsync("Control+s");
+        var notice = Page.Locator(".notice[role=status][data-saved-notice]");
+        await Expect(notice).ToHaveTextAsync("Nothing had changed, so no new version was saved.");
+        await Page.WaitForFunctionAsync($"() => localStorage.getItem('{Key}') === null");
+
+        await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Notes, edited after saving");
+        await Expect(notice).ToBeHiddenAsync();
+        await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Notes on static rendering");
+        await Expect(notice).ToBeVisibleAsync();
+
+        await Page.OpenAsync(site.At("/admin/edit?path=posts%2Fnotes-on-static-rendering.md"));
+        await Expect(Page.GetByLabel("Text (Markdown)")).ToHaveValueAsync(text);
+        await Expect(Page.GetByRole(AriaRole.Button, new() { Name = "Restore" })).ToHaveCountAsync(0);
+    }
+
+    [Test]
     public async Task Leaving_with_unsaved_changes_asks_first_and_saving_doesnt()
     {
         // T-0109: the browser's "Leave site?" question, only when something changed.

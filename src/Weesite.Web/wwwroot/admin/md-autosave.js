@@ -4,17 +4,10 @@
 import { html, nothing, render } from "lit";
 import { readJson, remove, writeJson } from "../stored.js";
 import { fill } from "../texts.js";
+import { debounce, dropAfterSave } from "./md-kept.js";
 
 // The title, summary and tags are kept with the text (F-0091 L20).
 const KEPT_FIELDS = ["Form.Title", "Form.Summary", "Form.Tags"];
-
-const debounce = (fn, ms) => {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => fn(...args), ms);
-  };
-};
 
 // A time as the admin shows the others (saved at, versions; F-0050): in the site's time zone and
 // clock from the form's data-time-zone and data-clock (T-0157), such as 2026-11-10 17:33, or
@@ -80,10 +73,11 @@ export class MdAutosave {
     if (!this.key) {
       return;
     }
-    // Just saved: what was kept before the save is what was saved. What was kept since, at the
-    // new version, stays: a reload of this address mustn't lose it (F-0110).
+    // Just saved, unchanged saves included: what was kept before the save is what was saved
+    // (F-0330). What was kept since, at the new version, stays: a reload of this address mustn't
+    // lose it (F-0110).
     const etag = this.version?.value ?? "";
-    if (this.editor.hasAttribute("saved") && readJson(this.key)?.etag !== etag) {
+    if (this.editor.hasAttribute("saved") && dropAfterSave(readJson(this.key), etag)) {
       remove(this.key);
     }
     // The first save of a new item: its text was kept under "new post" or "new page" until now,
@@ -102,7 +96,8 @@ export class MdAutosave {
     }
 
     // Nothing to keep when it's what the page loaded with, or only cleared text (F-0091 L21).
-    const save = debounce(() => {
+    // Submitted marks the copy as the one a save sent, which the page the save leads to drops.
+    const keep = (submitted = false) => {
       const now = this.snapshot();
       if (same(now, initial) || empty(now, initial)) {
         remove(this.key);
@@ -110,13 +105,31 @@ export class MdAutosave {
       } else {
         // The version the text is saved against: an earlier one once kept text is restored.
         const version = this.version?.value ?? etag;
-        this.markKept(writeJson(this.key, { ...now, etag: version, at: new Date().toISOString() }));
+        this.markKept(writeJson(this.key, { ...now, etag: version, at: new Date().toISOString(), ...(submitted ? { submitted } : {}) }));
       }
-    }, 800);
+    };
+    const save = debounce(keep, 800);
     this.form.addEventListener("input", (event) => {
       if (event.target === this.textarea || KEPT_FIELDS.includes(event.target.name)) {
         save();
       }
+    });
+    // Leaving, or the tab hidden (a phone may close it unseen), within the 800 ms: written at once,
+    // or an edit made just before is lost (F-0329).
+    window.addEventListener("pagehide", () => save.flush());
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        save.flush();
+      }
+    });
+    // The form's own submit, a save: the copy holds what it sends, marked so (F-0330). A dialog's
+    // form inside it (Insert a table) submits too, and the event bubbles up.
+    this.form.addEventListener("submit", (event) => {
+      if (event.target !== this.form) {
+        return;
+      }
+      save.cancel();
+      keep(true);
     });
   }
 

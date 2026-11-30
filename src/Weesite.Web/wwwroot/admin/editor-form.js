@@ -154,7 +154,7 @@ if (form) {
 
 // Leaving with unsaved changes asks first (T-0109): the browser's own "Leave site?" question, the
 // only kind a page can raise when it's closed or left. Changes are the form's fields against what
-// they held once the page had loaded; a page the server rendered with unsaved text (a preview, a
+// they held once the page's scripts had set it up; a page the server rendered with unsaved text (a preview, a
 // save that failed, an earlier version to restore) counts as changed from the start. Saving and
 // previewing submit the form, which doesn't ask.
 const editor = document.querySelector("form.editor");
@@ -182,6 +182,10 @@ if (editor) {
     if (note.textContent !== text) {
       note.textContent = text ?? "";
     }
+    // "Saved." is about the form as it was: with edits since, it's out of date (F-0336).
+    if (savedNotice instanceof HTMLElement) {
+      savedNotice.hidden = unsaved;
+    }
   };
   const showUnsavedSoon = () => {
     clearTimeout(noteTimer);
@@ -191,10 +195,27 @@ if (editor) {
   editor.addEventListener("change", showUnsavedSoon);
   // ws-md-editor says when it has kept a copy, or dropped it.
   editor.addEventListener("ws-kept", showUnsaved);
-  window.addEventListener("load", () => {
-    saved = fields();
-    showUnsaved();
-  });
+  // The baseline is the form once its scripts have set it up: the components defined and drawn,
+  // which may change fields (this script's date and slug already have). Not the page's load,
+  // which a slow image holds up: until then, leaving asked nothing, and text typed meanwhile
+  // became the baseline (F-0329).
+  // The page's load stays as a fallback, for a component that never comes.
+  const ready = () => {
+    if (saved === null) {
+      saved = fields();
+      showUnsaved();
+    }
+  };
+  const components = [...editor.querySelectorAll("*")].filter((element) => element.localName.startsWith("ws-"));
+  Promise.all(
+    components.map(async (element) => {
+      await customElements.whenDefined(element.localName);
+      await element.updateComplete;
+    }),
+  )
+    .catch(() => undefined)
+    .then(ready);
+  window.addEventListener("load", ready, { once: true });
   // Only the form's own submit: a dialog's form inside it (Insert a table) submits too, and the
   // event bubbles up, which once turned the question off for the rest of the visit (F-0114).
   // A second submit while the first is on its way (a double click, Ctrl+S twice) is dropped: it
