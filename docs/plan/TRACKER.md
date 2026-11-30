@@ -4,13 +4,14 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0240, F-0338, Q-0019, MT-0002.
+Next free IDs: T-0241, F-0338, Q-0019, MT-0002.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
 1. Release 1.2 (T-0237), in its subtasks' order: the manual tests, an SEO check, then the release
+1. After 1.2, first: DNS managed outside Weesite (T-0240)
 1. Tool updates as they come due (T-0182)
 1. Waiting: the runtime base image's rebuild (T-0133), Checkov's dependencies by 2026-12-14 (T-0132), and dynamic registration off in July 2027 (T-0134)
 
@@ -133,6 +134,11 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] F-0268 closed before the release (maintainer, 2026-11-30): prod's memory levels off without a restart, checked after 2026-11-30 15:46 UTC; if it still climbs, fixed first
   - [ ] Release 1.2: `just version 1.2.0`, then the maintainer's `just release`
   - [ ] After 1.2: archive this tracker as `docs/history/tracker-1.2.md`, start a fresh one, and move what's still open (as T-0179 did)
+- [ ] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. The current mode, Weesite's own Azure DNS zone, stays
+  - [ ] An ADR: where the zone lives, the records Weesite needs (the apex A, the `www` CNAME, the two `asuid` TXT), how they reach the zone's owner, and the first setup's order (Weesite, DNS, Weesite again)
+  - [ ] `infra/app`: a domain without a zone: no zone or records, the hostnames, certificates and bindings as before; the records it needs as an output and in the apply's job summary
+  - [ ] Moving an existing zone out without new name servers: `removed` blocks that keep the zone and its records, and `docs/deploy.md` on importing them elsewhere
+  - [ ] The maintainer's deployment moves its zone to its own DNS repository (outside this repository)
 
 ## Findings
 
