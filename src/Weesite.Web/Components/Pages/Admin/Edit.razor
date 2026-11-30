@@ -610,6 +610,10 @@
         {
             (Message, SavedNotice) = (Unchanged ? T["SavedUnchanged"] : opened.Pending ? T["SavedPending"] : JustPublished ? T["SavedAndPublished"] : T["SavedMessage"], true);
         }
+        else if (ChangesResult == "dropped")
+        {
+            (Message, SavedNotice) = (T["ChangesDroppedMessage"], true);
+        }
         else if (ChangesResult == "discarded")
         {
             (Message, SavedNotice) = (T["ChangesDiscardedMessage"], true);
@@ -626,9 +630,9 @@
         {
             (Message, SavedNotice) = (T["ChangesUnscheduledMessage"], true);
         }
-        else if (ChangesResult is "schedule-past" or "schedule-unreadable" or "schedule-changed")
+        else if (ChangesResult is "schedule-past" or "schedule-unreadable" or "schedule-due" or "schedule-changed")
         {
-            (Message, IsError) = (ChangesResult switch { "schedule-past" => T["SchedulePast"], "schedule-unreadable" => T["ScheduleUnreadable"], _ => T["ScheduleChanged"] }, true);
+            (Message, IsError) = (ChangesResult switch { "schedule-past" => T["SchedulePast"], "schedule-unreadable" => T["ScheduleUnreadable"], "schedule-due" => T["ScheduleDue"], _ => T["ScheduleChanged"] }, true);
         }
 
         return true;
@@ -674,6 +678,11 @@
         var mode = Action switch { "publish" => SaveMode.Publish, "publish-anyway" => SaveMode.PublishAnyway, _ => SaveMode.Pending };
         switch (await Editor.SaveAsync(isNew ? null : form.Path, draft, form.ETag, 1, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), mode, cancel))
         {
+            case ContentSaved { ChangesDropped: true } dropped:
+                // The public text saved back over the changes: they're discarded, not published (F-0320).
+                await Audit.WriteAsync(new AuditEntry(Time.GetUtcNow(), EditorClaims.Email(user), AuditActions.ChangesDiscarded, dropped.Path), CancellationToken.None);
+                Navigation.NavigateTo($"/admin/edit?path={Uri.EscapeDataString(dropped.Path)}&changes=dropped");
+                return false;
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174); the page says so.
                 await SavedAsync(AuditActions.ItemSaved, same.Path, $"/admin/edit?path={Uri.EscapeDataString(same.Path)}", SettingsSaveResult.Unchanged);
@@ -706,7 +715,8 @@
                 (Message, IsError, ErrorField) = (invalid.Message, true, invalid.Field);
                 return true;
             default:
-                return true;
+                // SaveOutcome is closed: a new case must be handled above, not reach here (F-0296).
+                throw new System.Diagnostics.UnreachableException($"An unknown save outcome for {form.Path ?? "a new item"}.");
         }
     }
 
@@ -743,14 +753,15 @@
         ["body"] = nameof(EditorForm.Body),
     };
 
-    // item-created, status-<new status> when the status changed, item-restored for an earlier
-    // version saved again, changes-saved for a public item's changes kept pending and
-    // changes-published for its pending changes made public (ADR 0013), otherwise item-saved.
+    // item-created; for a public item's changes kept pending, whatever status the form had (F-0320),
+    // changes-saved, or item-restored for an earlier version; status-<new status> when the status
+    // changed, item-restored for an earlier version saved again, changes-published for its pending
+    // changes made public (ADR 0013), otherwise item-saved.
     private string AuditAction(bool isNew, OpenedItem? stored, ContentDraft draft, ContentSaved saved) =>
         isNew ? AuditActions.ItemCreated
+        : saved.Pending ? Version is not null ? AuditActions.ItemRestored : AuditActions.ChangesSaved
         : stored is not null && stored.Draft.Status != draft.Status ? AuditActions.StatusPrefix + draft.Status.ToString().ToLowerInvariant()
         : Version is not null ? AuditActions.ItemRestored
-        : saved.Pending ? AuditActions.ChangesSaved
         : stored is { Pending: true } ? AuditActions.ChangesPublished
         : AuditActions.ItemSaved;
 

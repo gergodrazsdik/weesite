@@ -193,6 +193,56 @@ internal sealed class PendingChangesPageTests
         await Assert.That(audit.Select(e => e.Action)).Contains("changes-scheduled").And.Contains("changes-unscheduled");
     }
 
+    [Test]
+    [Arguments("save")]
+    [Arguments("publish")]
+    public async Task Saving_the_published_text_back_says_the_changes_were_discarded(string action)
+    {
+        // F-0320: not "Saved and published", and audited as discarded, not as published.
+        using var copy = new SiteCopy();
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn();
+        using var admin = Client(factory, EditorRole.Admin);
+        var page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Hello, pending")]);
+        page = await admin.GetStringAsync(new Uri(Hello, UriKind.Relative));
+
+        using var undone = await EditorPageTests.Post(admin, "/admin/edit", page, action, [.. EditorPageTests.Fields(page), ("Title", "Hello, world")]);
+        var edit = WebUtility.HtmlDecode(await admin.GetStringAsync(undone.Headers.Location));
+        var audit = await factory.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        await Assert.That(undone.Headers.Location?.OriginalString).EndsWith(Hello + "&changes=dropped");
+        await Assert.That(edit).Contains("the changes were discarded");
+        await Assert.That(edit).DoesNotContain("Saved and published.");
+        await Assert.That(edit).DoesNotContain("These changes aren't public yet");
+        await Assert.That(audit.Select(e => e.Action)).Contains("changes-discarded").And.DoesNotContain("changes-published");
+        await Assert.That(File.Exists(Path.Combine(copy.Root, "content", "pending", "posts", "hello-world.md"))).IsFalse();
+    }
+
+    [Test]
+    public async Task Scheduling_changes_on_an_item_due_but_not_saved_as_published_says_so()
+    {
+        // F-0327: the item's own time has come; the scheduled publishing hasn't saved it as published yet.
+        using var copy = new SiteCopy();
+        await File.WriteAllTextAsync(Path.Combine(copy.Root, "content", "posts", "due-now.md"), "---\ntitle: Due now\nslug: due-now\ndate: 2026-01-01\nstatus: scheduled\npublish_at: 2026-01-01T08:00:00Z\n---\n\nIts time has come.\n");
+        await using var site = new SiteFactory(copy.Root);
+        await using var factory = site.WithTestSignIn().WithWebHostBuilder(builder => builder.UseSetting("Content:ReloadSeconds", "0"));
+        using var admin = Client(factory, EditorRole.Admin);
+        const string Due = "/admin/edit?path=posts%2Fdue-now.md";
+        var page = await admin.GetStringAsync(new Uri(Due, UriKind.Relative));
+        using var pending = await EditorPageTests.Post(admin, "/admin/edit", page, "save", [.. EditorPageTests.Fields(page), ("Title", "Due now, changed")]);
+        page = await admin.GetStringAsync(new Uri(Due, UriKind.Relative));
+        var when = DateTimeOffset.UtcNow.AddDays(1).ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+        using var scheduled = await PostFormAsync(admin, "/admin/edit/schedule", page, ("path", "posts/due-now.md"), ("etag", DiscardETag(page)), ("at", when), ("action", "schedule"));
+        var edit = WebUtility.HtmlDecode(await admin.GetStringAsync(new Uri(scheduled.Headers.Location!.OriginalString, UriKind.Relative)));
+
+        await Assert.That(page).Contains("These changes aren&#x27;t public yet");
+        await Assert.That(scheduled.Headers.Location?.OriginalString).IsEqualTo(Due + "&changes=schedule-due");
+        await Assert.That(edit).Contains("the item's own publish time has just come");
+        await Assert.That(edit).DoesNotContain("saved, published or discarded meanwhile");
+    }
+
     // The pending copy's ETag, as the discard form carries it.
     private static string DiscardETag(string page) =>
         System.Text.RegularExpressions.Regex.Match(page, "<input type=\"hidden\" name=\"etag\" value=\"([^\"]*)\"", System.Text.RegularExpressions.RegexOptions.NonBacktracking).Groups[1].Value;

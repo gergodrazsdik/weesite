@@ -76,6 +76,13 @@ internal static class PendingChangesEndpoints
             }
 
             var back = "/admin/edit?path=" + Uri.EscapeDataString(item.SourcePath);
+            // Scheduled and due, the item is public, but only published changes can be scheduled:
+            // the scheduled publishing saves it as published within a minute (F-0327).
+            if (opened.Draft is { Status: ContentStatus.Scheduled, PublishAt: { } due } && due <= time.GetUtcNow())
+            {
+                return Results.Redirect(back + "&changes=schedule-due");
+            }
+
             DateTimeOffset? when = null;
             if (action != "clear")
             {

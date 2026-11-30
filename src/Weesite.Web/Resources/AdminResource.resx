@@ -2831,4 +2831,10 @@
   <data name="ScheduleChanged" xml:space="preserve">
     <value>Nothing was scheduled: the changes were saved, published or discarded meanwhile. The editor shows them as they are now.</value>
   </data>
+  <data name="ScheduleDue" xml:space="preserve">
+    <value>Nothing was scheduled yet: the item's own publish time has just come, and it's saved as published within a minute. Reload then and schedule the changes.</value>
+  </data>
+  <data name="ChangesDroppedMessage" xml:space="preserve">
+    <value>Saved: the text is the published version's again, so the changes were discarded. The editor shows the published version.</value>
+  </data>
 </root>
