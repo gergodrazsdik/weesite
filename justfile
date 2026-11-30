@@ -486,6 +486,10 @@ smtp env:
     echo
     read -r -p "Sender address (such as noreply@example.com): " from
     if [ -z "$host" ] || [ -z "$from" ]; then echo "the server and the sender address are needed" >&2; exit 2; fi
+    # What the app can't read it takes as mail not set up (SmtpSettings, F-0313): refuse it here.
+    if [ -n "$port" ] && ! { [[ "$port" =~ ^[0-9]{1,5}$ ]] && [ "$((10#$port))" -ge 1 ] && [ "$((10#$port))" -le 65535 ]; }; then echo "the port must be a number from 1 to 65535" >&2; exit 2; fi
+    case "${security:-StartTls}" in StartTls|SslOnConnect) ;; *) echo "the security must be StartTls or SslOnConnect, written so" >&2; exit 2 ;; esac
+    if ! [[ "$from" =~ ^[^[:space:]\<\>\"@,\;]+@[^[:space:]\<\>\"@,\;]+$ ]]; then echo "the sender must be a plain address, such as noreply@example.com, without a name" >&2; exit 2; fi
     # Through files, so the password never appears on a command line.
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT

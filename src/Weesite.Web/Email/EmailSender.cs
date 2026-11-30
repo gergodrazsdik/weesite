@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Mail;
 using MailKit;
 using MailKit.Security;
+using Microsoft.Extensions.Logging.Abstractions;
 using MimeKit;
 using MailKitSmtpClient = MailKit.Net.Smtp.SmtpClient;
 
@@ -175,12 +176,18 @@ internal static class EmailFailure
 /// SMTP when it's set up, otherwise none, as the settings are when it's used: in Azure they come
 /// with the Key Vault secrets, in the background (T-0192). A send waits for them; whether it's set
 /// up is read in the admin, which waits for them itself, or by a job after <see cref="WhenReadyAsync"/>.
+/// Settings it can't read (a port that isn't a number, a sender with a display name) are mail not
+/// set up, with an error in the log once per value: they mustn't stop the app (F-0313).
 /// </summary>
 /// <param name="configuration">The configuration.</param>
 /// <param name="secrets">What waits for the secrets.</param>
-internal sealed class ConfiguredEmailSender(IConfiguration configuration, SecretsGate secrets) : IEmailSender
+/// <param name="logger">The logger; none in tests that build it themselves.</param>
+internal sealed partial class ConfiguredEmailSender(IConfiguration configuration, SecretsGate secrets, ILogger<ConfiguredEmailSender>? logger = null) : IEmailSender
 {
-    private (SmtpSettings? Settings, IEmailSender Sender) _current = (null, new NoEmailSender());
+    private readonly ILogger _logger = logger ?? NullLogger<ConfiguredEmailSender>.Instance;
+
+    // One object, swapped whole, so a reader never sees one reading's settings with another's sender.
+    private Reading _current = new(null, null, new NoEmailSender());
 
     /// <inheritdoc />
     public bool IsConfigured => Current.IsConfigured;
@@ -200,17 +207,39 @@ internal sealed class ConfiguredEmailSender(IConfiguration configuration, Secret
     {
         get
         {
-            var settings = SmtpSettings.Read(configuration);
-            var current = _current;
-            if (current.Settings != settings)
+            SmtpSettings? settings = null;
+            string? problem = null;
+            try
             {
-                current = (settings, settings is null ? new NoEmailSender() : new SmtpEmailSender(settings));
-                _current = current;
+                settings = SmtpSettings.Read(configuration);
+            }
+            catch (InvalidOperationException e)
+            {
+                problem = e.Message;
             }
 
-            return current.Sender;
+            var current = Volatile.Read(ref _current);
+            if (current.Settings == settings && string.Equals(current.Problem, problem, StringComparison.Ordinal))
+            {
+                return current.Sender;
+            }
+
+            var next = new Reading(settings, problem, settings is null ? new NoEmailSender() : new SmtpEmailSender(settings));
+            if (Interlocked.CompareExchange(ref _current, next, current) == current && problem is not null)
+            {
+                // Once, by whoever saw the value first: it's read on every IsConfigured.
+                LogUnreadable(_logger, problem);
+            }
+
+            return next.Sender;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Mail isn't sent: the SMTP settings can't be read. {Problem} Correct them with just smtp and restart the app")]
+    private static partial void LogUnreadable(ILogger logger, string problem);
+
+    // The settings as read, or why they couldn't be, and the sender for them.
+    private sealed record Reading(SmtpSettings? Settings, string? Problem, IEmailSender Sender);
 }
 
 /// <summary>Registers the sender.</summary>

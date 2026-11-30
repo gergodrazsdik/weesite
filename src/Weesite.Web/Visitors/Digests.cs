@@ -238,7 +238,15 @@ internal sealed partial class DigestSender(
             using var timer = new PeriodicTimer(Tick, time);
             do
             {
-                await RunOnceAsync(stoppingToken);
+                try
+                {
+                    await RunOnceAsync(stoppingToken);
+                }
+                catch (Exception e) when (e is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+                {
+                    // Throwing out of here would stop the host, public site included (F-0313).
+                    LogTickFailed(logger, e);
+                }
             }
             while (await timer.WaitForNextTickAsync(stoppingToken));
         }
@@ -401,4 +409,7 @@ internal sealed partial class DigestSender(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Digest {Name}: building it failed; trying again in a minute")]
     private static partial void LogFailed(ILogger logger, string name, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The digests' look failed; trying again in a minute")]
+    private static partial void LogTickFailed(ILogger logger, Exception exception);
 }
