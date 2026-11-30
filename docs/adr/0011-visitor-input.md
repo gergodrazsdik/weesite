@@ -206,6 +206,10 @@ A bot pays the same on average either way, but the slowest visitors wait over tw
 
 **Consequences.** The server spends about 0.7 ms of a core on each answer it checks, after the signature, so only answers to its own challenges cost it that. Tests that solve many challenges set a small `ProofMaxNumber`. A site that set `Visitor:ProofMaxNumber` should lower it: each number now costs about as much as 5,000 hashes did. A page loaded before the upgrade keeps the SHA-256 solver, which finds no answer to the new challenges: its comments and reactions fail until it's reloaded, and its contact messages arrive marked unverified. Firefox, Safari and phones weren't measured; a phone may take several times as long.
 
+## Amendment (2026-11-30): a removed comment can be approved again
+
+From the UI test round for 1.2 (F-0333, Q-0017, answered by the maintainer 2026-11-30): removing a published comment isn't final. A removed comment is listed under the Comments page's Rejected tab, and a moderator of its post can approve it again there (or through MCP, `moderate_comment` with `approve`) until the clean-up clears its name and text, 30 days after its removal; it then takes its marker's place on the post, and its writer can edit and delete it again. Approving it is audited as an approval. Once its text is cleared, approving is refused and says why.
+
 ## More information
 
 - [ALTCHA](https://github.com/altcha-org/altcha) and its [server integration](https://altcha.org/docs/integration/server/)

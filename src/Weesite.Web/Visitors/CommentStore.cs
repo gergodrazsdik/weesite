@@ -27,7 +27,8 @@ internal enum CommentStatus
     /// <summary>
     /// Published, then rejected by a moderator: its place stays marked as removed by a moderator, as
     /// a deleted one's does. Its writer can no longer edit or delete it; its name and text go after
-    /// <see cref="CommentCleanUp.RejectedDays"/> days, and the marker stays (T-0180).
+    /// <see cref="CommentCleanUp.RejectedDays"/> days, and the marker stays (T-0180). Until then a
+    /// moderator can approve it again (Q-0017, F-0333).
     /// </summary>
     Removed,
 }

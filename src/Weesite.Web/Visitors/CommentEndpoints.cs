@@ -223,6 +223,7 @@ internal static class CommentEndpoints
                 ModerationOutcome.NothingWaiting => Results.Json(new CommentError("nothing-waiting", t["CommentErrorNothingWaiting"]), statusCode: StatusCodes.Status409Conflict),
                 ModerationOutcome.NotPublished => Results.Json(new CommentError("not-published", t["CommentErrorNotPublished"]), statusCode: StatusCodes.Status409Conflict),
                 ModerationOutcome.Changed => Results.Json(new CommentError("changed", t["CommentErrorChanged"]), statusCode: StatusCodes.Status409Conflict),
+                ModerationOutcome.TextCleared => Results.Json(new CommentError("text-cleared", t["CommentErrorTextCleared", CommentCleanUp.RejectedDays]), statusCode: StatusCodes.Status409Conflict),
                 _ => BadJson(t),
             };
         });

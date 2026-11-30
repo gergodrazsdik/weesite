@@ -480,6 +480,68 @@ internal sealed partial class CommentTests
     }
 
     [Test]
+    public async Task A_removed_comment_can_be_approved_again_until_its_text_is_cleared()
+    {
+        // F-0333, Q-0017: removing isn't final. The Rejected tab lists it with Approve, which puts
+        // it back on its post, until the clean-up clears its text; then approving says why it can't.
+        await using var root = new SiteFactory();
+        await using var site = Site(root);
+        using var client = site.CreateClient();
+        using var admin = AdminClient(site);
+
+        var (id, token) = await SendAsync(client, site, "Ada", "Something to restore");
+        var (later, _) = await SendAsync(client, site, "Bob", "A later one");
+        await Moderate(admin, "approve", id);
+        await Moderate(admin, "approve", later);
+        using var removed = await ModerateOn(admin, "approved", "remove", id);
+
+        var rejected = await admin.GetStringAsync(new Uri("/admin/comments?tab=rejected", UriKind.Relative));
+        await Assert.That(rejected).Contains("Removed ones are listed under Rejected and can be approved again until their text is cleared, after 30 days.");
+        await Assert.That(Card(rejected, id)).Contains("action=\"/admin/comments/approve\"");
+
+        using var approved = await ModerateOn(admin, "rejected", "approve", id);
+        var after = await admin.GetStringAsync(approved.Headers.Location);
+        var page = await client.GetStringAsync(new Uri($"/blog/{Post}", UriKind.Relative));
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(1, CancellationToken.None);
+        using var edit = await Edit(client, site, id, token, "Something restored, then edited");
+
+        await Assert.That(approved.Headers.Location?.ToString()).IsEqualTo("/admin/comments?tab=rejected&done=approved");
+        await Assert.That(after).Contains("<p class=\"notice success\" role=\"status\" data-focus>Approved: it&#x27;s on the post.</p>");
+        await Assert.That(page).Contains("data-text=\"Something to restore\"");
+        await Assert.That(page).DoesNotContain("<span class=\"comment-deleted\">");
+        await Assert.That(audit.Single().Action).IsEqualTo("comment-approved");
+        await Assert.That(audit.Single().Target).IsEqualTo($"{PostPath}#{id}");
+
+        // Back on the post, its writer can change it again.
+        await Assert.That(edit.StatusCode).IsEqualTo(HttpStatusCode.OK);
+
+        // Removed again, and cleared by the clean-up after its days: nothing left to approve.
+        await Moderate(admin, "approve", id);
+        using var again = await ModerateOn(admin, "approved", "remove", id);
+        var store = site.Services.GetRequiredService<ICommentStore>();
+        var clock = new TestClock();
+        clock.Advance(TimeSpan.FromDays(CommentCleanUp.RejectedDays + 1));
+        using (var cleanUp = new CommentCleanUp(store, clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<CommentCleanUp>.Instance))
+        {
+            await cleanUp.CleanUpAsync(CancellationToken.None);
+        }
+
+        var cleared = Stored(site).Single(c => c.Id == id);
+        var listed = await admin.GetStringAsync(new Uri("/admin/comments?tab=rejected", UriKind.Relative));
+        using var refused = await Moderate(admin, "approve", id, version: cleared.Stamp);
+        var said = await admin.GetStringAsync(refused.Headers.Location);
+        using var onThePost = await admin.PostAsJsonAsync(new Uri("/visitor/comments/moderation", UriKind.Relative), new { post = Post, id, decision = "approve", version = cleared.Stamp });
+
+        await Assert.That(cleared.Text).IsEmpty();
+        await Assert.That(Card(listed, id)).DoesNotContain("action=\"/admin/comments/approve\"");
+        await Assert.That(refused.Headers.Location?.ToString()).IsEqualTo("/admin/comments?tab=waiting&done=cleared");
+        await Assert.That(said).Contains("That removed comment&#x27;s text was cleared 30 days after its removal, so it can&#x27;t be approved again.");
+        await Assert.That(onThePost.StatusCode).IsEqualTo(HttpStatusCode.Conflict);
+        await Assert.That(await onThePost.Content.ReadAsStringAsync()).Contains("\"error\":\"text-cleared\"");
+        await Assert.That(Stored(site).Single(c => c.Id == id).Status).IsEqualTo(CommentStatus.Removed);
+    }
+
+    [Test]
     public async Task Two_comments_by_one_writer_have_buttons_and_tick_boxes_that_tell_them_apart()
     {
         // F-0334: each names the comment's writer and its time, as the list shows it.

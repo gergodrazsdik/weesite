@@ -673,6 +673,9 @@
   <data name="CommentErrorChanged" xml:space="preserve">
     <value>That comment changed since this page showed it, so nothing was done. Reload the page and look at it again.</value>
   </data>
+  <data name="CommentErrorTextCleared" xml:space="preserve">
+    <value>That comment's text was cleared {0} days after it was removed, so it can't be approved again.</value>
+  </data>
   <data name="CommentRemove" xml:space="preserve">
     <value>Remove</value>
   </data>

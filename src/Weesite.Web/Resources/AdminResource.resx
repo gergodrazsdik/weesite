@@ -2063,7 +2063,7 @@
     <value>The form goes; comments already approved stay.</value>
   </data>
   <data name="CommentsIntro" xml:space="preserve">
-    <value>Visitors' comments on posts. New ones and edits of published ones wait here until you approve or reject them. A rejected one can still be approved until it's deleted, after {0} days. Approved lists the published ones, newest first: admins can remove one there or on its post.</value>
+    <value>Visitors' comments on posts. New ones and edits of published ones wait here until you approve or reject them. A rejected one can still be approved until it's deleted, after {0} days. Approved lists the published ones, newest first: admins can remove one there or on its post. Removed ones are listed under Rejected and can be approved again until their text is cleared, after {0} days.</value>
   </data>
   <data name="CommentsOff" xml:space="preserve">
     <value>Comments are turned off: posts show neither the form nor the comments. Turn them on in</value>
@@ -2133,6 +2133,9 @@
   </data>
   <data name="CommentUnchanged" xml:space="preserve">
     <value>Nothing waited on that comment: it's unchanged.</value>
+  </data>
+  <data name="CommentTextCleared" xml:space="preserve">
+    <value>That removed comment's text was cleared {0} days after its removal, so it can't be approved again.</value>
   </data>
   <data name="CommentChanged" xml:space="preserve">
     <value>That comment changed since the page showed it, so nothing was done: its writer edited or deleted it, or another moderator decided first. Look at it again.</value>

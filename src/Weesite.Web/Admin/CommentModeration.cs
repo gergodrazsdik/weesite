@@ -107,6 +107,7 @@ internal static class CommentModeration
                 ModerationOutcome.Done => action switch { "approve" => "approved", "reject" => "rejected", "remove" => "removed", _ => "deleted" },
                 ModerationOutcome.NotFound => "gone",
                 ModerationOutcome.Changed => "changed",
+                ModerationOutcome.TextCleared => "cleared",
                 _ => "unchanged",
             };
             return Results.Redirect($"/admin/comments?tab={back}&done={done}");

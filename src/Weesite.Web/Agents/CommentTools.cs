@@ -120,7 +120,7 @@ internal sealed class CommentTools(CommentDesk desk, IHttpContextAccessor http)
     /// <param name="cancellationToken">Cancels it.</param>
     /// <returns>What happened.</returns>
     [McpServerTool(Name = "moderate_comment", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Decide on a comment from list_comments. approve: a waiting comment becomes public on its post, or a waiting edit replaces the public text. reject: a waiting comment stays off the site (deleted after 30 days), or a waiting edit is dropped and the public text stays; a published comment without an edit has nothing to reject. remove (admins only): a published comment is taken off its post, with any edit waiting; a marker saying a moderator removed it keeps its place where a later comment follows. Pass the comment's version from list_comments: approving needs it, so what's published is the text you read; with it, any decision is refused if the comment changed since (its writer edited or deleted it, or someone else decided): then list it again. Only for apps allowed to publish.")]
+    [Description("Decide on a comment from list_comments. approve: a waiting comment becomes public on its post, or a waiting edit replaces the public text; a rejected one, or a removed one until its text is cleared 30 days after its removal, is published again. reject: a waiting comment stays off the site (deleted after 30 days), or a waiting edit is dropped and the public text stays; a published comment without an edit has nothing to reject. remove (admins only): a published comment is taken off its post, with any edit waiting; a marker saying a moderator removed it keeps its place where a later comment follows. Pass the comment's version from list_comments: approving needs it, so what's published is the text you read; with it, any decision is refused if the comment changed since (its writer edited or deleted it, or someone else decided): then list it again. Only for apps allowed to publish.")]
     public async Task<string> ModerateCommentAsync(
         [Description("The post's path, from list_comments.")] string post,
         [Description("The comment's ID, from list_comments.")] string id,
@@ -165,6 +165,7 @@ internal sealed class CommentTools(CommentDesk desk, IHttpContextAccessor http)
         ModerationOutcome.Changed => throw new McpException("The comment changed since you read it (its writer edited or deleted it, or someone else decided first), so nothing was done: list it again with list_comments and decide on what's there now."),
         ModerationOutcome.AdminsOnly => throw new McpException("Only an admin can remove a published comment."),
         ModerationOutcome.NotPublished => throw new McpException("That comment isn't published, so there's nothing to remove: reject it if it waits."),
+        ModerationOutcome.TextCleared => throw new McpException($"That removed comment's name and text were cleared {CommentCleanUp.RejectedDays} days after its removal, so it can't be approved again."),
         _ => throw new McpException("Nothing waits on that comment: it's already approved without an edit, or rejected. To take a published comment off its post, an admin removes it (decision remove)."),
     };
 

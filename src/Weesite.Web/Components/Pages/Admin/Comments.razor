@@ -15,8 +15,9 @@ published text beside the edit; the published text stays until the edit is appro
 Reject send the version shown, so a comment its writer changed since is left alone (F-0209); Reject
 here rejects what waits, never a published text. The Approved tab lists the published comments,
 newest first and a page at a time, so it stays usable with hundreds; admins remove one from there
-or on its post (F-0210, U-49). A rejected comment can still be approved from the Rejected tab. Each
-comment's buttons and tick box name its writer and time, so two by one writer tell apart (F-0334). *@
+or on its post (F-0210, U-49). A rejected comment can still be approved from the Rejected tab, and so
+can a removed one until the clean-up clears its text (Q-0017, F-0333). Each comment's buttons and
+tick box name its writer and time, so two by one writer tell apart (F-0334). *@
 <div class="admin-head">
     <AdminTitle Text="@T["CommentsTitle"]">@T["CommentsIntro", CommentCleanUp.RejectedDays]</AdminTitle>
     <RefreshLink Href="@Paging.With($"/admin/comments?tab={Tab}", CurrentPage)" />
@@ -29,7 +30,7 @@ comment's buttons and tick box name its writer and time, so two by one writer te
 @if (Done is { } done && Notice(done) is { } notice)
 {
     @* Focused as the editor's notices are (FormNotice, U-31, F-0334): the page starts where it says what happened. *@
-    <FormNotice Message="@notice" IsError="@(done is "gone" or "unchanged" or "changed" or "bulk-none")" />
+    <FormNotice Message="@notice" IsError="@(done is "gone" or "unchanged" or "changed" or "cleared" or "bulk-none")" />
     @if (done.StartsWith("bulk-", StringComparison.Ordinal) && Left > 0)
     {
         <FormNotice Message="@T["CommentsBulkLeft", Left]" IsError="true" />
@@ -119,9 +120,10 @@ else
                     <p class="comment-text">@comment.Text</p>
                 }
                 <div class="form-actions">
-                    @if (comment.Waiting || comment.Status == CommentStatus.Rejected)
+                    @if (comment.Waiting || comment.Status == CommentStatus.Rejected || (comment.Status == CommentStatus.Removed && comment.Text.Length > 0))
                     {
-                        @* A rejected comment can be approved after all (U-49): it's published then. *@
+                        @* A rejected comment can be approved after all (U-49): it's published then. So can a
+                        removed one, back in its place on the post, until the clean-up clears its text (F-0333). *@
                         <form method="post" action="/admin/comments/approve">
                             <AntiforgeryToken />
                             <input type="hidden" name="post" value="@comment.Post" />
@@ -264,6 +266,7 @@ else
         "gone" => T["CommentGone"].Value,
         "unchanged" => T["CommentUnchanged"].Value,
         "changed" => T["CommentChanged"].Value,
+        "cleared" => T["CommentTextCleared", CommentCleanUp.RejectedDays].Value,
         "bulk-approved" => T["CommentsBulkApproved", Count].Value,
         "bulk-rejected" => T["CommentsBulkRejected", Count].Value,
         "bulk-none" => T["CommentsBulkNone"].Value,

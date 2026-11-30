@@ -673,6 +673,9 @@
   <data name="CommentErrorChanged" xml:space="preserve">
     <value>A hozzászólás megváltozott, mióta az oldal megjelenítette, ezért nem történt semmi. Töltsd újra az oldalt, és nézd meg újra.</value>
   </data>
+  <data name="CommentErrorTextCleared" xml:space="preserve">
+    <value>A hozzászólás szövege az eltávolítása után {0} nappal törlődött, ezért nem hagyható jóvá újra.</value>
+  </data>
   <data name="CommentRemove" xml:space="preserve">
     <value>Eltávolítás</value>
   </data>

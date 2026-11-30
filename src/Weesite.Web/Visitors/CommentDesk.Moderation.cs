@@ -30,6 +30,12 @@ internal enum ModerationOutcome
 
     /// <summary>There's nothing published to remove: it waits, or it's rejected, deleted or removed already.</summary>
     NotPublished,
+
+    /// <summary>
+    /// A removed comment whose name and text the clean-up cleared, <see cref="CommentCleanUp.RejectedDays"/>
+    /// days after its removal: there's nothing left to approve (F-0333).
+    /// </summary>
+    TextCleared,
 }
 
 // Moderation: what editors do with comments. Admins moderate every post's comments, authors
@@ -104,14 +110,25 @@ internal sealed partial class CommentDesk
     /// <param name="via">What the audit entry adds, such as the app that did it.</param>
     /// <param name="cancellationToken">Stops it.</param>
     /// <returns>What became of it.</returns>
-    public Task<ModerationOutcome> ApproveAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken) =>
-        ModerateAsync(user, post, id, AuditActions.CommentApproved, via, seen ?? "", c => c.Status switch
+    public async Task<ModerationOutcome> ApproveAsync(ClaimsPrincipal user, string post, string id, string? seen, string? via, CancellationToken cancellationToken)
+    {
+        var cleared = false;
+        var outcome = await ModerateAsync(user, post, id, AuditActions.CommentApproved, via, seen ?? "", c =>
         {
-            // A rejected one too, until the clean-up deletes it: a rejection can be taken back (U-49).
-            CommentStatus.Pending or CommentStatus.Rejected => c with { Status = CommentStatus.Approved },
-            CommentStatus.Approved when c.PendingText is { } edit => c with { Text = edit, PendingText = null, Revised = time.GetUtcNow() },
-            _ => null,
+            cleared = c.Status == CommentStatus.Removed && c.Text.Length == 0;
+            return c.Status switch
+            {
+                // A rejected one too, until the clean-up deletes it: a rejection can be taken back
+                // (U-49). A removed one too, until the clean-up clears its text (Q-0017, F-0333): it's
+                // back on its post, in its marker's place, and its writer can edit or delete it again.
+                CommentStatus.Pending or CommentStatus.Rejected => c with { Status = CommentStatus.Approved },
+                CommentStatus.Removed when c.Text.Length > 0 => c with { Status = CommentStatus.Approved },
+                CommentStatus.Approved when c.PendingText is { } edit => c with { Text = edit, PendingText = null, Revised = time.GetUtcNow() },
+                _ => null,
+            };
         }, cancellationToken);
+        return outcome == ModerationOutcome.NothingWaiting && cleared ? ModerationOutcome.TextCleared : outcome;
+    }
 
     /// <summary>
     /// Rejects a comment that waits, or the edit waiting beside a published one (the published text
