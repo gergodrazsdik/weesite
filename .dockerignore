@@ -10,6 +10,9 @@
 !src/Weesite.ServiceDefaults/**
 !src/Weesite.Web/**
 !scripts/minify.sh
+# The licence and notices, copied into the image's /app/licenses (F-0325).
+!LICENSE
+!NOTICE
 # The code highlighter, built in its own stage (ADR 0012).
 !native/highlight/**
 # A commented reference of every setting, for people, not for the app.

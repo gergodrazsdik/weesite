@@ -44,16 +44,19 @@ The code highlighter in native/highlight/ (ADR 0012) is built from crates
 fetched at build time, not stored in this repository, and linked into one
 library the container image includes:
 - syntect (https://github.com/trishume/syntect), Copyright (c) 2017
-  Tristan Hume, Keith Hall, Google Inc and other contributors, MIT License.
+  Tristan Hume, Keith Hall, Google Inc and other contributors, MIT License
+  (native/highlight/licenses/syntect/LICENSE).
 - two-face (https://codeberg.org/CosmicHarper/two-face), MIT or Apache
-  License 2.0, which embeds the Sublime syntaxes curated by the bat project
+  License 2.0 (native/highlight/licenses/two-face/LICENSE, the MIT text),
+  which embeds the Sublime syntaxes curated by the bat project
   (https://github.com/sharkdp/bat), each under its own licence. Their
   notices are in native/highlight/SYNTAX-LICENSES.md (generated with
   `cargo run --example syntax-licenses`).
 - Oniguruma (https://github.com/kkos/oniguruma), Copyright (c) 2002-2021
-  K.Kosako, BSD 2-Clause License, built from the C source bundled in
-  onig_sys, through the onig crate (https://github.com/rust-onig/rust-onig),
-  MIT License.
+  K.Kosako, BSD 2-Clause License (native/highlight/licenses/oniguruma/LICENSE,
+  its COPYING file), built from the C source bundled in onig_sys, through
+  the onig crate (https://github.com/rust-onig/rust-onig), MIT License
+  (native/highlight/licenses/onig/LICENSE).
 - Their dependencies, each under the MIT License, the Apache License 2.0,
   the Zlib License, the Unlicense or the Unicode License v3, as each crate
   states (native/highlight/Cargo.lock lists them).
@@ -80,6 +83,11 @@ grammars, each under its own licence (the LICENSE file in each folder):
   Foundation and Contributors, MIT License.
 - rego/: open-policy-agent/vscode-opa
   (https://github.com/open-policy-agent/vscode-opa), Apache License 2.0.
+
+The container image carries this file, LICENSE and the highlighter's
+notices above (SYNTAX-LICENSES.md, the licences in licenses/ and each
+grammar's LICENSE) in /app/licenses/, at the same paths as in this
+repository.
 
 The Google "G" and Microsoft logos in src/Weesite.Web/wwwroot/icons/
 (google.svg, microsoft.svg) are trademarks of Google LLC and Microsoft

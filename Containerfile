@@ -16,6 +16,11 @@ FROM --platform=linux/amd64 docker.io/library/rust:1.100.0-slim-trixie@sha256:60
 WORKDIR /src/native/highlight
 COPY native/highlight/ ./
 RUN RUSTUP_TOOLCHAIN="$RUST_VERSION" cargo build --release --locked --target-dir /out
+# The third-party notices the library needs (F-0325): its syntaxes' licences, the licence texts of
+# the crates it links (licenses/) and each added grammar's LICENSE, at their repository paths, so
+# NOTICE's paths hold under /app/licenses in the image.
+RUN mkdir -p /licenses/native/highlight \
+    && cp --parents SYNTAX-LICENSES.md licenses/*/LICENSE grammars/*/LICENSE /licenses/native/highlight/
 
 # Build: restore first (cached while only code changes), then publish.
 # The platform is pinned on purpose (x64 only, above), so DL3029 is ignored.
@@ -54,6 +59,9 @@ RUN dotnet publish src/Weesite.Web/Weesite.Web.csproj --no-restore --configurati
 FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled-extra@sha256:4f2b9809c1974acd91dc04777bf464808fb5d22a3455c6657a97847077878936
 WORKDIR /app
 COPY --from=build /app ./
+# Weesite's licence and notices, and the highlighter's third-party notices (F-0325).
+COPY LICENSE NOTICE ./licenses/
+COPY --from=highlighter /licenses/ ./licenses/
 # The embedding models (ADR 0003, ADR 0008): pinned to a Hugging Face commit and checked by SHA-256.
 # scripts/fetch-model.sh reads these lines (checksum, URL, destination on three lines), so the
 # tests use the same files. bge-small-en-v1.5 is the default; Search__EmbeddingModel picks
