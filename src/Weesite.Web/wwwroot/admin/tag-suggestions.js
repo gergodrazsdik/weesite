@@ -2,8 +2,9 @@
 // would do to each of its tags: the change, and which rows are ticked. The texts come from the
 // form's data attributes, written by the page from its resources. Without this script, "Show these
 // colours" does the same on the server.
+import { fill } from "../texts.js";
+
 const form = document.querySelector("form.tag-suggestions-form");
-const fill = (template, ...values) => values.reduce((text, value, i) => text.replace(`{${i}}`, value), template ?? "");
 
 if (form) {
   form.querySelector("[data-update]")?.setAttribute("hidden", "");

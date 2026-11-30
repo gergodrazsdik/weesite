@@ -15,8 +15,7 @@
 // attributes, written by the page from its resources (T-0222).
 import { LitElement, html, nothing } from "lit";
 import { live } from "lit/directives/live.js";
-
-const fill = (template, ...values) => values.reduce((text, value, index) => text.replace(`{${index}}`, () => value ?? ""), template ?? "");
+import { fill } from "../texts.js";
 
 // As the server takes tags: lowercase, composed, spaces as hyphens, without a # (F-0091 L1).
 const tagOf = (text) => text.trim().replace(/^#/u, "").normalize("NFC").toLowerCase().replace(/\s+/gu, "-");
