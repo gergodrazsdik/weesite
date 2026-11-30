@@ -69,7 +69,8 @@ internal sealed record EditorEdited(string Path, string Version, string Status, 
 /// <param name="NewTags">Those of them no other post or page carries: check they aren't misspellings of a tag in use.</param>
 /// <param name="Unchanged">True when it already had these tags: nothing was written.</param>
 /// <param name="PendingChanges">True when the item is public and the tags wait in its pending changes (ADR 0013).</param>
-internal sealed record EditorTagsSaved(string Path, string Version, IReadOnlyList<string> Tags, IReadOnlyList<string> NewTags, bool Unchanged, bool PendingChanges = false);
+/// <param name="Note">What pending changes mean, and when this save took their time off (Q-0014).</param>
+internal sealed record EditorTagsSaved(string Path, string Version, IReadOnlyList<string> Tags, IReadOnlyList<string> NewTags, bool Unchanged, bool PendingChanges = false, string? Note = null);
 
 /// <summary>A tag of the site's posts (T-0140).</summary>
 /// <param name="Name">The tag, exactly as posts carry it.</param>
@@ -334,7 +335,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The new version.</returns>
     [McpServerTool(Name = "update_item", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Replace a post's or page's front matter and text with a whole new file, saved only if nobody saved it since the version you read (get_item). Its kind, author and status stay as they are: use set_status to publish, schedule, unpublish or archive. On a public item (published, or scheduled and due) the changes wait (pendingChanges: true): visitors see the public version until publish_changes publishes them, and a changed slug keeps the old address as a redirect from then. An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status. For small changes, use edit_item: it replaces exact text without sending the whole file.")]
+    [Description("Replace a post's or page's front matter and text with a whole new file, saved only if nobody saved it since the version you read (get_item). Its kind, author and status stay as they are: use set_status to publish, schedule, unpublish or archive. On a public item (published, or scheduled and due) the changes wait (pendingChanges: true): visitors see the public version until publish_changes publishes them, and a changed slug keeps the old address as a redirect from then. If an editor scheduled the changes and this app may not publish, or must ask first, the save takes the time off (the note says so). An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status. For small changes, use edit_item: it replaces exact text without sending the whole file.")]
     public async Task<EditorSaved> UpdateItemAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version from get_item (or from your last save).")] string version,
@@ -353,7 +354,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The new version, whether the edits were rebased, and the lines that changed.</returns>
     [McpServerTool(Name = "edit_item", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Change part of a post or page without sending the whole file: each edit replaces an old_text with a new_text in the file as get_item returns it (front matter included), in order, each in the text the edits before it left. Every old_text must appear exactly once, spaces and line breaks included: give enough of the text around it. If one doesn't apply, nothing is saved and the error says which edit and why. 1 to 50 edits. Saved at the version you read; if someone saved the item since, the edits are applied to their version when every old_text still matches once (rebased: true), and refused otherwise. Its kind, author and status stay as they are, as with update_item: use set_status to change the status. On a public item the edits wait in its pending changes until publish_changes publishes them (pendingChanges: true). Returns the new version and the lines that changed (diff). An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status.")]
+    [Description("Change part of a post or page without sending the whole file: each edit replaces an old_text with a new_text in the file as get_item returns it (front matter included), in order, each in the text the edits before it left. Every old_text must appear exactly once, spaces and line breaks included: give enough of the text around it. If one doesn't apply, nothing is saved and the error says which edit and why. 1 to 50 edits. Saved at the version you read; if someone saved the item since, the edits are applied to their version when every old_text still matches once (rebased: true), and refused otherwise. Its kind, author and status stay as they are, as with update_item: use set_status to change the status. On a public item the edits wait in its pending changes until publish_changes publishes them (pendingChanges: true). If an editor scheduled the changes and this app may not publish, or must ask first, the save takes the time off (the note says so). Returns the new version and the lines that changed (diff). An app allowed drafts only can change drafts only; one allowed edits can change any item, keeping its status.")]
     public async Task<EditorEdited> EditItemAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version from get_item (or from your last save).")] string version,
@@ -464,7 +465,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the save.</param>
     /// <returns>The tags now and the new version.</returns>
     [McpServerTool(Name = "set_tags", ReadOnly = false, Destructive = true, Idempotent = true, OpenWorld = false)]
-    [Description("Add tags to a post or page and remove others, without sending the file again: the title, text and every other field stay as they are. Applied to the current version, so it needs no get_item and no version, and keeps a tag someone else added meanwhile. Tags are lowercase slugs (a leading # is dropped); reuse the ones list_tags gives, and an item has at most 20. Removing a tag the item doesn't have changes nothing. Returns the item's tags now, and newTags: those no other item carries, to check for typos. On a public item the tags wait in its pending changes until publish_changes publishes them (pendingChanges: true). An app allowed drafts only can change drafts only.")]
+    [Description("Add tags to a post or page and remove others, without sending the file again: the title, text and every other field stay as they are. Applied to the current version, so it needs no get_item and no version, and keeps a tag someone else added meanwhile. Tags are lowercase slugs (a leading # is dropped); reuse the ones list_tags gives, and an item has at most 20. Removing a tag the item doesn't have changes nothing. Returns the item's tags now, and newTags: those no other item carries, to check for typos. On a public item the tags wait in its pending changes until publish_changes publishes them (pendingChanges: true). If an editor scheduled the changes and this app may not publish, or must ask first, the save takes the time off (the note says so). An app allowed drafts only can change drafts only.")]
     public async Task<EditorTagsSaved> SetTagsAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("Tags to add, such as [\"travel\", \"photography\"].")] string[]? add = null,
@@ -499,7 +500,7 @@ internal sealed partial class EditorTools
             }
 
             var inUse = content.Current.AllItems.Where(i => i.SourcePath != saved.Path).SelectMany(i => i.Tags).ToHashSet(StringComparer.Ordinal);
-            return new EditorTagsSaved(saved.Path, saved.Version, tags, [.. tags.Where(t => !inUse.Contains(t))], saved.Unchanged, saved.PendingChanges);
+            return new EditorTagsSaved(saved.Path, saved.Version, tags, [.. tags.Where(t => !inUse.Contains(t))], saved.Unchanged, saved.PendingChanges, saved.Note);
         });
     }
 

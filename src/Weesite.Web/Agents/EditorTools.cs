@@ -80,6 +80,17 @@ internal sealed partial class EditorTools(
     internal const string PendingNote =
         "The item is public, so these changes wait: visitors see the public version until the changes are published (publish_changes now or schedule_changes at a time, for an app allowed to publish, or in /admin) or discarded (discard_changes). get_item reads them; create_preview_link shows them.";
 
+    // A save into changes scheduled to go public, by an app that may not publish them unasked (Q-0014).
+    internal const string UnscheduledEdits =
+        "They were scheduled to go public at a time; as this app may not publish, this save took the time off, so what it saved doesn't go public on a schedule set for other text. They wait for an editor to publish or schedule them in /admin.";
+
+    internal const string UnscheduledAsk =
+        "They were scheduled to go public at a time; as the editor asked to be asked before anything goes public, this save took the time off, so what it saved doesn't go public on a schedule they confirmed for other text. schedule_changes schedules them again, asking first.";
+
+    // A save that put a public item's text back as it is public: its pending changes are gone (F-0320).
+    internal const string ChangesDroppedNote =
+        "What you saved is the public version's text, so the item's pending changes were discarded: visitors see what they saw, and there are no changes waiting.";
+
     // Publishing pending changes over a public copy that changed since they were started (ADR 0013).
     internal const string PublicChanged =
         "The public version of this item changed since its pending changes were started (someone published a change meanwhile), so publishing the changes would undo that, and nothing was changed. Leave it to the editor in /admin, or discard_changes, get_item for what's public now and make the changes again on it.";
@@ -175,17 +186,29 @@ internal sealed partial class EditorTools(
         var user = User();
         // Another item's title and its earlier addresses only for an editor who may change it (T-0177).
         // A public item's changes wait in its pending copy; a status change off the site acts at
-        // once (ADR 0013).
-        switch (await editor.SaveAsync(path, draft, version, firstLine, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), SaveMode.Pending, cancellationToken))
+        // once (ADR 0013). Changes scheduled to go public keep their time only for an app that may
+        // publish without asking: for others, what they save waits for an editor (Q-0014, F-0311).
+        var mode = Has(user, Agents.OAuth.EditorBearerHandler.PublishClaim) && !Has(user, Agents.OAuth.EditorBearerHandler.AskBeforePublishingClaim)
+            ? SaveMode.Pending
+            : SaveMode.PendingUnscheduled;
+        switch (await editor.SaveAsync(path, draft, version, firstLine, i => EditorRights.CanEdit(user, i.Kind, i.AuthorId, isNew: false), mode, cancellationToken))
         {
             case ContentSaved { Unchanged: true } same:
                 // Nothing written, so nothing to audit (F-0174).
                 return Describe(same);
             case ContentSaved saved:
                 // Saved: the entry isn't stopped with the request, or the app would see an error for
-                // a save that happened, and try again (F-0115). Changes that wait say so.
-                var logged = saved.Pending ? AuditActions.ByApp + AuditActions.ChangesSaved : action;
+                // a save that happened, and try again (F-0115). Changes that wait say so, and
+                // changes undone are discarded (F-0320).
+                var logged = saved.ChangesDropped ? AuditActions.ByApp + AuditActions.ChangesDiscarded
+                    : saved.Pending ? AuditActions.ByApp + AuditActions.ChangesSaved
+                    : action;
                 await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), logged, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
+                if (saved.Unscheduled)
+                {
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), AuditActions.ByApp + AuditActions.ChangesUnscheduled, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
+                }
+
                 return Describe(saved);
             case ContentConflict { PublicChanged: true }:
                 throw new McpException(PublicChanged);
@@ -204,9 +227,15 @@ internal sealed partial class EditorTools(
     private EditorSaved Describe(ContentSaved saved)
     {
         var described = DescribeItem(saved);
-        return saved.Pending
-            ? described with { PendingChanges = true, Note = described.Note is { } note ? $"{note} {PendingNote}" : PendingNote }
-            : described;
+        var said = saved switch
+        {
+            { Pending: true, Unscheduled: true } => $"{PendingNote} {(Has(User(), Agents.OAuth.EditorBearerHandler.PublishClaim) ? UnscheduledAsk : UnscheduledEdits)}",
+            { Pending: true } => PendingNote,
+            { ChangesDropped: true } => ChangesDroppedNote,
+            _ => null,
+        };
+        return said is null ? described
+            : described with { PendingChanges = saved.Pending, Note = described.Note is { } note ? $"{note} {said}" : said };
     }
 
     private EditorSaved DescribeItem(ContentSaved saved)

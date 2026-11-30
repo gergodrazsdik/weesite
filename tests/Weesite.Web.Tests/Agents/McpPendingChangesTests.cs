@@ -20,6 +20,7 @@ internal sealed class McpPendingChangesTests
     private const string Address = "/blog/hello-world";
     private const string Addition = "An addition, not public yet.";
     private static readonly string[] NotesTag = ["notes"];
+    private static readonly string[] NoSuchTag = ["no-such-tag"];
 
     [Test]
     public async Task An_app_allowed_to_publish_schedules_changes_and_takes_the_time_off()
@@ -50,6 +51,48 @@ internal sealed class McpPendingChangesTests
         await Assert.That(cleared.GetProperty("pendingChanges").GetBoolean()).IsTrue();
         await Assert.That(after.GetProperty("note").GetString()).IsEqualTo(EditorTools.PendingNote);
         await Assert.That(audit.Select(e => e.Action)).Contains("mcp-changes-scheduled").And.Contains("mcp-changes-unscheduled");
+    }
+
+    [Test]
+    [Arguments("edit", false, false, false)]
+    [Arguments(null, true, true, false)]
+    [Arguments(null, true, false, true)]
+    public async Task A_save_into_scheduled_changes_keeps_their_time_only_for_an_app_that_publishes_unasked(string? choice, bool publish, bool ask, bool keeps)
+    {
+        // F-0311, Q-0014: an app without publishing, or asked to ask first, mustn't have its text go
+        // public on a schedule an editor set (or confirmed) for other text.
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: publish, choice: choice, ask: ask);
+        var editor = site.Services.GetRequiredService<ContentEditor>();
+        var opened = (await editor.OpenAsync(Path, CancellationToken.None))!;
+        var saved = (ContentSaved)await editor.SaveAsync(Path, opened.Draft with { Body = opened.Draft.Body + "\n\n" + Addition }, opened.ETag, 1, null, SaveMode.Pending, CancellationToken.None);
+        await editor.ScheduleChangesAsync(Path, saved.ETag, DateTimeOffset.UtcNow.AddDays(2), CancellationToken.None);
+        var item = await GetAsync(mcp, Path);
+
+        var tags = Json(await mcp.CallToolAsync("set_tags", new Dictionary<string, object?> { ["path"] = Path, ["remove"] = NoSuchTag }));
+        var unchanged = (await editor.OpenForEditingAsync(Path, CancellationToken.None))!.ChangesAt;
+        var edited = Json(await EditAsync(mcp, item.Version, Addition, "An addition an app made."));
+        var after = (await editor.OpenForEditingAsync(Path, CancellationToken.None))!;
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        // Nothing changed, nothing to take the time off for.
+        await Assert.That(tags.GetProperty("unchanged").GetBoolean()).IsTrue();
+        await Assert.That(unchanged).IsNotNull();
+        await Assert.That(edited.GetProperty("pendingChanges").GetBoolean()).IsTrue();
+        await Assert.That(after.Draft.Body).Contains("An addition an app made.");
+        if (keeps)
+        {
+            await Assert.That(after.ChangesAt).IsEqualTo(unchanged);
+            await Assert.That(edited.GetProperty("note").GetString()).IsEqualTo(EditorTools.PendingNote);
+            await Assert.That(audit.Select(e => e.Action)).DoesNotContain("mcp-changes-unscheduled");
+        }
+        else
+        {
+            await Assert.That(after.ChangesAt).IsNull();
+            await Assert.That(edited.GetProperty("note").GetString()).EndsWith(publish ? EditorTools.UnscheduledAsk : EditorTools.UnscheduledEdits);
+            await Assert.That(audit.Select(e => e.Action)).Contains("mcp-changes-saved").And.Contains("mcp-changes-unscheduled");
+        }
     }
 
     [Test]

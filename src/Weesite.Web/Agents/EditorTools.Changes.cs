@@ -70,7 +70,7 @@ internal sealed partial class EditorTools
     /// <param name="cancellationToken">Cancels the change.</param>
     /// <returns>The changes, saved, and their new version.</returns>
     [McpServerTool(Name = "schedule_changes", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
-    [Description("Schedule a published item's pending changes to go public at a time, rather than with publish_changes now: the site publishes them then, unless someone changed the item since they were started. Saving the changes again keeps the time. Leave 'at' empty to take the time off, so they wait to be published again. Give the version of the changes from get_item (pendingChanges: true) or your last save. Only for apps allowed to publish; if the editor asked to be asked first, it waits for their answer in the app.")]
+    [Description("Schedule a published item's pending changes to go public at a time, rather than with publish_changes now: the site publishes them then, unless someone changed the item since they were started. Saving the changes again keeps the time, except for an app the editor asked to ask first: its saves that change them take the time off (the answer's note says so), and scheduling them again asks again. Leave 'at' empty to take the time off, so they wait to be published again. Give the version of the changes from get_item (pendingChanges: true) or your last save. Only for apps allowed to publish; if the editor asked to be asked first, it waits for their answer in the app.")]
     public async Task<EditorSaved> ScheduleChangesAsync(
         [Description("The item's path, such as posts/hello-world.md.")] string path,
         [Description("The version of the changes, from get_item or your last save.")] string version,
