@@ -37,7 +37,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - **Restoring one of a published item's unpublished saves made while its changes were scheduled no longer takes the item off the site.**
-- **An app without publishing, or set to ask first, no longer has its edits published at a time an editor set** for other changes: its save takes the time off the changes, and the app is told.
+- **An app without publishing, or set to ask first, no longer has its edits published at a time an editor set** for other text: its save takes the time off a published item's changes, or makes an item scheduled for later a draft again, and the app is told.
 - **Pending changes aren't left behind** when someone unpublishes, archives or schedules a published item from a version opened before the changes were saved (that's now a conflict to reload), and a new post or page no longer picks up changes left by a deleted item at the same address.
 - **Changes already published are no longer refused as "changed since"**, such as after a failed clean-up, and a failed clean-up after publishing no longer shows as an error. Pending changes imported from a backup are checked against the published version when they're published, and the scheduled publishing no longer records changes it didn't publish.
 - **Saving a published item's text back over its pending changes says the changes were discarded**, not "Saved and published", and the audit log records it so. Scheduling changes on an item whose own publish time has just come says why it can't yet.

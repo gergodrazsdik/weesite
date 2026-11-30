@@ -105,8 +105,8 @@ internal sealed class MediaReplacer(MediaLibrary library, ContentEditor editor, 
     }
 
     // Saves an item with the new address in its text and image, and its pending changes too (ADR
-    // 0013); again once if someone saved it meanwhile. A copy that no longer uses the old address
-    // is left as it is.
+    // 0013); again once if someone saved it meanwhile, unless only the pending changes failed. A
+    // copy that no longer uses the old address is left as it is.
     private async Task<bool> PointAtAsync(string path, string oldName, string newName, CancellationToken cancellationToken)
     {
         var from = MediaAddress.Of(oldName);
@@ -127,6 +127,11 @@ internal sealed class MediaReplacer(MediaLibrary library, ContentEditor editor, 
                 case ContentSaved:
                     return true;
                 case ContentInvalid:
+                    return false;
+
+                // The item points at the new file; its pending changes couldn't follow. Again from
+                // the start, they'd lose what they're based on, so it's reported instead (F-0322).
+                case ContentConflict { PublicSaved: true }:
                     return false;
             }
         }

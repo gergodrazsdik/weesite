@@ -15,6 +15,9 @@ internal sealed class QuirkyStore(IContentStore inner) : IContentStore
     /// <summary>Gets the paths whose next write answers "changed meanwhile" without writing, once each.</summary>
     public ConcurrentDictionary<string, bool> FailNextWrite { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Gets the paths whose every write answers "changed meanwhile" without writing.</summary>
+    public ConcurrentDictionary<string, bool> FailWrites { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Gets the paths whose deletes throw, as a store that can't be reached.</summary>
     public ConcurrentDictionary<string, bool> ThrowOnDelete { get; } = new(StringComparer.Ordinal);
 
@@ -25,7 +28,7 @@ internal sealed class QuirkyStore(IContentStore inner) : IContentStore
 
     public async Task<string?> WriteAsync(string path, string text, string? ifMatch, string? basedOn, CancellationToken cancellationToken)
     {
-        if (FailNextWrite.TryRemove(path, out _))
+        if (FailNextWrite.TryRemove(path, out _) || FailWrites.ContainsKey(path))
         {
             return null;
         }

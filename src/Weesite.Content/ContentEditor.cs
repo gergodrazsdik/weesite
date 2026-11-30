@@ -20,7 +20,8 @@ public closed record SaveOutcome;
 /// </param>
 /// <param name="Unscheduled">
 /// Whether the save took the time off pending changes that were scheduled to go public
-/// (<see cref="SaveMode.PendingUnscheduled"/>, Q-0014): they wait for someone to publish them.
+/// (<see cref="SaveMode.PendingUnscheduled"/>, Q-0014): they wait for someone to publish them. Not
+/// <paramref name="Pending"/>: a scheduled item that wasn't public yet, now a draft (Q-0016).
 /// </param>
 public sealed record ContentSaved(string Path, string ETag, bool Unchanged = false, bool Pending = false, bool ChangesDropped = false, bool Unscheduled = false) : SaveOutcome;
 
@@ -29,7 +30,12 @@ public sealed record ContentSaved(string Path, string ETag, bool Unchanged = fal
 /// Whether it's the public copy that changed since the pending changes were started (ADR 0013):
 /// publishing them would undo that change.
 /// </param>
-public sealed record ContentConflict(bool PublicChanged = false) : SaveOutcome;
+/// <param name="PublicSaved">
+/// Whether the public copy was saved and only its pending changes couldn't follow
+/// (<see cref="ContentEditor.ChangeBothAsync"/>, F-0322): tried again from the start, the change
+/// would look made already, and the pending copy's base would be lost.
+/// </param>
+public sealed record ContentConflict(bool PublicChanged = false, bool PublicSaved = false) : SaveOutcome;
 
 /// <summary>The draft isn't valid; nothing was written.</summary>
 /// <param name="Message">What's wrong.</param>
@@ -72,7 +78,8 @@ public enum SaveMode
     /// time takes the time off: they wait for someone to publish them (Q-0014,
     /// <see cref="ContentSaved.Unscheduled"/>). For a writer that may not publish unasked, such as an
     /// MCP app without the publishing grant or with ask-first: its text mustn't go public on a
-    /// schedule someone set for other text.
+    /// schedule someone set for other text. The same for a scheduled item that isn't public yet: a
+    /// save that changes its text makes it a draft again (Q-0016).
     /// </summary>
     PendingUnscheduled,
 }
@@ -244,6 +251,7 @@ public sealed partial class ContentEditor(
         ContentItem? before = null;
         StoredFile? pending = null;
         var toPending = false;
+        var unscheduled = false;
         if (path is not null)
         {
             current = await store.ReadAsync(path, cancellationToken);
@@ -284,6 +292,17 @@ public sealed partial class ContentEditor(
                     var scheduled = pending is not null && ContentDraft.Read(path, pending.Text).Item is { Status: ContentStatus.Scheduled, PublishAt: { } at } && before.Status == ContentStatus.Published ? at : (DateTimeOffset?)null;
                     draft = draft with { Status = scheduled is null ? ContentStatus.Published : ContentStatus.Scheduled, PublishAt = scheduled };
                 }
+            }
+
+            // A scheduled item that isn't public yet goes public at its time with what's saved. A
+            // writer that may not publish unasked, changing its text, takes the time off, so its
+            // text doesn't go out on a schedule set for other text (Q-0016). Setting the status or
+            // the time itself is scheduling, not this; a save that changes nothing keeps it.
+            if (mode == SaveMode.PendingUnscheduled && before is { Status: ContentStatus.Scheduled } && !before.IsPublicAt(now)
+                && draft.Status == ContentStatus.Scheduled && draft.PublishAt == before.PublishAt && !SameText(path, current.Text, draft.ToMarkdown()))
+            {
+                draft = draft with { Status = ContentStatus.Draft, PublishAt = null };
+                unscheduled = true;
             }
 
             // A public item's old slug keeps working as a redirect, from when the change goes public.
@@ -412,7 +431,7 @@ public sealed partial class ContentEditor(
         // Written: the rest isn't stopped with the request, or no replica would reload (F-0114).
         await reloader.ReloadAfterWriteAsync(store);
         Tell(before, parsed.Item);
-        return new ContentSaved(target, saved);
+        return new ContentSaved(target, saved, Unscheduled: unscheduled);
     }
 
     /// <summary>
@@ -455,8 +474,9 @@ public sealed partial class ContentEditor(
     /// <param name="change">The change, to either copy's fields; what it returns unchanged isn't saved.</param>
     /// <param name="cancellationToken">Stops the saves.</param>
     /// <returns>
-    /// The item's save; a conflict when the item changed meanwhile, or its pending copy changed
-    /// three times while this tried, to try again: what was changed already isn't changed twice.
+    /// The item's save; a conflict when the item changed meanwhile, to try again, or when its
+    /// pending copy changed three times while this tried, with <see cref="ContentConflict.PublicSaved"/>
+    /// when the item was saved already: not to try again (F-0322).
     /// </returns>
     public async Task<SaveOutcome> ChangeBothAsync(string path, Func<ContentDraft, ContentDraft> change, CancellationToken cancellationToken)
     {
@@ -468,6 +488,7 @@ public sealed partial class ContentEditor(
 
         SaveOutcome outcome = new ContentSaved(path, opened.ETag, Unchanged: true);
         var changed = change(opened.Draft);
+        var saved = false;
         if (changed != opened.Draft)
         {
             outcome = await SaveAsync(path, changed, opened.ETag, cancellationToken);
@@ -475,6 +496,8 @@ public sealed partial class ContentEditor(
             {
                 return outcome;
             }
+
+            saved = true;
         }
 
         // The pending copy changed meanwhile: read again here, against the public copy as it was
@@ -506,7 +529,7 @@ public sealed partial class ContentEditor(
             }
         }
 
-        return new ContentConflict();
+        return new ContentConflict(PublicSaved: saved);
     }
 
     /// <summary>

@@ -96,6 +96,68 @@ internal sealed class McpPendingChangesTests
     }
 
     [Test]
+    [Arguments("edit", false, false, false)]
+    [Arguments(null, true, true, false)]
+    [Arguments(null, true, false, true)]
+    public async Task An_edit_to_a_scheduled_item_keeps_its_time_only_for_an_app_that_publishes_unasked(string? choice, bool publish, bool ask, bool keeps)
+    {
+        // Q-0016: as Q-0014 for pending changes, an item scheduled for later goes public at its time
+        // with what's saved, so an app that may not publish it unasked makes it a draft again.
+        const string Scheduled = "posts/a-post-from-the-future.md";
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        await using var mcp = await McpEditorTests.ConnectAsync(site, publish: publish, choice: choice, ask: ask);
+        var editor = site.Services.GetRequiredService<ContentEditor>();
+        var json = Json(await mcp.CallToolAsync("get_item", new Dictionary<string, object?> { ["path"] = Scheduled }));
+        var time = (await editor.OpenAsync(Scheduled, CancellationToken.None))!.Draft.PublishAt;
+
+        var tags = Json(await mcp.CallToolAsync("set_tags", new Dictionary<string, object?> { ["path"] = Scheduled, ["remove"] = NoSuchTag }));
+        var edited = Json(await mcp.CallToolAsync("edit_item", new Dictionary<string, object?>
+        {
+            ["path"] = Scheduled,
+            ["version"] = json.GetProperty("version").GetString(),
+            ["edits"] = new[] { new Dictionary<string, object?> { ["old_text"] = "This post is scheduled.", ["new_text"] = "An app changed this post." } },
+        }));
+        var after = (await editor.OpenAsync(Scheduled, CancellationToken.None))!;
+        var audit = await site.Services.GetRequiredService<IAuditLog>().LatestAsync(10, CancellationToken.None);
+
+        // Nothing changed, nothing to take the time off for.
+        await Assert.That(tags.GetProperty("unchanged").GetBoolean()).IsTrue();
+        await Assert.That(after.Draft.Body).Contains("An app changed this post.");
+        if (keeps)
+        {
+            await Assert.That(after.Draft.Status).IsEqualTo(ContentStatus.Scheduled);
+            await Assert.That(after.Draft.PublishAt).IsEqualTo(time);
+            await Assert.That(audit.Select(e => e.Action)).DoesNotContain("mcp-status-draft");
+        }
+        else
+        {
+            await Assert.That(after.Draft.Status).IsEqualTo(ContentStatus.Draft);
+            await Assert.That(after.Draft.PublishAt).IsNull();
+            await Assert.That(edited.GetProperty("note").GetString()).IsEqualTo(publish ? EditorTools.UnscheduledItemAsk : EditorTools.UnscheduledItemEdits);
+            await Assert.That(audit.Select(e => e.Action)).Contains("mcp-status-draft");
+        }
+    }
+
+    [Test]
+    public async Task Setting_a_scheduled_items_time_is_scheduling_not_an_edit()
+    {
+        // Q-0016's rule takes the time off a changed text, not off a new time an app sets (set_status).
+        using var copy = new SiteCopy();
+        await using var site = new OAuthSite(contentPath: copy.Root);
+        var editor = site.Services.GetRequiredService<ContentEditor>();
+        var opened = (await editor.OpenAsync("posts/a-post-from-the-future.md", CancellationToken.None))!;
+        var later = opened.Draft.PublishAt!.Value.AddDays(1);
+
+        var saved = await editor.SaveAsync(opened.Path, opened.Draft with { PublishAt = later }, opened.ETag, 1, null, SaveMode.PendingUnscheduled, CancellationToken.None);
+        var after = (await editor.OpenAsync(opened.Path, CancellationToken.None))!;
+
+        await Assert.That(saved is ContentSaved { Unscheduled: false }).IsTrue();
+        await Assert.That(after.Draft.Status).IsEqualTo(ContentStatus.Scheduled);
+        await Assert.That(after.Draft.PublishAt).IsEqualTo(later);
+    }
+
+    [Test]
     public async Task An_app_reads_the_published_version_and_compares_the_changes_with_it()
     {
         // T-0233: while changes wait, the published version is there to read and compare.

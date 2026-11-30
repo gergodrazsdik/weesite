@@ -87,6 +87,13 @@ internal sealed partial class EditorTools(
     internal const string UnscheduledAsk =
         "They were scheduled to go public at a time; as the editor asked to be asked before anything goes public, this save took the time off, so what it saved doesn't go public on a schedule they confirmed for other text. schedule_changes schedules them again, asking first.";
 
+    // A save into a scheduled item that isn't public yet, by an app that may not publish it unasked (Q-0016).
+    internal const string UnscheduledItemEdits =
+        "The item was scheduled to go public at a time; as this app may not publish, this save took the time off and made it a draft again, so what it saved doesn't go public on a schedule set for other text. An editor schedules it again in /admin.";
+
+    internal const string UnscheduledItemAsk =
+        "The item was scheduled to go public at a time; as the editor asked to be asked before anything goes public, this save took the time off and made it a draft again, so what it saved doesn't go public on a schedule they confirmed for other text. set_status schedules it again, asking first.";
+
     // A save that put a public item's text back as it is public: its pending changes are gone (F-0320).
     internal const string ChangesDroppedNote =
         "What you saved is the public version's text, so the item's pending changes were discarded: visitors see what they saw, and there are no changes waiting.";
@@ -206,7 +213,9 @@ internal sealed partial class EditorTools(
                 await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), logged, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
                 if (saved.Unscheduled)
                 {
-                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), AuditActions.ByApp + AuditActions.ChangesUnscheduled, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
+                    // Pending changes lost their time, or a scheduled item became a draft (Q-0016).
+                    var unscheduled = saved.Pending ? AuditActions.ChangesUnscheduled : AuditActions.StatusDraft;
+                    await audit.WriteAsync(new AuditEntry(time.GetUtcNow(), Email(user), AuditActions.ByApp + unscheduled, EditorPrincipal.Via(user, saved.Path)), CancellationToken.None);
                 }
 
                 return Describe(saved);
@@ -231,6 +240,7 @@ internal sealed partial class EditorTools(
         {
             { Pending: true, Unscheduled: true } => $"{PendingNote} {(Has(User(), Agents.OAuth.EditorBearerHandler.PublishClaim) ? UnscheduledAsk : UnscheduledEdits)}",
             { Pending: true } => PendingNote,
+            { Unscheduled: true } => Has(User(), Agents.OAuth.EditorBearerHandler.PublishClaim) ? UnscheduledItemAsk : UnscheduledItemEdits,
             { ChangesDropped: true } => ChangesDroppedNote,
             _ => null,
         };

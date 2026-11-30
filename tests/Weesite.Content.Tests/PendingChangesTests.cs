@@ -443,6 +443,24 @@ internal sealed class PendingChangesTests
     }
 
     [Test]
+    public async Task A_change_to_both_copies_says_when_only_the_changes_couldnt_follow()
+    {
+        // F-0322: the public copy saved, the pending copy changing under each try: tried again from
+        // the start, the change would look made already and the copy's base would be lost.
+        QuirkyStore? store = null;
+        using var site = new TempSite(inner => store = new QuirkyStore(inner));
+        var opened = await PublishedAsync(site);
+        await SaveAsync(site, Draft("Changed"), opened.ETag);
+        store!.FailWrites[ContentPaths.PendingOf(Path)] = true;
+        static ContentDraft Point(ContentDraft draft) => draft with { Body = draft.Body.Replace("Body of", "The body of", StringComparison.Ordinal) };
+
+        var outcome = await site.Editor.ChangeBothAsync(Path, Point, CancellationToken.None);
+
+        await Assert.That(outcome).IsEqualTo(new ContentConflict(PublicSaved: true));
+        await Assert.That(site.Catalog.FindPost("kept")!.Markdown).Contains("The body of");
+    }
+
+    [Test]
     public async Task Scheduling_changes_on_an_item_due_but_not_saved_as_published_says_so()
     {
         // F-0327: not "changed meanwhile".
