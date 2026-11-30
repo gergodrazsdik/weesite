@@ -293,6 +293,48 @@ internal sealed class CommentTests(CommentSite site) : PageTest
     }
 
     [Test]
+    public async Task A_double_click_on_save_or_delete_for_good_sends_once()
+    {
+        // F-0326: both clicks were sent, and each redrew the writer's own comments, which then
+        // showed twice. The button is busy while its request is out, and an older redraw gives way.
+        var sent = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        Page.Request += (_, request) =>
+        {
+            if (request.Method is "PUT" or "DELETE" && request.Url.Contains("/visitor/comments/", StringComparison.Ordinal))
+            {
+                sent.Enqueue(request.Method);
+            }
+        };
+        await Page.OpenAsync(site.At("/blog/azure-container-apps-on-a-hobby-budget"));
+        var form = Page.GetByRole(AriaRole.Form, new() { Name = "Leave a comment" });
+        var own = Page.Locator(".own-comments article");
+        await form.GetByLabel("Your name").FillAsync("Double Clicker");
+        await form.GetByLabel("Comment").FillAsync("The one to keep.");
+        await form.GetByRole(AriaRole.Button, new() { Name = "Send comment" }).ClickAsync();
+        await Expect(own).ToContainTextAsync("The one to keep.");
+        await form.GetByLabel("Comment").FillAsync("The one to delete.");
+        await form.GetByRole(AriaRole.Button, new() { Name = "Send comment" }).ClickAsync();
+        await Expect(own).ToHaveCountAsync(2);
+
+        var status = Page.Locator("ws-comments [data-status]");
+        await own.Filter(new() { HasText = "The one to keep." }).GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true }).ClickAsync();
+        await Page.GetByLabel("Your comment", new() { Exact = true }).FillAsync("Kept, and changed once.");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Save" }).DblClickAsync();
+        await Expect(status).ToHaveTextAsync("Saved. The change waits for moderation.");
+        await Expect(own).ToHaveCountAsync(2);
+        await Expect(own.Filter(new() { HasText = "Kept, and changed once." })).ToHaveCountAsync(1);
+
+        var gone = own.Filter(new() { HasText = "The one to delete." });
+        await gone.GetByRole(AriaRole.Button, new() { Name = "Delete", Exact = true }).ClickAsync();
+        await gone.GetByRole(AriaRole.Button, new() { Name = "Delete for good" }).DblClickAsync();
+        await Expect(status).ToHaveTextAsync("Your comment was deleted.");
+        await Expect(own).ToHaveCountAsync(1);
+        await Expect(own).ToContainTextAsync("Kept, and changed once.");
+        await Expect(own.GetByRole(AriaRole.Button, new() { Name = "Edit", Exact = true })).ToHaveCountAsync(1);
+        await Assert.That(sent.ToArray()).IsEquivalentTo(["PUT", "DELETE"], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task An_approved_comment_is_public_and_its_writer_can_still_change_it()
     {
         await Page.OpenAsync(site.At("/blog/walking-the-south-coast-of-crete"));

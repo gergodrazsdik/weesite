@@ -587,21 +587,20 @@ class WsComments extends HTMLElement {
   }
 
   // This browser's comments on this post: waiting ones in their own list, published ones marked.
-  // What moderation() added (marked data-mod, or in its own box) stays (F-0211).
-  async showOwn() {
-    this.own.replaceChildren();
-    for (const old of this.section.querySelectorAll(".own-note, .own-label, .own-controls, .own-edit")) {
-      if (!old.closest("[data-mod], [data-moderation]")) {
-        old.remove();
-      }
-    }
-    for (const marked of this.section.querySelectorAll("article.own")) {
-      marked.classList.remove("own");
-    }
-    this.mine = new Set();
-    const mine = Object.entries(readStore()).filter(([, entry]) => entry?.key === this.key && entry.token);
-    for (const [id, entry] of mine) {
-      let comment;
+  // What moderation() added (marked data-mod, or in its own box) stays (F-0211). They're read
+  // first and drawn after, and a run that a newer one replaced while it read draws nothing, so two
+  // runs at once (a double click) don't show them twice (F-0326); it ends when the newer one has
+  // drawn them, so what its caller does next finds them.
+  showOwn() {
+    const run = (this.ownRuns = (this.ownRuns ?? 0) + 1);
+    this.ownShowing = this.drawOwn(run);
+    return this.ownShowing;
+  }
+
+  async drawOwn(run) {
+    const read = [];
+    const stored = Object.entries(readStore()).filter(([, entry]) => entry?.key === this.key && entry.token);
+    for (const [id, entry] of stored) {
       try {
         const response = await fetch(this.url(id), {
           headers: { Accept: "application/json", Authorization: `Comment ${entry.token}` },
@@ -614,10 +613,26 @@ class WsComments extends HTMLElement {
         if (!response.ok) {
           continue;
         }
-        comment = await response.json();
+        read.push({ id, entry, comment: await response.json() });
       } catch {
         continue;
       }
+    }
+    if (run !== this.ownRuns) {
+      return this.ownShowing;
+    }
+
+    this.own.replaceChildren();
+    for (const old of this.section.querySelectorAll(".own-note, .own-label, .own-controls, .own-edit")) {
+      if (!old.closest("[data-mod], [data-moderation]")) {
+        old.remove();
+      }
+    }
+    for (const marked of this.section.querySelectorAll("article.own")) {
+      marked.classList.remove("own");
+    }
+    this.mine = new Set();
+    for (const { id, entry, comment } of read) {
       this.mine.add(id);
 
       const published = comment.status === "approved" ? document.getElementById(`comment-${id}`) : null;
@@ -682,7 +697,7 @@ class WsComments extends HTMLElement {
         box.replaceChildren(...before);
         remove.focus();
       });
-      really.addEventListener("click", () => this.remove(comment, token));
+      really.addEventListener("click", () => this.remove(comment, token, really));
     });
     return box;
   }
@@ -751,8 +766,12 @@ class WsComments extends HTMLElement {
       box.hidden = false;
       box.querySelector("button")?.focus();
     });
+    // Save sends once: busy while the request is out, a second click or Enter does nothing (F-0326).
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (save.getAttribute("aria-disabled") === "true") {
+        return;
+      }
       error.hidden = true;
       area.removeAttribute("aria-invalid");
       area.removeAttribute("aria-describedby");
@@ -761,6 +780,7 @@ class WsComments extends HTMLElement {
         return;
       }
       this.say(this.dataset.sending);
+      save.setAttribute("aria-disabled", "true");
       try {
         let proof = null;
         if (!this.viewer?.moderator) {
@@ -794,11 +814,19 @@ class WsComments extends HTMLElement {
         this.focusOwn(comment.id);
       } catch {
         showError(this.dataset.failed);
+      } finally {
+        save.removeAttribute("aria-disabled");
       }
     });
   }
 
-  async remove(comment, token) {
+  // Delete for good, once: the button is busy while the request is out, so a second click does
+  // nothing (F-0326).
+  async remove(comment, token, really) {
+    if (really?.getAttribute("aria-disabled") === "true") {
+      return;
+    }
+    really?.setAttribute("aria-disabled", "true");
     try {
       const response = await fetch(this.url(comment.id), {
         method: "DELETE",
@@ -806,10 +834,12 @@ class WsComments extends HTMLElement {
       });
       if (!response.ok && response.status !== 404 && response.status !== 403) {
         this.say(this.dataset.failed, "error");
+        really?.removeAttribute("aria-disabled");
         return;
       }
     } catch {
       this.say(this.dataset.failed, "error");
+      really?.removeAttribute("aria-disabled");
       return;
     }
 
