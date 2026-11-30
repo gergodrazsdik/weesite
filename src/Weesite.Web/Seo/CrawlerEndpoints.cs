@@ -36,39 +36,42 @@ internal static class CrawlerEndpoints
             var newest = catalog.Posts.Select(ContentUrls.LastChanged).Max();
             writer.WriteStartElement("urlset", Ns);
 
-            void Url(string path, DateOnly? lastModified)
+            // A date, or for a page without dates when its file was saved (F-0342).
+            void Url(string path, string? lastModified)
             {
                 writer.WriteStartElement("url", Ns);
                 writer.WriteElementString("loc", Ns, origin + path);
-                if (lastModified is { } date)
+                if (lastModified is not null)
                 {
-                    writer.WriteElementString("lastmod", Ns, date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+                    writer.WriteElementString("lastmod", Ns, lastModified);
                 }
 
                 writer.WriteEndElement();
             }
 
-            Url("/", newest);
-            Url("/blog", newest);
+            static string? Day(DateOnly? date) => date is { } day ? ContentUrls.Day(day) : null;
+
+            Url("/", Day(newest));
+            Url("/blog", Day(newest));
             if (catalog.Tags.Count > 0)
             {
-                Url("/blog/tags", newest);
+                Url("/blog/tags", Day(newest));
             }
 
             foreach (var post in catalog.Posts)
             {
-                Url(ContentUrls.PathOf(post), ContentUrls.LastChanged(post));
+                Url(ContentUrls.PathOf(post), ContentUrls.Modified(post));
             }
 
             // The home page's page is the home page, which the list has already.
             foreach (var page in catalog.Pages.Concat(catalog.SpecialPages.Where(p => p.SpecialAddress is { Length: > 0 })))
             {
-                Url(ContentUrls.PathOf(page), ContentUrls.LastChanged(page));
+                Url(ContentUrls.PathOf(page), ContentUrls.Modified(page));
             }
 
             foreach (var (tag, posts) in catalog.Tags.OrderBy(t => t.Key, StringComparer.Ordinal))
             {
-                Url(ContentUrls.TagPath(tag), posts.Select(ContentUrls.LastChanged).Max());
+                Url(ContentUrls.TagPath(tag), Day(posts.Select(ContentUrls.LastChanged).Max()));
             }
 
             writer.WriteEndElement();

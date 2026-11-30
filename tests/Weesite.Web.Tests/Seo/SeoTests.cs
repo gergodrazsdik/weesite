@@ -182,12 +182,15 @@ internal sealed partial class SeoTests(SharedSite shared)
 
         var html = await client.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative));
         using var json = JsonDocument.Parse(JsonLdOf(html));
-        var root = json.RootElement;
+        await Assert.That(json.RootElement.GetProperty("@context").GetString()).IsEqualTo("https://schema.org");
+        var root = json.RootElement.GetProperty("@graph")[0];
 
         await Assert.That(root.GetProperty("@type").GetString()).IsEqualTo("BlogPosting");
         await Assert.That(root.GetProperty("headline").GetString()).IsEqualTo("Hello, world");
         await Assert.That(root.GetProperty("url").GetString()).IsEqualTo("http://localhost/blog/hello-world");
-        await Assert.That(root.GetProperty("datePublished").GetString()).IsEqualTo("2026-01-15T00:00:00Z");
+        // The date as written, with no time of day it doesn't have (F-0342).
+        await Assert.That(root.GetProperty("datePublished").GetString()).IsEqualTo("2026-01-15");
+        await Assert.That(root.GetProperty("dateModified").GetString()).IsEqualTo("2026-01-15");
         await Assert.That(root.GetProperty("author").GetProperty("@type").GetString()).IsEqualTo("Person");
         await Assert.That(root.GetProperty("author").GetProperty("name").GetString()).IsEqualTo("Example Author");
         await Assert.That(root.GetProperty("author").GetProperty("url").GetString()).IsEqualTo("https://example.com/");
@@ -196,8 +199,100 @@ internal sealed partial class SeoTests(SharedSite shared)
     }
 
     [Test]
+    public async Task Post_json_ld_modified_is_its_updated_date()
+    {
+        using var client = shared.Factory.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/blog/encrypting-opentofu-state-with-key-vault", UriKind.Relative));
+        using var json = JsonDocument.Parse(JsonLdOf(html));
+        var post = json.RootElement.GetProperty("@graph")[0];
+
+        await Assert.That(post.GetProperty("dateModified").GetString()).IsEqualTo("2026-05-01");
+        await Assert.That(post.GetProperty("datePublished").GetString()).IsNotEqualTo("2026-05-01");
+    }
+
+    [Test]
+    public async Task Post_has_breadcrumbs_as_the_page_shows_them()
+    {
+        // F-0342: blog, the year, the post.
+        using var client = shared.Factory.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/blog/hello-world", UriKind.Relative));
+        using var json = JsonDocument.Parse(JsonLdOf(html));
+        var crumbs = json.RootElement.GetProperty("@graph")[1];
+        var items = crumbs.GetProperty("itemListElement").EnumerateArray()
+            .Select(c => $"{c.GetProperty("position").GetInt32()} {c.GetProperty("name").GetString()} {c.GetProperty("item").GetString()}");
+
+        await Assert.That(crumbs.GetProperty("@type").GetString()).IsEqualTo("BreadcrumbList");
+        await Assert.That(string.Join("\n", items)).IsEqualTo(
+            "1 blog http://localhost/blog\n2 2026 http://localhost/blog#y2026\n3 Hello, world http://localhost/blog/hello-world");
+        await Assert.That(html).Contains("<a href=\"/blog#y2026\">2026</a>");
+    }
+
+    [Test]
+    public async Task About_page_is_the_profile_of_the_sites_author()
+    {
+        // F-0342: a ProfilePage whose main entity is the author, not a plain WebPage.
+        using var client = shared.Factory.CreateClient();
+
+        var html = await client.GetStringAsync(new Uri("/about", UriKind.Relative));
+        using var json = JsonDocument.Parse(JsonLdOf(html));
+        var root = json.RootElement;
+        var person = root.GetProperty("mainEntity");
+
+        await Assert.That(root.GetProperty("@type").GetString()).IsEqualTo("ProfilePage");
+        await Assert.That(root.GetProperty("name").GetString()).IsEqualTo("About");
+        await Assert.That(person.GetProperty("@type").GetString()).IsEqualTo("Person");
+        await Assert.That(person.GetProperty("name").GetString()).IsEqualTo("Example Author");
+        await Assert.That(person.GetProperty("description").GetString()).IsEqualTo("Writes the sample posts.");
+        await Assert.That(person.GetProperty("sameAs")[0].GetString()).IsEqualTo("https://example.com/");
+    }
+
+    [Test]
+    public async Task A_page_without_dates_says_when_its_file_was_saved()
+    {
+        // F-0342: the sitemap's lastmod and the JSON-LD's dateModified, from the stored file.
+        using var client = shared.Factory.CreateClient();
+        var saved = ContentUrls.Moment(File.GetLastWriteTimeUtc(Path.Combine(SiteFactory.SeedPath, "content", "pages", "typography.md")));
+
+        var html = await client.GetStringAsync(new Uri("/typography", UriKind.Relative));
+        using var json = JsonDocument.Parse(JsonLdOf(html));
+
+        await Assert.That(json.RootElement.GetProperty("@type").GetString()).IsEqualTo("WebPage");
+        await Assert.That(json.RootElement.GetProperty("dateModified").GetString()).IsEqualTo(saved);
+    }
+
+    [Test]
+    public async Task Modified_prefers_the_front_matter_to_the_saved_time()
+    {
+        var saved = new DateTimeOffset(2026, 3, 4, 10, 30, 15, TimeSpan.FromHours(2));
+        ContentItem Page(DateOnly? updated) => new(ContentKind.Page, "x", "X", "en", "", "pages/x.md") { Updated = updated, SavedAt = saved };
+
+        await Assert.That(ContentUrls.Modified(Page(null))).IsEqualTo("2026-03-04T08:30:15Z");
+        await Assert.That(ContentUrls.Modified(Page(new DateOnly(2026, 2, 1)))).IsEqualTo("2026-02-01");
+        await Assert.That(ContentUrls.Modified(Page(null) with { SavedAt = null })).IsNull();
+    }
+
+    [Test]
+    public async Task Profile_links_are_web_pages_only()
+    {
+        var site = SiteSettings.Empty with
+        {
+            Authors = [new() { Id = "a", Name = "A", Links = [new() { Label = "Mail", Address = new Uri("mailto:a@example.com") }, new() { Label = "Web", Address = new Uri("https://example.com/a") }] }],
+        };
+        var about = new ContentItem(ContentKind.Page, JsonLd.AboutSlug, "About", "en", "", "pages/about.md");
+
+        using var json = JsonDocument.Parse(JsonLd.For(site, about, false, "https://example.com/about", "https://example.com", "https://example.com/og/x.png")!);
+        var person = json.RootElement.GetProperty("mainEntity");
+
+        await Assert.That(person.GetProperty("url").GetString()).IsEqualTo("https://example.com/a");
+        await Assert.That(person.GetProperty("sameAs").GetArrayLength()).IsEqualTo(1);
+    }
+
+    [Test]
     [Arguments("/", "WebSite")]
-    [Arguments("/about", "WebPage")]
+    [Arguments("/typography", "WebPage")]
+    [Arguments("/about", "ProfilePage")]
     public async Task Home_and_pages_have_json_ld(string path, string type)
     {
         var factory = shared.Factory;
@@ -268,7 +363,9 @@ internal sealed partial class SeoTests(SharedSite shared)
         await Assert.That(urls["http://localhost/blog/hello-world"]).IsEqualTo("2026-01-15");
         await Assert.That(urls["http://localhost/blog/encrypting-opentofu-state-with-key-vault"]).IsEqualTo("2026-05-01");
         await Assert.That(urls["http://localhost/"]).IsEqualTo("2026-10-12");
-        await Assert.That(urls["http://localhost/about"]).IsNull();
+        // A page without dates: when its file was saved (F-0342).
+        var about = File.GetLastWriteTimeUtc(Path.Combine(SiteFactory.SeedPath, "content", "pages", "about.md"));
+        await Assert.That(urls["http://localhost/about"]).IsEqualTo(ContentUrls.Moment(about));
     }
 
     [Test]

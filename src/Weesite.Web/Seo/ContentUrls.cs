@@ -52,6 +52,32 @@ internal static partial class ContentUrls
     /// <returns>The date, or null for pages without dates.</returns>
     public static DateOnly? LastChanged(ContentItem item) => item.Updated ?? item.Date;
 
+    /// <summary>Gets a date as written, without a time of day it doesn't have.</summary>
+    /// <param name="date">The date.</param>
+    /// <returns>Such as <c>2026-01-15</c>.</returns>
+    public static string Day(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    /// <summary>Gets a time as an RFC 3339 timestamp in UTC, to the second.</summary>
+    /// <param name="time">The time.</param>
+    /// <returns>Such as <c>2026-01-15T09:30:00Z</c>.</returns>
+    public static string Moment(DateTimeOffset time) =>
+        time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Gets when an item last changed, for the sitemap and JSON-LD (F-0342): its <c>updated</c>
+    /// date, else its publication date, as dates (the front matter has no time of day); for a page
+    /// without dates, when its file was last saved, to the second. The front matter comes first:
+    /// <c>updated</c> is the last notable change, and a file is also written when nothing a reader
+    /// sees changes.
+    /// </summary>
+    /// <param name="item">The item.</param>
+    /// <returns>A date or a timestamp; null when neither the item nor the store says.</returns>
+    public static string? Modified(ContentItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return LastChanged(item) is { } day ? Day(day) : item.SavedAt is { } saved ? Moment(saved) : null;
+    }
+
     /// <summary>
     /// Makes the rendered HTML's links, image sources and srcsets absolute, for feed readers that
     /// show it away from the site: each resolved against the item's own address, as a browser on
