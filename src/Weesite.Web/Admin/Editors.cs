@@ -123,7 +123,9 @@ internal sealed record EditorStatus(EditorRole? Role, DateTimeOffset? SessionsEn
 /// <param name="secrets">What waits for the secrets; none in tests that build it themselves.</param>
 internal sealed class ConfiguredAdmins(IConfiguration configuration, SecretsGate? secrets = null) : IEditorDirectory
 {
-    private (string? Value, IReadOnlyList<string> List, HashSet<string> Normalized) _read = (null, [], []);
+    // One object, swapped whole: as three fields, a reader could see one value's list with
+    // another's addresses, at the moment the secrets arrive (F-0327).
+    private Reading _read = new(null, [], []);
 
     /// <summary>Gets the configured admin addresses, as configured.</summary>
     /// <remarks>Read once the secrets are in: in the admin, or after <see cref="WhenLoadedAsync"/>.</remarks>
@@ -173,15 +175,15 @@ internal sealed class ConfiguredAdmins(IConfiguration configuration, SecretsGate
     }
 
     // Split again only when the setting changes: it's read on every role lookup.
-    private (string? Value, IReadOnlyList<string> List, HashSet<string> Normalized) Read()
+    private Reading Read()
     {
         var value = configuration["Site:Admins"];
-        var read = _read;
+        var read = Volatile.Read(ref _read);
         if (!string.Equals(read.Value, value, StringComparison.Ordinal) || (value is null && read.List.Count > 0))
         {
             var list = Split(value);
-            read = (value, list, [.. list.Select(Normalize)]);
-            _read = read;
+            read = new Reading(value, list, [.. list.Select(Normalize)]);
+            Volatile.Write(ref _read, read);
         }
 
         return read;
@@ -189,4 +191,7 @@ internal sealed class ConfiguredAdmins(IConfiguration configuration, SecretsGate
 
     private static string[] Split(string? value) =>
         (value ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    // The setting as read, its addresses, and those normalized; never changed once made.
+    private sealed record Reading(string? Value, IReadOnlyList<string> List, HashSet<string> Normalized);
 }
