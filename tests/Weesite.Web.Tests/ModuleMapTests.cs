@@ -11,22 +11,64 @@ namespace Weesite.Web.Tests;
 internal sealed partial class ModuleMapTests(SharedSite shared)
 {
     [Test]
-    [Arguments("/")]
-    [Arguments("/blog/hello-world")]
-    [Arguments("/admin/sign-in")]
-    public async Task Every_page_s_import_map_is_allowed_by_its_hash(string path)
+    [Arguments("/", false)]
+    [Arguments("/blog/hello-world", false)]
+    [Arguments("/no-such-page", false)]
+    [Arguments("/admin/sign-in", true)]
+    [Arguments("/admin/no-such-page", false)]
+    public async Task Every_page_s_import_map_is_allowed_by_its_hash(string path, bool admin)
     {
-        // A wrong hash would block the map, and the imports would go to the plain addresses.
+        // A wrong hash would block the map, and the imports would go to the plain addresses. A
+        // missing page under /admin shows the public not-found page, re-executed at its own path.
         using var client = shared.Factory.CreateClient();
         using var response = await client.GetAsync(new Uri(path, UriKind.Relative));
         var page = await response.Content.ReadAsStringAsync();
         var map = ImportMap().Match(page);
+        var modules = shared.Factory.Services.GetRequiredService<ModuleMap>();
 
         var hash = Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(map.Groups[1].Value)));
+        var scriptSrc = string.Join(' ', response.Headers.GetValues("Content-Security-Policy")).Split(';').Single(d => d.Trim().StartsWith("script-src ", StringComparison.Ordinal));
 
         await Assert.That(map.Success).IsTrue();
-        await Assert.That(string.Join(' ', response.Headers.GetValues("Content-Security-Policy"))).Contains($"script-src 'self' 'sha256-{hash}'");
+        await Assert.That(map.Groups[1].Value).IsEqualTo(admin ? modules.Json : modules.PublicJson);
+        await Assert.That(scriptSrc).Contains($"'sha256-{hash}'");
         await Assert.That(page.IndexOf("type=\"importmap\"", StringComparison.Ordinal)).IsLessThan(page.IndexOf("type=\"module\"", StringComparison.Ordinal));
+    }
+
+    [Test]
+    public async Task Public_pages_map_only_what_their_scripts_import()
+    {
+        // F-0342: public pages listed the admin's modules, and Google found /admin through them.
+        var map = shared.Factory.Services.GetRequiredService<ModuleMap>();
+        var imports = JsonElement.Parse(map.PublicJson).GetProperty("imports").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+        var all = JsonElement.Parse(map.Json).GetProperty("imports").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+
+        await Assert.That(imports.Keys).Contains("/visitor-proof.js").And.Contains("/clipboard.js").And.Contains("/comments-moderation.js").And.Contains("/texts.js");
+        await Assert.That(imports.Keys.Where(k => k.StartsWith("/admin/", StringComparison.Ordinal) || !k.StartsWith('/', StringComparison.Ordinal))).IsEmpty();
+        await Assert.That(imports.Values.Where(v => v.Contains("/admin/", StringComparison.Ordinal) || v.Contains("/lib/", StringComparison.Ordinal))).IsEmpty();
+        // Each the same address as in the admin's map.
+        await Assert.That(imports.Where(i => all[i.Key] != i.Value)).IsEmpty();
+        await Assert.That(map.PublicHash).IsNotEqualTo(map.Hash);
+        await Assert.That(map.Allow("script-src 'self'; style-src 'self'")).IsEqualTo($"script-src 'self' {map.Hash} {map.PublicHash}; style-src 'self'");
+        await Assert.That(map.JsonFor("/admin")).IsEqualTo(map.Json);
+        await Assert.That(map.JsonFor("/ADMIN/edit")).IsEqualTo(map.Json);
+        await Assert.That(map.JsonFor("/administration")).IsEqualTo(map.PublicJson);
+        await Assert.That(map.JsonFor("/oauth/authorize")).IsEqualTo(map.PublicJson);
+    }
+
+    [Test]
+    public async Task No_public_script_needs_the_admin_s_map()
+    {
+        // The public map is enough for every script a public page can load: none outside admin/
+        // reaches a module only the admin's map has.
+        var map = shared.Factory.Services.GetRequiredService<ModuleMap>();
+        var publicAddresses = JsonElement.Parse(map.PublicJson).GetProperty("imports").EnumerateObject().Select(p => p.Value.GetString()).ToHashSet(StringComparer.Ordinal);
+        var web = Path.Combine(Weesite.Tests.RepoPaths.Root, "src", "Weesite.Web", "wwwroot");
+
+        foreach (var script in Directory.EnumerateFiles(web, "*.js").Select(Path.GetFileName))
+        {
+            await Assert.That(map.PreloadsOf(script!).Where(p => !publicAddresses.Contains(p))).IsEmpty().Because(script!);
+        }
     }
 
     // The year-long caching itself comes from the published app's asset manifest; a test host

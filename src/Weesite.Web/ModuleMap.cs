@@ -25,6 +25,11 @@ namespace Weesite.Web;
 /// page's own path, as the site has no <c>&lt;base&gt;</c>.
 /// </para>
 /// <para>
+/// Two fixed maps (F-0342): the admin's, with every imported module, and the public site's, with
+/// only what its own scripts import, so public pages don't list the admin's modules for crawlers
+/// to find. <see cref="JsonFor"/> picks one by the page's path, and the policy allows both.
+/// </para>
+/// <para>
 /// Built once, from the static assets' endpoints (each fingerprinted address has its file's name
 /// as its label) and the scripts' own static imports. A worker's script isn't mapped: import maps
 /// don't reach workers.
@@ -37,13 +42,37 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
     // Where the vendored browser packages are (scripts/vendor.sh, T-0226).
     private const string Lib = "lib/";
 
+    // The admin's scripts: what only they import is in the admin's map alone (F-0342).
+    private const string Admin = "admin/";
+
     private readonly Lazy<State> _state = new(() => Build(endpoints, environment));
 
-    /// <summary>Gets the text of the <c>&lt;script type="importmap"&gt;</c> element; empty when no module imports another.</summary>
-    public string Json => _state.Value.Json;
+    /// <summary>
+    /// Gets the text of the admin's <c>&lt;script type="importmap"&gt;</c> element, with every module
+    /// a script imports; empty when no module imports another.
+    /// </summary>
+    public string Json => _state.Value.Admin.Json;
 
-    /// <summary>Gets the map's CSP source, such as <c>'sha256-…'</c>; empty without a map.</summary>
-    public string Hash => _state.Value.Hash;
+    /// <summary>Gets the admin's map's CSP source, such as <c>'sha256-…'</c>; empty without a map.</summary>
+    public string Hash => _state.Value.Admin.Hash;
+
+    /// <summary>
+    /// Gets the public site's map: only what the public pages' scripts import, so its pages don't
+    /// list the admin's modules (F-0342); empty when they import nothing.
+    /// </summary>
+    public string PublicJson => _state.Value.Public.Json;
+
+    /// <summary>Gets the public site's map's CSP source; empty without a map.</summary>
+    public string PublicHash => _state.Value.Public.Hash;
+
+    /// <summary>
+    /// Gets the map for a page at a path: the admin's under <c>/admin</c>, where its scripts load,
+    /// and the public site's elsewhere. An admin's script is never on a page outside <c>/admin</c>.
+    /// </summary>
+    /// <param name="path">The request's path.</param>
+    /// <returns>The map's text; empty without a map.</returns>
+    public string JsonFor(PathString path) =>
+        path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase) ? Json : PublicJson;
 
     /// <summary>Gets the fingerprinted addresses of what a page script imports, directly or through another module.</summary>
     /// <param name="script">The script's file in the web root, such as <c>comments.js</c>.</param>
@@ -51,13 +80,18 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
     public IReadOnlyList<string> PreloadsOf(string script) =>
         _state.Value.Preloads.TryGetValue(script, out var preloads) ? preloads : [];
 
-    /// <summary>Gets a Content Security Policy that allows the map besides the site's own scripts.</summary>
+    /// <summary>
+    /// Gets a Content Security Policy that allows the maps besides the site's own scripts: both of
+    /// them, each by its hash, so a page that a status code or an error re-executes elsewhere is
+    /// allowed whichever map it renders.
+    /// </summary>
     /// <param name="policy">A policy with <c>script-src 'self'</c>.</param>
-    /// <returns>The policy with the map's hash in <c>script-src</c>.</returns>
+    /// <returns>The policy with the maps' hashes in <c>script-src</c>.</returns>
     public string Allow(string policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
-        return Hash.Length == 0 ? policy : policy.Replace("script-src 'self'", $"script-src 'self' {Hash}", StringComparison.Ordinal);
+        var hashes = string.Join(' ', new[] { Hash, PublicHash }.Where(h => h.Length > 0).Distinct(StringComparer.Ordinal));
+        return hashes.Length == 0 ? policy : policy.Replace("script-src 'self'", $"script-src 'self' {hashes}", StringComparison.Ordinal);
     }
 
     private static State Build(EndpointDataSource endpoints, IWebHostEnvironment environment)
@@ -86,34 +120,46 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
             script => ImportsOf(files, script, packages).Where(i => fingerprinted.ContainsKey(i.File)).ToList(),
             StringComparer.Ordinal);
 
-        // Only what the site's own scripts reach: Lit's core, not every module it ships.
-        var reached = new HashSet<string>(StringComparer.Ordinal);
-        var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        var next = new Queue<string>(fingerprinted.Keys.Where(s => !s.StartsWith(Lib, StringComparison.Ordinal)));
-        while (next.TryDequeue(out var script))
+        // Only what the site's own scripts reach: Lit's core, not every module it ships. The admin's
+        // map from all of them; the public site's from the scripts outside admin/ (F-0342).
+        Map MapOf(IEnumerable<string> scripts)
         {
-            foreach (var (specifier, file, _) in imports[script])
+            var reached = new HashSet<string>(StringComparer.Ordinal);
+            var map = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            var next = new Queue<string>(scripts);
+            while (next.TryDequeue(out var script))
             {
-                map[specifier] = fingerprinted[file];
-                if (reached.Add(file))
+                foreach (var (specifier, file, _) in imports[script])
                 {
-                    next.Enqueue(file);
+                    map[specifier] = fingerprinted[file];
+                    if (reached.Add(file))
+                    {
+                        next.Enqueue(file);
+                    }
                 }
             }
+
+            if (map.Count == 0)
+            {
+                return new Map("", "");
+            }
+
+            var json = JsonSerializer.Serialize(new Dictionary<string, SortedDictionary<string, string>> { ["imports"] = map });
+            return new Map(json, $"'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(json)))}'");
         }
 
-        if (map.Count == 0)
+        List<string> own = [.. fingerprinted.Keys.Where(s => !s.StartsWith(Lib, StringComparison.Ordinal))];
+        var admin = MapOf(own);
+        if (admin.Json.Length == 0)
         {
-            return new State("", "", []);
+            return new State(admin, admin, []);
         }
 
-        var json = JsonSerializer.Serialize(new Dictionary<string, SortedDictionary<string, string>> { ["imports"] = map });
-        var hash = $"'sha256-{Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(json)))}'";
         var preloads = imports.Keys.ToFrozenDictionary(
             script => script,
             script => (IReadOnlyList<string>)[.. Reachable(script, imports).Select(s => fingerprinted[s])],
             StringComparer.Ordinal);
-        return new State(json, hash, preloads);
+        return new State(admin, MapOf(own.Where(s => !s.StartsWith(Admin, StringComparison.Ordinal))), preloads);
     }
 
     // The modules a script reaches through its static imports, breadth first, each once.
@@ -298,5 +344,8 @@ internal sealed partial class ModuleMap(EndpointDataSource endpoints, IWebHostEn
         };
     }
 
-    private sealed record State(string Json, string Hash, FrozenDictionary<string, IReadOnlyList<string>> Preloads);
+    // A map's text and its CSP source; both empty without a map.
+    private sealed record Map(string Json, string Hash);
+
+    private sealed record State(Map Admin, Map Public, FrozenDictionary<string, IReadOnlyList<string>> Preloads);
 }

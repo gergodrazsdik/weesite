@@ -11,10 +11,11 @@ The visitor's theme choice is rendered from the first byte (data-theme), so ther
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     @* Before any module script: the imported modules at their fingerprinted addresses (T-0225).
-    The one inline script, allowed by its hash; its text is exactly ModuleMap.Json. *@
-    @if (Modules.Json.Length > 0)
+    The one inline script, allowed by its hash; its text is exactly one of ModuleMap's two maps:
+    the admin's under /admin, the public site's elsewhere (F-0342). *@
+    @if (ImportMap.Length > 0)
     {
-        <script type="importmap">@((MarkupString)Modules.Json)</script>
+        <script type="importmap">@((MarkupString)ImportMap)</script>
     }
     @* The site's favicon, else its logo, when Site settings has one (T-0116, T-0118), otherwise Weesite's. *@
     @if (SiteLogo.FaviconName(Content.Current.Site) is { } logo)
@@ -64,6 +65,9 @@ The visitor's theme choice is rendered from the first byte (data-theme), so ther
     private bool IsAdmin => HttpContext?.Request.Path is { } path
         && path.StartsWithSegments("/admin", StringComparison.OrdinalIgnoreCase)
         && !path.StartsWithSegments("/admin/preview", StringComparison.OrdinalIgnoreCase);
+
+    // Every module outside a request, as there's no path to go by.
+    private string ImportMap => HttpContext is { } context ? Modules.JsonFor(context.Request.Path) : Modules.Json;
 
     // The admin, its sign-in and the apps' consent page are in English for every site
     // (docs/languages.md), so they say so: a screen reader reads them as English (T-0177).
