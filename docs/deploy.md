@@ -496,6 +496,10 @@ Weesite's `main` moves between releases. A release is a tag, `v<x.y.z>`, with it
 - **You change Weesite in your fork.** Merge upstream when you choose: a release tag (`git merge v1.1.0`) for a finished version, or `upstream/main` for the newest. Do it on a branch and open a pull request, so CI checks the merged code before it reaches test, and read the release notes as above.
 - **You work on Weesite itself.** Each merge to `main` goes to test; promote a build to prod when it's ready, and `just release` tags the version once prod runs it.
 
+### Going back to 1.1
+
+1.1 doesn't know the consent's **Ask me in the app before anything is published** option ([mcp.md](mcp.md#ask-before-publishing)): an app connected with it under a later release publishes without asking once the site runs 1.1 again. Before you deploy a 1.1 image to an environment, revoke the apps allowed to publish there (**Your profile → Connected apps**; admins see every editor's under **Editors**), and connect them again after the rollback.
+
 ## Remove an install
 
 Deleting the three resource groups removes almost everything. A few things live outside them: the sign-in app registrations in Entra, the bootstrap's custom roles on the subscription, and on GitHub the package. The commands name each one exactly; with a [second install](#second-install), put its instance in the names (`weesite-second-test`, `rg-weesite-second-test`, and so on), so nothing of another install in the same subscription or tenant matches.
