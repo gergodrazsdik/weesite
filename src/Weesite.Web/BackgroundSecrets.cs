@@ -17,18 +17,27 @@ internal sealed class BackgroundSecrets : IConfigurationSource
 {
     private static readonly TimeSpan[] Retries = [TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1)];
 
+    /// <summary>How many of the latest failures are kept, beside the first (F-0324).</summary>
+    public const int KeptLast = 3;
+
     private readonly Func<CancellationToken, Task<IReadOnlyDictionary<string, string?>>> _load;
+    private readonly TimeProvider _time;
     private readonly TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly List<Exception> _failures = [];
+    private readonly Lock _failuresLock = new();
+    private readonly Queue<SecretsLoadFailure> _lastFailures = new();
+    private SecretsLoadFailure? _firstFailure;
+    private int _failureCount;
     private Dictionary<string, string?> _values = [with(StringComparer.OrdinalIgnoreCase)];
     private int _started;
 
     /// <summary>Initializes a new instance of the <see cref="BackgroundSecrets"/> class.</summary>
     /// <param name="load">Loads the secrets, as configuration keys and values.</param>
-    public BackgroundSecrets(Func<CancellationToken, Task<IReadOnlyDictionary<string, string?>>> load)
+    /// <param name="time">The clock the waits between attempts are on; the system's by default.</param>
+    public BackgroundSecrets(Func<CancellationToken, Task<IReadOnlyDictionary<string, string?>>> load, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(load);
         _load = load;
+        _time = time ?? TimeProvider.System;
     }
 
     private event Action? Changed;
@@ -42,14 +51,29 @@ internal sealed class BackgroundSecrets : IConfigurationSource
     /// <summary>Gets how many secrets came in.</summary>
     public int Count => _values.Count;
 
-    /// <summary>Gets the failures so far, newest last, each retried.</summary>
-    public IReadOnlyList<Exception> Failures
+    /// <summary>Gets how many attempts have failed so far, each retried.</summary>
+    public int FailureCount
     {
         get
         {
-            lock (_failures)
+            lock (_failuresLock)
             {
-                return [.. _failures];
+                return _failureCount;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the failures kept: the first and the last <see cref="KeptLast"/>, oldest first. Not all
+    /// of them: a vault that's unreachable for a day fails about 1,440 times (F-0324).
+    /// </summary>
+    public IReadOnlyList<SecretsLoadFailure> Failures
+    {
+        get
+        {
+            lock (_failuresLock)
+            {
+                return _firstFailure is { } first ? [first, .. _lastFailures] : [];
             }
         }
     }
@@ -108,12 +132,24 @@ internal sealed class BackgroundSecrets : IConfigurationSource
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                lock (_failures)
+                lock (_failuresLock)
                 {
-                    _failures.Add(ex);
+                    var failure = new SecretsLoadFailure(++_failureCount, ex);
+                    if (_firstFailure is null)
+                    {
+                        _firstFailure = failure;
+                    }
+                    else
+                    {
+                        _lastFailures.Enqueue(failure);
+                        if (_lastFailures.Count > KeptLast)
+                        {
+                            _lastFailures.Dequeue();
+                        }
+                    }
                 }
 
-                await Task.Delay(Retries[Math.Min(attempt, Retries.Length - 1)]);
+                await Task.Delay(Retries[Math.Min(attempt, Retries.Length - 1)], _time);
             }
         }
     }
@@ -139,6 +175,11 @@ internal sealed class BackgroundSecrets : IConfigurationSource
         }
     }
 }
+
+/// <summary>A failed attempt to load the secrets.</summary>
+/// <param name="Attempt">Which attempt it was, from 1.</param>
+/// <param name="Exception">What it threw.</param>
+internal sealed record SecretsLoadFailure(int Attempt, Exception Exception);
 
 /// <summary>
 /// Waits for the configuration's <see cref="BackgroundSecrets"/> (T-0192). Without any, as in
@@ -322,7 +363,10 @@ internal static partial class SecretsGateMiddleware
         });
     }
 
-    /// <summary>Logs the secrets' load once it's done, and each failed attempt (T-0192).</summary>
+    /// <summary>
+    /// Logs the secrets' load once it's done (T-0192): how many attempts failed before, and the
+    /// first and the last few of them, not every one (F-0324).
+    /// </summary>
     /// <param name="app">The app, just built.</param>
     public static void LogSecretsWhenLoaded(this WebApplication app)
     {
@@ -335,12 +379,18 @@ internal static partial class SecretsGateMiddleware
             app.Lifetime.ApplicationStarted.Register(() => source.Loaded.ContinueWith(
                 _ =>
                 {
-                    foreach (var failure in source.Failures)
+                    var at = (long)(source.LoadedAt ?? TimeSpan.Zero).TotalMilliseconds;
+                    if (source.FailureCount is 0)
                     {
-                        LogRetried(logger, failure);
+                        LogLoaded(logger, source.Count, at);
+                        return;
                     }
 
-                    LogLoaded(logger, source.Count, (long)(source.LoadedAt ?? TimeSpan.Zero).TotalMilliseconds);
+                    LogLoadedAfterFailures(logger, source.Count, at, source.FailureCount);
+                    foreach (var failure in source.Failures)
+                    {
+                        LogRetried(logger, failure.Exception, failure.Attempt, source.FailureCount);
+                    }
                 },
                 CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously,
@@ -351,7 +401,7 @@ internal static partial class SecretsGateMiddleware
                 await Task.Delay(gate.Limit);
                 if (!source.Loaded.IsCompleted && source.Failures is [.., var last])
                 {
-                    LogStillFailing(logger, last, source.Failures.Count);
+                    LogStillFailing(logger, last.Exception, source.FailureCount);
                 }
             });
         }
@@ -360,8 +410,11 @@ internal static partial class SecretsGateMiddleware
     [LoggerMessage(Level = LogLevel.Information, Message = "Key Vault secrets in at {At} ms after the process began ({Count} secrets)")]
     private static partial void LogLoaded(ILogger logger, int count, long at);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the Key Vault secrets failed and was tried again")]
-    private static partial void LogRetried(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Key Vault secrets in at {At} ms after the process began ({Count} secrets), after {Failures} failed attempts; the first and the last ones follow")]
+    private static partial void LogLoadedAfterFailures(ILogger logger, int count, long at, int failures);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Loading the Key Vault secrets failed (attempt {Attempt} of {Failures} that failed) and was tried again")]
+    private static partial void LogRetried(ILogger logger, Exception exception, int attempt, int failures);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "The Key Vault secrets still aren't in after {Attempts} attempts: sign-in, the admin and mail wait for them, and answer 503 meanwhile")]
     private static partial void LogStillFailing(ILogger logger, Exception exception, int attempts);

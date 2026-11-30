@@ -91,6 +91,40 @@ internal sealed class BackgroundSecretsTests
     }
 
     [Test]
+    public async Task Many_failed_loads_keep_a_count_the_first_and_the_last_few()
+    {
+        // F-0324: every failure was kept and logged once the secrets came in, about 1,440 a day at
+        // the one-minute wait between attempts.
+        const int Failing = 10;
+        var attempts = 0;
+        var clock = new WaitingClock();
+        var source = new BackgroundSecrets(
+            _ => Interlocked.Increment(ref attempts) is var attempt && attempt <= Failing
+                ? throw new InvalidOperationException($"No token yet, attempt {attempt}.")
+                : Task.FromResult<IReadOnlyDictionary<string, string?>>(Secrets),
+            clock);
+        using var configuration = Configuration(source);
+        for (var i = 0; i < Failing; i++)
+        {
+            await clock.Waiting.WaitAsync(Enough);
+            clock.Fake.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await source.Loaded.WaitAsync(Enough);
+        using var log = new LogLines();
+        await using var site = new SiteFactory();
+        await using var factory = With(site, source, log);
+        using var client = factory.CreateClient();
+        await Eventually.TrueAsync(() => log.Lines.Any(l => l.Contains("Key Vault secrets in at ", StringComparison.Ordinal)), "the secrets' line");
+
+        await Assert.That(source.FailureCount).IsEqualTo(Failing);
+        await Assert.That(source.Failures.Select(f => f.Attempt)).IsEquivalentTo([1, 8, 9, 10], TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(source.Failures[^1].Exception.Message).IsEqualTo("No token yet, attempt 10.");
+        await Assert.That(log.Lines).Contains(l => l.StartsWith("Weesite.Secrets Information: Key Vault secrets in at ", StringComparison.Ordinal) && l.Contains($"({Secrets.Count} secrets), after {Failing} failed attempts", StringComparison.Ordinal));
+        await Assert.That(log.Lines.Count(l => l.StartsWith("Weesite.Secrets Warning: Loading the Key Vault secrets failed", StringComparison.Ordinal))).IsEqualTo(1 + BackgroundSecrets.KeptLast);
+    }
+
+    [Test]
     public async Task Without_background_secrets_nothing_waits()
     {
         using var configuration = new ConfigurationManager();
