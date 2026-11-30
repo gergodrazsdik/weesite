@@ -119,7 +119,9 @@ internal static partial class AgentText
 
         if (site.Authors.Count > 0)
         {
-            text.Append("By ").AppendJoin(", ", site.Authors.Select(a => a.Name)).Append(". ");
+            // Each name once (F-0342): two authors can share a name, as an author profile and the
+            // settings' entry for the same person can.
+            text.Append("By ").AppendJoin(", ", site.Authors.Select(a => a.Name).Distinct(StringComparer.Ordinal)).Append(". ");
         }
 
         text.Append("Every post and page is also available as Markdown: add `.md` to its URL, or ask for `text/markdown` in the `Accept` header.\n");

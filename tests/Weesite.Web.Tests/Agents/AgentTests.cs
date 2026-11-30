@@ -227,4 +227,20 @@ internal sealed class AgentTests(SharedSite shared)
         await Assert.That(markdown).Contains("[x](//cdn.example/x)");
         await Assert.That(markdown).Contains("[y](https://example.com/about)");
     }
+
+    [Test]
+    public async Task Llms_txt_names_each_author_once()
+    {
+        // F-0342: two authors with the same name, as a profile and the settings' entry can be,
+        // read "By Example Author, Example Author".
+        var site = Weesite.Content.SiteSettings.Empty with
+        {
+            Name = "Example Site",
+            Authors = [new() { Id = "one", Name = "Example Author" }, new() { Id = "two", Name = "Example Author" }, new() { Id = "three", Name = "Another Author" }],
+        };
+
+        var text = AgentText.Index(Weesite.Content.ContentCatalog.Build(site, []), "https://example.com");
+
+        await Assert.That(text).Contains("\nBy Example Author, Another Author. ");
+    }
 }
