@@ -4,7 +4,7 @@ What's open and next, from release 1.1 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0241, F-0338, Q-0019, MT-0002.
+Next free IDs: T-0241, F-0343, Q-0019, MT-0002.
 
 ## Now
 
@@ -129,7 +129,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] A manual test plan for the maintainer: what changed since 1.1, step by step — 2026-11-30: 44 steps on test (main as merged on 2026-11-30) in eight sections (pending changes on Azure, the editor, comments signed out, moderation, menu and profile, apps over MCP, devices and access, clean-up); 43 passed, the digest mail skipped. From its notes: the Comments page's bulk buttons now wait until a comment is ticked (branch `fix/bulk-buttons`)
   - [x] A review of the changes since 1.1 (`v1.1.0`), for correctness and safety: done in eight parallel parts on 2026-11-30, found F-0310 to F-0327 and Q-0014, Q-0015; fixed in five parallel branches the same day; Q-0016 left for the maintainer
   - [x] A UI test round with Claude in Chrome on test (maintainer, 2026-11-29): the public site and the admin, driven through the browser, with what it finds added as findings — 2026-11-30: pending changes, scheduling, the editor, code, comments (bulk moderation included), the admin pages and the public site at full, 645 and 390 px wide; found F-0329 to F-0336, Q-0017, Q-0018; not covered: the comment form signed out, and real 200% zoom
-  - [ ] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome)
+  - [x] An SEO check: prod's pages analysed, and Google Search Console and Bing Webmaster Tools looked at (Claude in Chrome) — 2026-11-30: the pages' tags, canonicals, Open Graph, JSON-LD (validates), 404, robots, sitemap, feeds and llms.txt are sound, PageSpeed 94–100; Google has nearly the whole sitemap indexed; found F-0338 to F-0342, all in 1.2 at the maintainer's word. For the maintainer, not the software: Bing has crawled only the home page though its sitemap and IndexNow pings arrive (request indexing of the posts by hand and watch); the home page's description is short; post titles with the site's name pass 60 characters (an SEO title shortens one)
   - [ ] Dependencies updated until the release; what comes after rolls forward to the next
   - [x] F-0268 closed before the release (maintainer, 2026-11-30): prod's memory levels off without a restart, checked after 2026-11-30 15:46 UTC; if it still climbs, fixed first
   - [ ] Release 1.2: `just version 1.2.0`, then the maintainer's `just release`
@@ -245,6 +245,17 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] The Archived status's help doesn't say Save applies it at once (ADR 0013: status changes act at once), beside Published's "Save keeps your changes here, not public yet"
   - [-] `htc` highlights unevenly: bat's own syntax for HTML Components, not Weesite's; left as it is
 - [x] F-0337 Leftovers from the UI round's fixes (2026-11-30): the moderators' Approve, Reject and Remove buttons on a post (`comments-moderation.js`) name only the action, not the comment (F-0334); the "Edited {0}" tooltip a script sets after a visitor's edit is in the browser's locale (F-0336); a live item's Scheduled status help doesn't say Save takes it off the site at once (F-0336); the media picker's insert can't be undone with Ctrl+Z, as the toolbar's edits now can (T-0239) Fixed: the moderators' buttons on a post name the writer and time, the "Edited" tooltip uses the site's format (`siteTime` in `comment-text.js`, with the zone from the page), a live item's Scheduled help says Save takes it off at once, and the media picker inserts through `admin/text-input.js`, as the editor's edits do — 2026-11-30, branch `fix/ui-leftovers`
+- [ ] F-0338 List pages keep a trailing slash in their canonical (SEO round for 1.2, 2026-11-30): `/blog/`, `/blog/tags/` and `/blog/tags/<tag>/` answer 200 with `canonical` and `og:url` ending in "/", as `PageMeta` takes other pages' address from the request path; posts and pages use their own. Fix: the canonical without the trailing slash (or a redirect to it)
+- [ ] F-0339 The blog list, the tags index and tag pages without a description share the site's tagline as their description (SEO round for 1.2): 16 of 30 sitemap URLs on prod. Fix: a description of their own, such as "Posts tagged #wsl on <site>", for each
+- [ ] F-0340 The home page's banner is slow on phones (SEO round for 1.2): a plain `<img>` of the 2400 px original, without the media library's WebP `srcset`, `sizes` or `width`/`height` (mobile LCP 3.2 s, 298 KiB to save); a post's first image is lazy-loaded too, which delays the largest paint. Fix: the banner as post images are written, and the first image of a post eager
+- [ ] F-0341 Markdown copies of pages (`/blog/x.md` and content negotiation) send no canonical (SEO round for 1.2): Google crawled one as a page of its own. Fix: `Link: <page>; rel="canonical"` on Markdown answers, so search engines index the page while agents still get the Markdown
+- [ ] F-0342 Smaller structured-data and crawl items (SEO round for 1.2):
+  - [ ] Static pages have no `lastmod` in the sitemap (they have no date): use when they last changed
+  - [ ] JSON-LD `dateModified` equals `datePublished`, both at midnight: the real update time where it's known
+  - [ ] Posts show breadcrumbs but have no `BreadcrumbList` markup
+  - [ ] The About page is a `WebPage`: `ProfilePage` with the site's `Person` fits it
+  - [ ] `llms.txt` says "By <name>, <name>" when two authors share a name: names once
+  - [ ] Public pages' import map lists `/admin/*.js` modules, and Google found `/admin` through it (or the hidden editor link): only the modules a page can load
 
 ## Open questions
 
