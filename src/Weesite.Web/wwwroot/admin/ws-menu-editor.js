@@ -11,7 +11,12 @@
 // move and remove buttons, the preview and the status line render from the editor's state. The
 // rows are the server's, with their fields, so the form posts the same names and values; lit-html
 // puts them in the state's order, as it renders the nodes it's given.
+//
+// Leaving with unsaved changes asks first, as the editor does (F-0335, leave-check.js): the
+// form's fields once the rows are numbered, so moving an item and back isn't a change. A page the
+// server rendered after a failed save (data-unsaved) counts as changed.
 import { LitElement, html, nothing, render } from "lit";
+import { askBeforeLeaving } from "./leave-check.js";
 import { addressField, dropIndex, hasItem, moved, nextItem, previewLabels } from "./menu-rows.js";
 import { fill } from "../texts.js";
 
@@ -67,6 +72,11 @@ class WsMenuEditor extends LitElement {
       }
     });
     this.addEventListener("dragend", () => this.dragEnd());
+
+    const form = this.closest("form");
+    if (form) {
+      this.updateComplete.then(() => askBeforeLeaving(form, { unsaved: this.dataset.unsaved === "true" }));
+    }
   }
 
   // A text from the element's data attributes, its {0}, {1} filled with the values.

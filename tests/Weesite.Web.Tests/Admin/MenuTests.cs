@@ -99,6 +99,10 @@ internal sealed partial class MenuTests
         await Assert.That(WebUtility.HtmlDecode(html)).Contains(message);
         await Assert.That(await File.ReadAllTextAsync(Path.Combine(copy.Root, "settings", "site.json"))).IsEqualTo(before);
         await FieldErrors.AssertMarkedAsync(html, field switch { "Rows[0].Href" => "menu-href-0", "Rows[0].Target" => "menu-target-0", _ => "menu-label-0" });
+
+        // What was posted isn't saved: leaving the page asks first (F-0335).
+        await Assert.That(html).Contains("data-unsaved=\"true\"");
+        await Assert.That(page).DoesNotContain("data-unsaved");
     }
 
     [Test]

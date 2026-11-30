@@ -71,6 +71,48 @@ internal sealed partial class EditorTests
     }
 
     [Test]
+    public async Task Leaving_the_menu_with_unsaved_changes_asks_first_and_saving_doesnt()
+    {
+        // F-0335: the browser's "Leave site?" question, as the editor and the media page ask.
+        var asked = new List<string>();
+        Page.Dialog += (_, dialog) =>
+        {
+            asked.Add(dialog.Type);
+            _ = dialog.AcceptAsync();
+        };
+        var rows = Page.Locator(".menu-row");
+        var posts = Page.GetByRole(AriaRole.Link, new() { Name = "Posts" }).First;
+
+        // Moved down and back up: nothing changed, so it leaves without asking.
+        await Page.OpenAsync(site.At("/admin/menu"));
+        await rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move Blog down" }).ClickAsync();
+        await rows.Nth(1).GetByRole(AriaRole.Button, new() { Name = "Move Blog up" }).ClickAsync();
+        await Expect(rows.Nth(0).GetByLabel("Label")).ToHaveValueAsync("Blog");
+        await posts.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
+        await Assert.That(asked).IsEmpty();
+
+        // Moved: asks, and leaves once accepted.
+        await Page.OpenAsync(site.At("/admin/menu"));
+        await rows.Nth(0).GetByRole(AriaRole.Button, new() { Name = "Move Blog down" }).ClickAsync();
+        await Expect(rows.Nth(1).GetByLabel("Label")).ToHaveValueAsync("Blog");
+        await posts.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
+        await Assert.That(asked).IsEquivalentTo(["beforeunload"]);
+
+        // Saved: no question, neither on the way nor after. A space after a label is a change here,
+        // and saving trims it, so the menu the other tests read stays as it was.
+        asked.Clear();
+        await Page.OpenAsync(site.At("/admin/menu"));
+        await rows.Nth(0).GetByLabel("Label").FillAsync("Blog ");
+        await Page.GetByRole(AriaRole.Button, new() { Name = "Save", Exact = true }).ClickAsync();
+        await Expect(Page.Locator(".admin-main .notice.success")).ToBeVisibleAsync(new() { Timeout = UploadTimeout });
+        await posts.ClickAsync();
+        await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/posts$"));
+        await Assert.That(asked).IsEmpty();
+    }
+
+    [Test]
     public async Task The_menu_editor_reorders_rows_by_dragging_their_number()
     {
         await Page.OpenAsync(site.At("/admin/menu"));
