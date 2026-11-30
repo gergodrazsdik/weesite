@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- **The home page's banner, when it's an image from Media, loads a WebP copy sized for the screen** and keeps its space while loading, instead of the full-size original; **the first image of a post or page loads at once** rather than lazily, so the page's largest image shows sooner.
+- **Structured data:** posts list their breadcrumbs (`BreadcrumbList`), the About page is a `ProfilePage` of the site's author, dates are given as written (no invented midnight), and a page's `dateModified` is when it last changed. The sitemap gives a page without dates the time it was last saved.
 - **An admin can approve a removed comment again**, from the Comments page's Rejected tab or through MCP, until its text is cleared 30 days after its removal; it returns to its place on the post.
 - **The admin's scripts take their texts from `AdminResource.resx`** with the rest of the admin: the editor's toolbar and dialogs, the media picker, the menu and theme editors, and the copy and confirm messages. A translation of the admin now covers them too ([languages](docs/languages.md)).
 - **Code scanning runs from the `codeql` workflow** instead of GitHub's default setup, and now covers the browser scripts too; pull requests that change only docs skip it. `just github-settings` turns default setup off, so run it once after updating (`docs/deploy.md`).
@@ -38,6 +40,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- **One address per page for search engines:** the blog list, the tags index and tag pages no longer end their canonical address and `og:url` in "/" when visited with one; and Markdown copies of posts and pages (`.md` and `Accept: text/markdown`) name the HTML page as canonical in a `Link` header, so the page is indexed rather than its copy.
+- **The blog list, the tags index and tag pages without a description get one of their own** that says what they list, instead of repeating the site's tagline.
+- **`llms.txt` names each author once**, and public pages' import map no longer lists the admin's scripts (the hidden editor link is `nofollow` too).
 - **The editor keeps an edit typed just before leaving** in the browser, and asks before leaving even while the page is still loading; after a save that changed nothing, it no longer offers back text removed before saving.
 - **While a published item's changes wait, the editor's header says when they were last saved**, not when the published version was.
 - **Scheduling waiting changes:** the time field names its format and keeps the typed time after an error, and a new try no longer shows the old error beside the browser's.

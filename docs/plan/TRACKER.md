@@ -245,17 +245,17 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - [x] The Archived status's help doesn't say Save applies it at once (ADR 0013: status changes act at once), beside Published's "Save keeps your changes here, not public yet"
   - [-] `htc` highlights unevenly: bat's own syntax for HTML Components, not Weesite's; left as it is
 - [x] F-0337 Leftovers from the UI round's fixes (2026-11-30): the moderators' Approve, Reject and Remove buttons on a post (`comments-moderation.js`) name only the action, not the comment (F-0334); the "Edited {0}" tooltip a script sets after a visitor's edit is in the browser's locale (F-0336); a live item's Scheduled status help doesn't say Save takes it off the site at once (F-0336); the media picker's insert can't be undone with Ctrl+Z, as the toolbar's edits now can (T-0239) Fixed: the moderators' buttons on a post name the writer and time, the "Edited" tooltip uses the site's format (`siteTime` in `comment-text.js`, with the zone from the page), a live item's Scheduled help says Save takes it off at once, and the media picker inserts through `admin/text-input.js`, as the editor's edits do — 2026-11-30, branch `fix/ui-leftovers`
-- [ ] F-0338 List pages keep a trailing slash in their canonical (SEO round for 1.2, 2026-11-30): `/blog/`, `/blog/tags/` and `/blog/tags/<tag>/` answer 200 with `canonical` and `og:url` ending in "/", as `PageMeta` takes other pages' address from the request path; posts and pages use their own. Fix: the canonical without the trailing slash (or a redirect to it)
-- [ ] F-0339 The blog list, the tags index and tag pages without a description share the site's tagline as their description (SEO round for 1.2): 16 of 30 sitemap URLs on prod. Fix: a description of their own, such as "Posts tagged #wsl on <site>", for each
-- [ ] F-0340 The home page's banner is slow on phones (SEO round for 1.2): a plain `<img>` of the 2400 px original, without the media library's WebP `srcset`, `sizes` or `width`/`height` (mobile LCP 3.2 s, 298 KiB to save); a post's first image is lazy-loaded too, which delays the largest paint. Fix: the banner as post images are written, and the first image of a post eager
-- [ ] F-0341 Markdown copies of pages (`/blog/x.md` and content negotiation) send no canonical (SEO round for 1.2): Google crawled one as a page of its own. Fix: `Link: <page>; rel="canonical"` on Markdown answers, so search engines index the page while agents still get the Markdown
-- [ ] F-0342 Smaller structured-data and crawl items (SEO round for 1.2):
-  - [ ] Static pages have no `lastmod` in the sitemap (they have no date): use when they last changed
-  - [ ] JSON-LD `dateModified` equals `datePublished`, both at midnight: the real update time where it's known
-  - [ ] Posts show breadcrumbs but have no `BreadcrumbList` markup
-  - [ ] The About page is a `WebPage`: `ProfilePage` with the site's `Person` fits it
-  - [ ] `llms.txt` says "By <name>, <name>" when two authors share a name: names once
-  - [ ] Public pages' import map lists `/admin/*.js` modules, and Google found `/admin` through it (or the hidden editor link): only the modules a page can load
+- [x] F-0338 List pages keep a trailing slash in their canonical (SEO round for 1.2, 2026-11-30): `/blog/`, `/blog/tags/` and `/blog/tags/<tag>/` answer 200 with `canonical` and `og:url` ending in "/", as `PageMeta` takes other pages' address from the request path; posts and pages use their own. Fix: the canonical without the trailing slash (or a redirect to it) — 2026-12-01, branch `fix/seo-canonical`
+- [x] F-0339 The blog list, the tags index and tag pages without a description share the site's tagline as their description (SEO round for 1.2): 16 of 30 sitemap URLs on prod. Fix: a description of their own, such as "Posts tagged #wsl on <site>", for each — 2026-12-01, branch `fix/seo-canonical`
+- [x] F-0340 The home page's banner is slow on phones (SEO round for 1.2): a plain `<img>` of the 2400 px original, without the media library's WebP `srcset`, `sizes` or `width`/`height` (mobile LCP 3.2 s, 298 KiB to save); a post's first image is lazy-loaded too, which delays the largest paint. Fix: the banner as post images are written, and the first image of a post eager Prod's banner has 480, 960 and 1600 px copies, so it takes effect there. — 2026-12-01, branch `fix/seo-speed`
+- [x] F-0341 Markdown copies of pages (`/blog/x.md` and content negotiation) send no canonical (SEO round for 1.2): Google crawled one as a page of its own. Fix: `Link: <page>; rel="canonical"` on Markdown answers, so search engines index the page while agents still get the Markdown Pages already advertised their Markdown copy with `rel="alternate"`. — 2026-12-01, branch `fix/seo-md-canonical`
+- [x] F-0342 Smaller structured-data and crawl items (SEO round for 1.2) — 2026-12-01, branch `fix/seo-structured`:
+  - [x] Static pages have no `lastmod` in the sitemap (they have no date): use when they last changed
+  - [x] JSON-LD `dateModified` equals `datePublished`, both at midnight: the real update time where it's known
+  - [x] Posts show breadcrumbs but have no `BreadcrumbList` markup
+  - [x] The About page is a `WebPage`: `ProfilePage` with the site's `Person` fits it
+  - [x] `llms.txt` says "By <name>, <name>" when two authors share a name: names once
+  - [x] Public pages' import map lists `/admin/*.js` modules, and Google found `/admin` through it (or the hidden editor link): only the modules a page can load
 
 ## Open questions
 

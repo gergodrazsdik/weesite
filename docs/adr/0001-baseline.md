@@ -44,3 +44,5 @@ The baseline:
 ## Amendment (2026-11-28): the scripts' import map
 
 The Content Security Policy keeps out inline scripts and styles, with one exception: the scripts' import map, a `<script type="importmap">` in every page's head, which the policy allows by its SHA-256 (T-0225, Q-0010). The map sends each module that another imports (`./visitor-proof.js`) to its fingerprinted address, so imported modules are cached as long as the page scripts, and pages preload what their scripts import. The page and the header take the map from one place, so a change to the scripts changes both; a browser test fails on any violation. There's still no bundler (Q-0010): the import map, fingerprinting and preloads do what one would.
+
+**Two maps (2026-12-01, F-0342):** public pages get a map of only the modules scripts outside `admin/` reach, and `/admin` pages the whole map, so a public page doesn't list the admin's scripts (search engines followed them to `/admin`). The policy allows both maps' hashes on every page: an error or not-found page renders at another address after the header is written.
