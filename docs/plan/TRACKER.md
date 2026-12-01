@@ -1,6 +1,6 @@
 # Weesite work tracker
 
-What's open and next, from release 1.2 on. Agents keep it current; humans skim it. Rules are in [AGENTS.md](../../AGENTS.md#work-tracker); decisions are in the [ADRs](../adr/README.md). The IDs that code comments and docs cite are explained in the archives: from the first commit to 1.0 in [tracker-1.0.md](../history/tracker-1.0.md), from 1.0 to 1.1 in [tracker-1.1.md](../history/tracker-1.1.md), from 1.1 to 1.2 in [tracker-1.2.md](../history/tracker-1.2.md); the lessons are in the [engineering notes](../engineering-notes.md).
+What's open and next, from release 1.3 on. Agents keep it current; humans skim it. Rules are in [AGENTS.md](../../AGENTS.md#work-tracker); decisions are in the [ADRs](../adr/README.md). The IDs that code comments and docs cite are explained in the archives: from the first commit to 1.0 in [tracker-1.0.md](../history/tracker-1.0.md), from 1.0 to 1.1 in [tracker-1.1.md](../history/tracker-1.1.md), from 1.1 to 1.2 in [tracker-1.2.md](../history/tracker-1.2.md), from 1.2 to 1.3 in [tracker-1.3.md](../history/tracker-1.3.md); the lessons are in the [engineering notes](../engineering-notes.md).
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
@@ -10,7 +10,7 @@ Next free IDs: T-0242, F-0344, Q-0019, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Release 1.3.0 (T-0241): the DNS change; the version PR, then the maintainer's release
+1. Releases 1.0.0 to 1.2.0 marked superseded on their release pages (T-0241)
 1. Tool updates as they come due (T-0182): Checkov 3.4.11 from 2026-12-02, cyclonedx-python-lib 11.13.0 from 2026-12-03
 1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-08), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 1. For the maintainer: how 1.2's release commit reached `main` unsigned (F-0343)
@@ -39,17 +39,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 ## Tasks
 
-- [x] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. Weesite's own Azure DNS zone was to stay as a second mode; dropped, because OpenTofu's `removed` blocks can't depend on a variable (maintainer, 2026-12-01; [ADR 0014](../adr/0014-dns-outside-weesite.md)) — 2026-12-01, [#672](https://github.com/gergodrazsdik/weesite/pull/672)
-  - [x] An ADR: where the zone lives, the records Weesite needs (the apex A, the `www` CNAME, the two `asuid` TXT), how they reach the zone's owner, and the first setup's order (Weesite, DNS, Weesite again) — 2026-12-01, branch `infra/dns-outside`: ADR 0014
-  - [x] `infra/app`: a domain without a zone: no zone or records, the hostnames, certificates and bindings as before; the records it needs as an output and in the apply's job summary — 2026-12-01, branch `infra/dns-outside`: the only mode now; `dns_records` output, shown in the prod apply's summary; `PROD_DNS_RECORDS` no longer read
-  - [x] Moving an existing zone out without new name servers: `removed` blocks that keep the zone and its records, and `docs/deploy.md` on importing them elsewhere — 2026-12-01, branch `infra/dns-outside`: `removed.tf` (16 resources on the first deployment's prod), `docs/deploy.md` "Moving the zone out"
-  - [x] The maintainer's deployment moves its zone to its own DNS repository (outside this repository): after this branch's prod apply, the zone moves (`az resource move`, no Weesite deploys meanwhile), the DNS repository imports it, then `PROD_DNS_RECORDS` is deleted — 2026-12-01: prod's apply forgot the 16 resources and changed nothing in Azure; the zone moved to the DNS repository's resource group with its name servers and 17 record sets, and that repository imported it; the next `drift` found no changes on test or prod; `PROD_DNS_RECORDS` deleted
 - [~] T-0241 Release 1.3.0 (maintainer, 2026-12-01): Weesite without its DNS zone (T-0240, ADR 0014); a minor version, as it removes a feature an upgrade must act on
-  - [x] The DNS upgrade scaffolding goes before the release: `infra/app/removed.tf` and `docs/deploy.md`'s "Moving the zone out"; an install from 1.2 with a domain goes through commit `2fb5534` first (the changelog's steps, an ADR 0014 amendment) — 2026-12-01, branch `chore/dns-cleanup`
-  - [-] The tool updates due before the version PR: Checkov 3.4.11 from 2026-12-02, cyclonedx-python-lib 11.13.0 from 2026-12-03 (T-0182): released before they were due, at the maintainer's word (2026-12-01); they're CI tools, not in the image, and T-0182 takes them
-  - [ ] `just version 1.3.0`, then the maintainer's `just merge`, promote and `just release` — 2026-12-01: version set, the notes start with "Upgrading from 1.2", branch `chore/release-1.3.0`
   - [ ] Releases 1.0.0, 1.1.0 and 1.2.0 marked superseded at the top of their release notes ("Superseded by 1.3.0, the only supported release", SECURITY.md); GitHub has no archived state for a release, and tags stay
-  - [ ] After 1.3: archive this tracker as `docs/history/tracker-1.3.md` and start a fresh one
 
 ## Findings
 
