@@ -40,7 +40,7 @@ Fork (or copy) the repository into an account or organisation that doesn't host 
 - `instance` (optional, empty by default): only for a [second install](#second-install) in a subscription or tenant that already has one.
 - `github_owner`, `github_repository`, and `prod_reviewers` (the GitHub logins that approve prod deployments).
 - `budget_amount` (per environment, default 30) and `budget_contact_emails`.
-- `prod_domain` (optional): your site's domain, for example `example.com`. `infra/app` creates its Azure DNS zone in prod; see [Custom domain](#custom-domain).
+- `prod_domain` (optional): your site's domain, for example `example.com`. Its DNS is managed outside Weesite; see [Custom domain](#custom-domain).
 - `environment_variables` (optional): extra GitHub environment variables per environment, for your own workflows; Weesite's workflows don't read any.
 
 ### Second install
@@ -237,7 +237,7 @@ az monitor app-insights query --app appi-weesite-test --resource-group rg-weesit
 
 When an admin adds an editor or changes their role, Weesite sends them an invitation with the sign-in link ([ADR 0010](adr/0010-email-over-smtp.md)). Any mail service that accepts SMTP works: Microsoft 365's High Volume Email, Postmark, Mailgun, Brevo, Amazon SES or another. Without settings nothing is sent. Either way, `/admin/editors` has each editor's invitation, under the list, to copy and send yourself.
 
-1. Pick a provider and a sender address on a domain it lets you send from, such as `noreply@mail.<domain>`. Add the SPF and DKIM records it asks for: on prod, in `PROD_DNS_RECORDS` like the other records under [Email](#email). Use a subdomain if the domain already sends mail through another service.
+1. Pick a provider and a sender address on a domain it lets you send from, such as `noreply@mail.<domain>`. Add the SPF and DKIM records it asks for at the domain's DNS host, like the other records under [Email](#email). Use a subdomain if the domain already sends mail through another service.
 2. Run `just smtp test` (and `prod`). It asks for the server, the port (587, or 465 with `SslOnConnect`), the user name, the password and the sender address, and stores them in the environment's Key Vault as `Email--Smtp--*` and `Email--From`.
 3. Restart the app (`just restart <env>`). The Editors page then says that invitations are sent.
 
@@ -315,83 +315,60 @@ The rate limits and the hourly limits on what visitors send count per client add
 
 ## Custom domain
 
-Prod can serve your own domain from an Azure DNS zone; test always uses the hostname Container Apps generates.
+Prod can serve your own domain; test always uses the hostname Container Apps generates. Weesite doesn't manage the domain's DNS ([ADR 0014](adr/0014-dns-outside-weesite.md)): keep the zone wherever the domain's other records are (your registrar's DNS, Azure DNS, Cloudflare, another OpenTofu root), and add the four records the site needs there.
 
-1. Set `prod_domain` in `bootstrap.auto.tfvars` and run `just bootstrap-apply`. This sets the repository variable `PROD_DOMAIN`.
-2. Run `infra-apply` (it runs on the next infrastructure change on `main`, or start it from the Actions tab). The prod apply creates the zone, then fails at adding the hostnames until the domain points at it. Read the zone's four name servers with `az network dns zone show --resource-group rg-weesite-prod --name <domain> --query nameServers --output tsv` (a later successful apply also lists them in the job summary).
-3. At your registrar, replace the domain's name servers with those four. Check with `dig NS <domain> +short`; propagation can take up to 48 hours.
+1. Run `infra-apply` once without a domain, if prod has never been applied. The prod apply's job summary ends with the records the domain needs, by name relative to the domain (`@` is the domain itself):
 
-4. Run `infra-apply` again once `dig NS` shows them. The prod apply then:
-   - adds the records: an A record for the domain (the Container Apps environment's IP address), a CNAME for `www` (the app's hostname) and the two `asuid` TXT records that prove the domain is yours;
+   | Name | Type | Value |
+   | --- | --- | --- |
+   | `@` | A | the Container Apps environment's IP address |
+   | `www` | CNAME | the app's hostname (`ca-weesite-web.<…>.azurecontainerapps.io`) |
+   | `asuid` | TXT | the app's domain verification ID |
+   | `asuid.www` | TXT | the same ID |
+
+   `tofu output dns_records` in `infra/app` shows the same, with access to prod's state.
+2. Create the four records at your DNS host. Check them with `dig +short <domain> A`, `dig +short www.<domain> CNAME` and `dig +short asuid.<domain> TXT`.
+3. Set `prod_domain` in `bootstrap.auto.tfvars` and run `just bootstrap-apply`. This sets the repository variable `PROD_DOMAIN`.
+4. Run `infra-apply` (it runs on the next infrastructure change on `main`, or start it from the Actions tab). The prod apply then:
    - adds both hostnames to the app and has Container Apps issue a free certificate for each, which takes a few minutes; it renews them itself;
    - binds each certificate to its hostname (`infra/app/domain.tf`);
    - sets `Site__BaseUrl` to `https://<domain>`, so canonical links, Open Graph, feeds and the sitemap use it, and `www` redirects to the bare domain with a 301 (308 for other methods);
    - points the availability test at the domain, so it checks the certificate too.
 
-   The apply in step 2 already tries this and fails at adding the hostnames while the name servers still point elsewhere: Container Apps checks the `asuid` records over public DNS. Running it again after the delegation is enough.
+   Adding the hostnames fails while the records don't answer yet: Container Apps checks the `asuid` records over public DNS. Run it again once `dig` shows them.
 5. Check: `curl -sI https://<domain>/` answers 200, and `curl -sI https://www.<domain>/` answers 301 with `location: https://<domain>/`. The redirect is the app's: if `www` answers 200 instead, prod still runs an image from before it, so run `promote`.
 
-The zone has `prevent_destroy`: removing `prod_domain` later makes the prod plan fail rather than delete the zone, because a new zone gets new name servers.
+The certificates renew only while their records stay as they are: an A record for the domain, and a CNAME for `www` that points straight at the app (not through a CDN or another CNAME). If the zone has a CAA record, allow DigiCert (`0 issue "digicert.com"`), the certificates' issuer. The Container Apps hostname keeps working beside the domain; its pages name the domain as canonical.
 
-The certificates renew only while their records stay as they are: an A record for the domain, and a CNAME for `www` that points straight at the app (not through a CDN or another CNAME). If you add a CAA record to the zone, allow DigiCert (`0 issue "digicert.com"`), the certificates' issuer. The Container Apps hostname keeps working beside the domain; its pages name the domain as canonical.
+The four values change only when the Container Apps environment or the app is created again, for example in another region. After that, update the records from the job summary, or the site's domain stops answering and the certificates stop renewing. A DNS host managed with OpenTofu can read them from the live resources instead: the environment's `staticIp`, and the app's `configuration.ingress.fqdn` and `customDomainVerificationId`, with Reader on `rg-weesite-prod`.
+
+### Moving the zone out
+
+Up to release 1.2, `infra/app` created the domain's Azure DNS zone in `rg-weesite-prod` and wrote its records, including those in the repository variable `PROD_DNS_RECORDS`. The first prod plan after upgrading shows the zone and each of its records as "will be removed from the OpenTofu state but will not be destroyed": the zone and its records leave Weesite's state and stay in Azure, with the same name servers, and the domain keeps answering. Approve it once it shows only those. Then:
+
+1. Move the zone out of the resource group, because removing the install would delete it: create a resource group for it, and move the zone there. It keeps its records and name servers, so nothing changes at the registrar.
+
+   ```sh
+   az group create --name <dns resource group> --location <region>
+   az lock list --resource-group rg-weesite-prod --output table    # a lock blocks the move
+   az resource move --destination-group <dns resource group> \
+     --ids "$(az network dns zone show --resource-group rg-weesite-prod --name <domain> --query id --output tsv)"
+   ```
+
+   While it runs, Azure locks both resource groups for writes, from minutes up to a few hours: start no Weesite deploy or workflow until it has finished.
+2. Manage the zone from there: in the portal, or with OpenTofu that imports it and its record sets (`import` blocks with the IDs `az network dns record-set list` shows). The records from `PROD_DNS_RECORDS` are now that zone's to keep; once they're managed there, delete the variable (`gh variable delete PROD_DNS_RECORDS`).
 
 ### Search engines
 
-Verify the domain with Google Search Console and Bing Webmaster Tools by DNS, and keep the records: both check them again from time to time. The records go in the repository variable `PROD_DNS_RECORDS`, a JSON object of TXT values and CNAME targets by record name (`@` is the domain itself), which the prod apply turns into records in the zone:
-
-```sh
-gh variable set PROD_DNS_RECORDS --body '{"txt": {"@": ["google-site-verification=<code>"]}, "cname": {"<code>": "verify.bing.com"}}'
-```
-
-Then run `infra-apply` (Actions tab), wait for the records (`dig TXT <domain> +short`), and choose Verify in each tool. Submit `https://<domain>/sitemap.xml` in both. `asuid`, `asuid.www` and `www` are the site's own (`infra/app/domain.tf`) and can't be set here.
+Verify the domain with Google Search Console and Bing Webmaster Tools by DNS, and keep the records at your DNS host: both check them again from time to time. Submit `https://<domain>/sitemap.xml` in both.
 
 To have Bing and the other engines that take part in IndexNow (Yandex, Naver, Seznam, Yep) hear about a post or page as soon as it's published, changed or taken down, turn on **Tell search engines about changes (IndexNow)** in the admin's Site settings on prod. The site generates its key (`indexnow-` and 32 hex digits), serves it at `https://<domain>/<key>.txt`, and sends each changed address to `api.indexnow.org`; the log says when the engines refuse one. Leave it off on test, so the test site's addresses aren't sent. Google doesn't take part in IndexNow: it reads the sitemap.
 
 What search engines may crawl but shouldn't list says `X-Robots-Tag: noindex`: the feeds (`/feed.xml`, `/feed.json` and each tag's) and the media files that download rather than show (attachments, and SVG images). Search Console lists them under "Excluded by 'noindex' tag", the reason for pages kept out on purpose, rather than "Crawled – currently not indexed", and an attachment it had listed as a result of its own drops out after its next crawl. Photos and other raster images stay indexable, for image search. `/admin` is disallowed in `robots.txt`, and the sign-in, search, preview and consent pages say `noindex` themselves.
 
-OpenTofu owns each record set it manages: a name and type, with all its values. Change those only through the variable. A value added in the portal to the TXT records at `@`, for example, is removed by the next apply. Record sets it doesn't manage, with a name or type of their own, are left alone, but they don't survive a rebuild of the zone, so keep every record in the variable.
-
 ### Email
 
-To receive mail at the domain, for example with Microsoft 365 or another mail host, add the records the mail host asks for to `PROD_DNS_RECORDS`:
-
-- MX, under `mx`, with a preference and a host name;
-- SPF, as a TXT value at `@`, next to the search engines' values;
-- DKIM, usually CNAMEs;
-- DMARC, a TXT value at `_dmarc`.
-
-For Microsoft 365:
-
-```json
-{
-  "txt": {
-    "@": ["google-site-verification=<code>", "v=spf1 include:spf.protection.outlook.com -all"],
-    "_dmarc": ["v=DMARC1; p=reject; rua=mailto:dmarc@<domain>"]
-  },
-  "cname": {
-    "<code>": "verify.bing.com",
-    "selector1._domainkey": "<selector1 target from Microsoft 365>",
-    "selector2._domainkey": "<selector2 target from Microsoft 365>",
-    "autodiscover": "autodiscover.outlook.com"
-  },
-  "mx": {
-    "@": [{"preference": 0, "exchange": "<domain with dashes>.mail.protection.outlook.com"}]
-  }
-}
-```
-
-Set it with `gh variable set PROD_DNS_RECORDS < <file>` (without `--body`, it reads the value from standard input), then run `infra-apply`. Microsoft 365's admin center shows the exact values under **Settings → Domains**, and checks them there.
-
-A record created in the portal first has to be adopted, because the apply refuses to create one that already exists. Put its values in the variable, add an `import` block for it to `infra/app` in a pull request, and remove the block once the prod apply has run (an import of a record that doesn't exist fails). For the MX records at the domain itself:
-
-```hcl
-import {
-  to = azurerm_dns_mx_record.extra["@"]
-  id = "${azurerm_dns_zone.site[0].id}/MX/@"
-}
-```
-
-TXT and CNAME records work the same way, with `azurerm_dns_txt_record.extra` and `/TXT/`, or `azurerm_dns_cname_record.extra` and `/CNAME/`, and the record's name.
+To receive mail at the domain, for example with Microsoft 365 or another mail host, add the records the mail host asks for at your DNS host: MX, SPF (a TXT value at `@`), DKIM (usually CNAMEs) and DMARC (a TXT value at `_dmarc`). Microsoft 365's admin center shows the exact values under **Settings → Domains**, and checks them there.
 
 ## Backups and restore
 
@@ -527,7 +504,7 @@ Deleting the three resource groups removes almost everything. A few things live 
    az group list --query "[?starts_with(name, 'rg-weesite-')].name" --output tsv   # until they're gone
    ```
 
-   This deletes the DNS zone too, if there is one: point the domain's name servers elsewhere at the registrar.
+   A DNS zone left in `rg-weesite-prod` by release 1.2 or earlier goes with it: [move it out](#moving-the-zone-out) first.
 3. Once they're gone, the custom roles (their assignments went with the groups), with your `name_suffix`:
 
    ```sh

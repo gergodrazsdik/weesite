@@ -39,11 +39,11 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 ## Tasks
 
-- [ ] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. The current mode, Weesite's own Azure DNS zone, stays
-  - [ ] An ADR: where the zone lives, the records Weesite needs (the apex A, the `www` CNAME, the two `asuid` TXT), how they reach the zone's owner, and the first setup's order (Weesite, DNS, Weesite again)
-  - [ ] `infra/app`: a domain without a zone: no zone or records, the hostnames, certificates and bindings as before; the records it needs as an output and in the apply's job summary
-  - [ ] Moving an existing zone out without new name servers: `removed` blocks that keep the zone and its records, and `docs/deploy.md` on importing them elsewhere
-  - [ ] The maintainer's deployment moves its zone to its own DNS repository (outside this repository)
+- [~] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. Weesite's own Azure DNS zone was to stay as a second mode; dropped, because OpenTofu's `removed` blocks can't depend on a variable (maintainer, 2026-12-01; [ADR 0014](../adr/0014-dns-outside-weesite.md))
+  - [x] An ADR: where the zone lives, the records Weesite needs (the apex A, the `www` CNAME, the two `asuid` TXT), how they reach the zone's owner, and the first setup's order (Weesite, DNS, Weesite again) — 2026-12-01, branch `infra/dns-outside`: ADR 0014
+  - [x] `infra/app`: a domain without a zone: no zone or records, the hostnames, certificates and bindings as before; the records it needs as an output and in the apply's job summary — 2026-12-01, branch `infra/dns-outside`: the only mode now; `dns_records` output, shown in the prod apply's summary; `PROD_DNS_RECORDS` no longer read
+  - [x] Moving an existing zone out without new name servers: `removed` blocks that keep the zone and its records, and `docs/deploy.md` on importing them elsewhere — 2026-12-01, branch `infra/dns-outside`: `removed.tf` (16 resources on the first deployment's prod), `docs/deploy.md` "Moving the zone out"
+  - [ ] The maintainer's deployment moves its zone to its own DNS repository (outside this repository): after this branch's prod apply, the zone moves (`az resource move`, no Weesite deploys meanwhile), the DNS repository imports it, then `PROD_DNS_RECORDS` is deleted
 
 ## Findings
 

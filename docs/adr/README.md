@@ -19,6 +19,7 @@ Decisions about Weesite's architecture, infrastructure and process. The [design 
 | [0011](0011-visitor-input.md) | Visitor input: contact form, reactions and comments | accepted |
 | [0012](0012-faster-starts.md) | Faster starts: a native highlighter, and loading in the background | accepted |
 | [0013](0013-pending-changes.md) | Pending changes to published items | accepted |
+| [0014](0014-dns-outside-weesite.md) | DNS outside Weesite | accepted |
 
 ## Numbering and status
 

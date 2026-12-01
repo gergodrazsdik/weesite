@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Removed
+
+- **Weesite no longer manages your domain's DNS zone** ([ADR 0014](docs/adr/0014-dns-outside-weesite.md)). Keep the zone wherever the domain's other records are, and add the four records the site needs there: the apex A record, the `www` CNAME, and the `asuid` and `asuid.www` TXT records. The prod apply's job summary lists them after every apply. `infra/app` still adds the domain's hostnames and certificates and binds them, as before. The repository variable `PROD_DNS_RECORDS` is no longer read: its records belong in the domain's zone.
+
+  **Upgrading with a domain:** the first prod plan shows the zone and each of its records as "will be removed from the OpenTofu state but will not be destroyed". They stay in Azure with the same name servers, so the domain keeps answering. Approve it, then move the zone out of `rg-weesite-prod`, which removing the install would delete, and manage it from there ([Moving the zone out](docs/deploy.md#moving-the-zone-out)). Start no Weesite deploy while the move runs.
+
 ## [1.2.0] - 2026-12-01
 
 ### Upgrading from 1.1
