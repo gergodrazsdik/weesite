@@ -87,7 +87,7 @@ variable "budget_contact_emails" {
 }
 
 variable "prod_domain" {
-  description = "The site's own domain for prod (for example example.com), served from an Azure DNS zone that infra/app creates. Empty: no custom domain. Set as the repository variable PROD_DOMAIN."
+  description = "The site's own domain for prod (for example example.com). Its DNS is managed outside Weesite, with the records infra/app's prod apply lists (docs/deploy.md, Custom domain). Empty: no custom domain. Set as the repository variable PROD_DOMAIN."
   type        = string
   default     = ""
   nullable    = false

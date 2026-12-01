@@ -48,7 +48,7 @@ The storage account, containers, Key Vault and keys have `prevent_destroy`: losi
 | `AZURE_PLAN_CLIENT_ID`, `AZURE_PLAN_MAIN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | repository secrets | the plan identities (the plan jobs on the default branch have no environment) |
 | `AZURE_PLAN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | Dependabot secrets | the plan identity, for Dependabot's pull requests (its runs get no Actions secrets) |
 | `TF_STATE_RESOURCE_GROUP`, `TF_STATE_STORAGE_ACCOUNT`, `TF_STATE_KEY_VAULT_URI` | repository variables | where the `infra/app` states live; the container and the key are named after the environment |
-| `PROD_DOMAIN` | repository variable | `prod_domain`, if set: the domain whose DNS zone `infra/app` creates in prod (a repository variable because plan jobs have no environment) |
+| `PROD_DOMAIN` | repository variable | `prod_domain`, if set: prod's domain, whose hostnames and certificates `infra/app` adds (a repository variable because plan jobs have no environment) |
 | `WEESITE_INSTANCE` | repository variable | `instance`, if set: the workflows and scripts name the resource groups with it |
 | anything in `environment_variables` | environment variables | extra variables for your own workflows; Weesite's workflows don't read any |
 

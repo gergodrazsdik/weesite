@@ -2,55 +2,23 @@
 # web app, each gets a free managed certificate, and the app answers www with a permanent
 # redirect to the apex (Site:BaseUrl, containerapp.tf).
 #
+# The domain's DNS is someone else's (T-0240, ADR 0014): Weesite owns no zone and writes no
+# records. The output dns_records lists the four the domain's DNS host must have, and the prod
+# apply's job summary shows them.
+#
 # Container Apps needs this order: the DNS records, then the hostname on the app (with no
-# certificate), then the managed certificate, then the binding. azurerm does the first three;
-# it can't bind a managed certificate (hashicorp/terraform-provider-azurerm#27362), so azapi
-# does. The certificates renew by themselves while the records stay as they are: an A
-# record for the apex, a direct CNAME for www.
+# certificate), then the managed certificate, then the binding. The records come first, at the
+# DNS host; azurerm does the next two; it can't bind a managed certificate
+# (hashicorp/terraform-provider-azurerm#27362), so azapi does. The certificates renew by
+# themselves while the records stay as they are: an A record for the apex, a direct CNAME for
+# www.
 
 locals {
-  # Each hostname with its DNS label and how its certificate's domain is validated: the apex can
+  # Each hostname with how its certificate's domain is validated: the apex can
   # only be validated over HTTP, a subdomain through its CNAME.
   hostnames = var.domain == "" ? {} : {
-    apex = { name = var.domain, label = "@", validation = "HTTP" }
-    www  = { name = "www.${var.domain}", label = "www", validation = "CNAME" }
-  }
-}
-
-resource "azurerm_dns_a_record" "apex" {
-  count = var.domain == "" ? 0 : 1
-
-  name                = "@"
-  zone_name           = azurerm_dns_zone.site[0].name
-  resource_group_name = data.azurerm_resource_group.env.name
-  ttl                 = 3600
-  records             = [azurerm_container_app_environment.main.static_ip_address]
-  tags                = local.tags
-}
-
-resource "azurerm_dns_cname_record" "www" {
-  count = var.domain == "" ? 0 : 1
-
-  name                = "www"
-  zone_name           = azurerm_dns_zone.site[0].name
-  resource_group_name = data.azurerm_resource_group.env.name
-  ttl                 = 3600
-  record              = azurerm_container_app.web.ingress[0].fqdn
-  tags                = local.tags
-}
-
-# Proves to Container Apps that the domain is ours: asuid for the apex, asuid.www for www.
-resource "azurerm_dns_txt_record" "asuid" {
-  for_each = local.hostnames
-
-  name                = each.value.label == "@" ? "asuid" : "asuid.${each.value.label}"
-  zone_name           = azurerm_dns_zone.site[0].name
-  resource_group_name = data.azurerm_resource_group.env.name
-  ttl                 = 3600
-  tags                = local.tags
-
-  record {
-    value = azurerm_container_app.web.custom_domain_verification_id
+    apex = { name = var.domain, validation = "HTTP" }
+    www  = { name = "www.${var.domain}", validation = "CNAME" }
   }
 }
 
@@ -65,8 +33,6 @@ resource "azurerm_container_app_custom_domain" "site" {
   lifecycle {
     ignore_changes = [certificate_binding_type, container_app_environment_certificate_id]
   }
-
-  depends_on = [azurerm_dns_txt_record.asuid, azurerm_dns_a_record.apex, azurerm_dns_cname_record.www]
 }
 
 # Free certificates issued and renewed by Container Apps (DigiCert); issuing takes a few minutes.
@@ -105,6 +71,20 @@ resource "azapi_update_resource" "custom_domain_bindings" {
         }
       }
     }
+  }
+}
+
+# The records the domain's DNS host must have for the site, by name relative to the domain ("@" is
+# the domain itself). They're public by nature, and computed with or without a domain, so a first
+# install can create them before it sets one: Container Apps adds a hostname only once its
+# records answer. The verification ID is sensitive in azurerm's schema, but it's published in DNS.
+output "dns_records" {
+  description = "The DNS records the site's domain needs at its DNS host: the apex A record, the www CNAME, and the asuid and asuid.www TXT records that prove the domain is the app's."
+  value = {
+    "@"         = { type = "A", value = azurerm_container_app_environment.main.static_ip_address }
+    "www"       = { type = "CNAME", value = azurerm_container_app.web.ingress[0].fqdn }
+    "asuid"     = { type = "TXT", value = nonsensitive(azurerm_container_app.web.custom_domain_verification_id) }
+    "asuid.www" = { type = "TXT", value = nonsensitive(azurerm_container_app.web.custom_domain_verification_id) }
   }
 }
 

@@ -17,12 +17,11 @@ Per environment, in the resource group the bootstrap created:
 | `seed.tf` | test only: Storage Blob Data Contributor on the `content`, `media` and `settings` containers and Storage Queue Data Message Sender on the `reindex` queue, for test's ops identity, which the `seed` workflow uses |
 | `geoip.tf` | Storage Blob Data Contributor on the `geoip` container, for the environment's ops identity (`id-weesite-ops-<env>`), which the `geoip` workflow uses to upload the IP to country database |
 | `reindex.tf` | `caj-weesite-reindex`: the re-index job, the web image started with `reindex` (1 vCPU, 2 GiB, 30-minute timeout), run once per batch of messages on the `reindex` queue; it uses the web identity, also for the queue trigger, so no storage key is stored |
-| `dns.tf` | prod with a domain: the Azure DNS zone |
-| `dns-records.tf` | prod with a domain: extra records from `var.dns_records` (repository variable `PROD_DNS_RECORDS`): TXT, CNAME and MX, such as the search engines' verification and email |
-| `domain.tf` | prod with a domain: the apex A record, the `www` CNAME and the `asuid` TXT records; both hostnames on `ca-weesite-web` with a free managed certificate each, bound through the `azapi` provider (azurerm can't bind managed certificates); the app gets `Site__BaseUrl`, and redirects `www` to the apex |
+| `domain.tf` | prod with a domain: both hostnames on `ca-weesite-web` with a free managed certificate each, bound through the `azapi` provider (azurerm can't bind managed certificates); the app gets `Site__BaseUrl`, and redirects `www` to the apex. The output `dns_records` lists the records the domain's DNS host must have |
+| `removed.tf` | takes the DNS zone and records that installs before T-0240 had out of the state, leaving them in Azure; does nothing without them |
 
 - `<hash>` is the first six hex digits of the SHA-256 of the resource group's ID and region: stable and unique per deployment, with no extra input. Moving an environment to another region gives new names, because a deleted Key Vault's name stays reserved for 90 days under purge protection.
-- Data resources (storage, its containers, tables and queue, the Key Vault, the DNS zone) have `prevent_destroy`.
+- Data resources (storage, its containers, tables and queue, the Key Vault) have `prevent_destroy`.
 - OpenTofu ignores the Container App's and the re-index job's image: the `app` and `promote` workflows deploy images (`scripts/deploy-app.sh`, the job once the app is healthy). Until the first deploy both use a pinned placeholder (Microsoft's ASP.NET sample, also on port 8080); don't use Re-embed all before then.
 
 ## State and inputs
@@ -34,11 +33,10 @@ Per environment, in the resource group the bootstrap created:
 | `use_oidc` | `true` in CI, so the state encryption key provider uses GitHub's OIDC token |
 | `domain` | prod only: repository variable `PROD_DOMAIN` (set by the bootstrap's `prod_domain`), passed by `scripts/infra-plan.sh`; empty for test |
 | `app_settings` | repository variable `APP_SETTINGS_TEST` or `APP_SETTINGS_PROD`, passed by `scripts/infra-plan.sh` |
-| `dns_records` | prod only: repository variable `PROD_DNS_RECORDS`, passed by `scripts/infra-plan.sh` |
 
 The state of an environment is `app.tfstate` in the container named after it, encrypted with the Key Vault key named after it. Azure authentication comes from the `ARM_*` environment (`ARM_USE_OIDC=true` and the client, tenant and subscription IDs from the GitHub secrets) or, locally, the Azure CLI.
 
-Deployment-specific values (domain, DNS records, app settings) come from the repository variables `PROD_DOMAIN`, `PROD_DNS_RECORDS` and `APP_SETTINGS_*`, which `scripts/infra-plan.sh` passes as `TF_VAR_*`, never from committed files. Resource names follow the Cloud Adoption Framework's naming and abbreviations.
+Deployment-specific values (domain, app settings) come from the repository variables `PROD_DOMAIN` and `APP_SETTINGS_*`, which `scripts/infra-plan.sh` passes as `TF_VAR_*`, never from committed files. Resource names follow the Cloud Adoption Framework's naming and abbreviations.
 
 ## Scripts
 
@@ -52,7 +50,7 @@ Deployment-specific values (domain, DNS records, app settings) come from the rep
 
 ## DNS
 
-With a domain, prod gets an Azure DNS zone for it in `rg-weesite-prod` (`prevent_destroy`: re-creating it would change its name servers). Set the zone's name servers at the domain's registrar. The site's records, its hostnames and their certificates are in `domain.tf`; adding the hostnames fails until the name servers point at the zone, so the first prod apply after setting a domain creates the zone and fails there, and the next one, after the delegation, completes it. The apply job's summary lists the name servers only after a successful apply, so read them the first time with `az network dns zone show --resource-group rg-weesite-prod --name <domain> --query nameServers --output tsv` ([Custom domain](../../docs/deploy.md#custom-domain)). Test has no zone and uses the generated Container Apps hostname.
+Weesite owns no DNS zone (T-0240, [ADR 0014](../../docs/adr/0014-dns-outside-weesite.md)). With a domain, the domain's DNS host, wherever it is, must have four records: an A record for the domain (the Container Apps environment's IP address), a CNAME for `www` (the app's hostname) and the `asuid` and `asuid.www` TXT records (the app's domain verification ID). The output `dns_records` lists them, and the prod apply's job summary shows them after every apply, with or without a domain. Create them before setting the domain: adding the hostnames fails until they answer ([Custom domain](../../docs/deploy.md#custom-domain)). Test takes no domain and uses the generated Container Apps hostname.
 
 ## Drift
 
