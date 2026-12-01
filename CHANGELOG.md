@@ -6,16 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-01
+
+### Upgrading from 1.2
+
+Take the release as [Keeping a fork up to date](docs/deploy.md#keeping-a-fork-up-to-date) describes. Without a custom domain on prod, that's all.
+
+**With a domain, go through commit `2fb5534` first.** Weesite no longer manages the domain's DNS zone (below), and taking this release straight from 1.2 would destroy the zone and its records: the prod plan would show them as to destroy. `2fb5534` (on `main`, 2026-12-01) still carries `removed` blocks that take them out of the state and leave them in Azure.
+
+1. **Take `2fb5534`** as you take a release (`git merge --ff-only 2fb5534`), and let `infra-apply` run. Approve prod's plan once it shows only the zone and its records, each as "will be removed from the OpenTofu state but will not be destroyed".
+2. **Move the zone out of `rg-weesite-prod`,** which removing the install would delete: `az resource move --destination-group <a resource group of its own> --ids <the zone's ID>`. It keeps its records and name servers, so the domain keeps answering. While the move runs, Azure blocks writes to both resource groups, so start no Weesite deploy. From then on, manage the zone there, records from `PROD_DNS_RECORDS` included, and delete that variable.
+3. **Take this release.** Its prod plan shows no changes.
+
 ### Removed
 
 - **Weesite no longer manages your domain's DNS zone** ([ADR 0014](docs/adr/0014-dns-outside-weesite.md)). Keep the zone wherever the domain's other records are, and add the four records the site needs there: the apex A record, the `www` CNAME, and the `asuid` and `asuid.www` TXT records. The prod apply's job summary lists them after every apply. `infra/app` still adds the domain's hostnames and certificates and binds them, as before. The repository variable `PROD_DNS_RECORDS` is no longer read: its records belong in the domain's zone.
-
-  **Upgrading from 1.2 with a domain: go through commit `2fb5534` first.** Taking this release straight from 1.2 would destroy the zone and its records: the prod plan would show them as to destroy. `2fb5534` (on `main`, 2026-12-01) still carries `removed` blocks that take them out of the state and leave them in Azure:
-  1. Take it as you take a release (`git merge --ff-only 2fb5534`), and let `infra-apply` run. Approve prod's plan once it shows only the zone and its records, each as "will be removed from the OpenTofu state but will not be destroyed".
-  2. Move the zone out of `rg-weesite-prod`, which removing the install would delete: `az resource move --destination-group <a resource group of its own> --ids <the zone's ID>`. It keeps its records and name servers, so the domain keeps answering. While the move runs, Azure blocks writes to both resource groups, so start no Weesite deploy.
-  3. Take this release.
-
-  Without a domain, there's nothing to do.
 
 ## [1.2.0] - 2026-12-01
 
