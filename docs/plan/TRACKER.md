@@ -10,7 +10,6 @@ Next free IDs: T-0242, F-0344, Q-0019, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Releases 1.0.0 to 1.2.0 marked superseded on their release pages (T-0241)
 1. Tool updates as they come due (T-0182): Checkov 3.4.11 from 2026-12-02, cyclonedx-python-lib 11.13.0 from 2026-12-03
 1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-08), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 1. For the maintainer: how 1.2's release commit reached `main` unsigned (F-0343)
@@ -39,8 +38,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 ## Tasks
 
-- [~] T-0241 Release 1.3.0 (maintainer, 2026-12-01): Weesite without its DNS zone (T-0240, ADR 0014); a minor version, as it removes a feature an upgrade must act on
-  - [ ] Releases 1.0.0, 1.1.0 and 1.2.0 marked superseded at the top of their release notes ("Superseded by 1.3.0, the only supported release", SECURITY.md); GitHub has no archived state for a release, and tags stay
+- [x] T-0241 Release 1.3.0 (maintainer, 2026-12-01): Weesite without its DNS zone (T-0240, ADR 0014); a minor version, as it removes a feature an upgrade must act on — 2026-12-01, `v1.3.0`
+  - [x] Releases 1.0.0, 1.1.0 and 1.2.0 marked superseded at the top of their release notes ("Superseded by 1.3.0, the only supported release", SECURITY.md); GitHub has no archived state for a release, and tags stay — 2026-12-01, at the maintainer's word: a quoted line above each one's notes, linking 1.3.0 and SECURITY.md's supported versions
 
 ## Findings
 
