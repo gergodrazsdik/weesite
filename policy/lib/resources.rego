@@ -31,11 +31,12 @@ rule_ids := {
 
 # Managed resources, normalised to
 # {"source", "type", "name", "address", "values", "unknown"}.
-# From a plan: everything that isn't being deleted, with its planned values.
+# From a plan: everything that isn't being deleted or forgotten (a removed block that leaves it in
+# Azure), with its planned values.
 resources contains r if {
 	some rc in input.resource_changes
 	rc.mode == "managed"
-	rc.change.actions != ["delete"]
+	not rc.change.actions in {["delete"], ["forget"]}
 	r := {
 		"source": "plan",
 		"type": rc.type,

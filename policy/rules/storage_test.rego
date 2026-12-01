@@ -70,6 +70,13 @@ test_plan_delete_is_not_checked if {
 	fixtures.rules_for(doc, []) == set()
 }
 
+# Plans: resources a removed block forgets (left in Azure, out of the state) aren't checked either:
+# they have no planned values (T-0240).
+test_plan_forget_is_not_checked if {
+	doc := fixtures.plan_change("azurerm_dns_zone", "site", null, {}, ["forget"])
+	fixtures.rules_for(doc, []) == set()
+}
+
 test_plan_replace_is_checked if {
 	doc := fixtures.plan_change(
 		"azurerm_storage_account", "this",
