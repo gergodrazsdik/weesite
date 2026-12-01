@@ -10,7 +10,6 @@ Next free IDs: T-0241, F-0344, Q-0019, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. DNS managed outside Weesite (T-0240)
 1. Tool updates as they come due (T-0182): Checkov 3.4.11 from 2026-12-02, cyclonedx-python-lib 11.13.0 from 2026-12-03
 1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-08), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 1. For the maintainer: how 1.2's release commit reached `main` unsigned (F-0343)
@@ -39,11 +38,11 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 ## Tasks
 
-- [~] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. Weesite's own Azure DNS zone was to stay as a second mode; dropped, because OpenTofu's `removed` blocks can't depend on a variable (maintainer, 2026-12-01; [ADR 0014](../adr/0014-dns-outside-weesite.md))
+- [x] T-0240 DNS managed outside Weesite (maintainer, 2026-11-30: first after 1.2): prod's domain served from a zone Weesite doesn't own, which another repository or DNS host manages and fills with the records Weesite asks for, so that other services share the domain and Weesite's apply identity holds no rights on its zone. Weesite's own Azure DNS zone was to stay as a second mode; dropped, because OpenTofu's `removed` blocks can't depend on a variable (maintainer, 2026-12-01; [ADR 0014](../adr/0014-dns-outside-weesite.md)) — 2026-12-01, [#672](https://github.com/gergodrazsdik/weesite/pull/672)
   - [x] An ADR: where the zone lives, the records Weesite needs (the apex A, the `www` CNAME, the two `asuid` TXT), how they reach the zone's owner, and the first setup's order (Weesite, DNS, Weesite again) — 2026-12-01, branch `infra/dns-outside`: ADR 0014
   - [x] `infra/app`: a domain without a zone: no zone or records, the hostnames, certificates and bindings as before; the records it needs as an output and in the apply's job summary — 2026-12-01, branch `infra/dns-outside`: the only mode now; `dns_records` output, shown in the prod apply's summary; `PROD_DNS_RECORDS` no longer read
   - [x] Moving an existing zone out without new name servers: `removed` blocks that keep the zone and its records, and `docs/deploy.md` on importing them elsewhere — 2026-12-01, branch `infra/dns-outside`: `removed.tf` (16 resources on the first deployment's prod), `docs/deploy.md` "Moving the zone out"
-  - [ ] The maintainer's deployment moves its zone to its own DNS repository (outside this repository): after this branch's prod apply, the zone moves (`az resource move`, no Weesite deploys meanwhile), the DNS repository imports it, then `PROD_DNS_RECORDS` is deleted
+  - [x] The maintainer's deployment moves its zone to its own DNS repository (outside this repository): after this branch's prod apply, the zone moves (`az resource move`, no Weesite deploys meanwhile), the DNS repository imports it, then `PROD_DNS_RECORDS` is deleted — 2026-12-01: prod's apply forgot the 16 resources and changed nothing in Azure; the zone moved to the DNS repository's resource group with its name servers and 17 record sets, and that repository imported it; the next `drift` found no changes on test or prod; `PROD_DNS_RECORDS` deleted
 
 ## Findings
 
