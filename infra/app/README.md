@@ -18,7 +18,6 @@ Per environment, in the resource group the bootstrap created:
 | `geoip.tf` | Storage Blob Data Contributor on the `geoip` container, for the environment's ops identity (`id-weesite-ops-<env>`), which the `geoip` workflow uses to upload the IP to country database |
 | `reindex.tf` | `caj-weesite-reindex`: the re-index job, the web image started with `reindex` (1 vCPU, 2 GiB, 30-minute timeout), run once per batch of messages on the `reindex` queue; it uses the web identity, also for the queue trigger, so no storage key is stored |
 | `domain.tf` | prod with a domain: both hostnames on `ca-weesite-web` with a free managed certificate each, bound through the `azapi` provider (azurerm can't bind managed certificates); the app gets `Site__BaseUrl`, and redirects `www` to the apex. The output `dns_records` lists the records the domain's DNS host must have |
-| `removed.tf` | takes the DNS zone and records that installs before T-0240 had out of the state, leaving them in Azure; does nothing without them |
 
 - `<hash>` is the first six hex digits of the SHA-256 of the resource group's ID and region: stable and unique per deployment, with no extra input. Moving an environment to another region gives new names, because a deleted Key Vault's name stays reserved for 90 days under purge protection.
 - Data resources (storage, its containers, tables and queue, the Key Vault) have `prevent_destroy`.

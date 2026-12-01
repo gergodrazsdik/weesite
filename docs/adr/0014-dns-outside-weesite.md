@@ -56,3 +56,9 @@ The two-mode option is what T-0240 first planned. It was dropped once OpenTofu 1
 - **The records must stay current.** The four values change only when the Container Apps environment or the app is created again (a new region, a rebuilt environment). After such a change, the records are wrong until the DNS host is updated, and the certificates' renewal stops with them. A DNS host managed as code can read the values from the live resources, as the first deployment's does. Otherwise, compare the job summary with the zone after such a change.
 - **The Weesite prod identity has no rights on the zone** once it lives in another resource group.
 - **The policy keeps the DNS resource types in its taggable list.** Harmless, and right if a fork adds DNS resources again.
+
+## Amendment (2026-12-01): the `removed` blocks went before 1.3.0 (T-0241)
+
+Once the first deployment's prod had applied them, no state held the resources: the maintainer knows of no other install. `removed.tf` and the "Moving the zone out" section of `docs/deploy.md` were deleted before release 1.3.0, so no release carries them.
+
+An install from 1.2 with a domain goes through commit `2fb5534`, the last one with the blocks, before it takes 1.3.0 or later. Without it, the prod plan destroys the zone and its records: their resources are no longer in the configuration, so `prevent_destroy` no longer protects them. The 1.3.0 notes give the steps. Releases 1.0.0 to 1.2.0 are marked superseded on their release pages.

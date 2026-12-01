@@ -342,22 +342,6 @@ The certificates renew only while their records stay as they are: an A record fo
 
 The four values change only when the Container Apps environment or the app is created again, for example in another region. After that, update the records from the job summary, or the site's domain stops answering and the certificates stop renewing. A DNS host managed with OpenTofu can read them from the live resources instead: the environment's `staticIp`, and the app's `configuration.ingress.fqdn` and `customDomainVerificationId`, with Reader on `rg-weesite-prod`.
 
-### Moving the zone out
-
-Up to release 1.2, `infra/app` created the domain's Azure DNS zone in `rg-weesite-prod` and wrote its records, including those in the repository variable `PROD_DNS_RECORDS`. The first prod plan after upgrading shows the zone and each of its records as "will be removed from the OpenTofu state but will not be destroyed": the zone and its records leave Weesite's state and stay in Azure, with the same name servers, and the domain keeps answering. Approve it once it shows only those. Then:
-
-1. Move the zone out of the resource group, because removing the install would delete it: create a resource group for it, and move the zone there. It keeps its records and name servers, so nothing changes at the registrar.
-
-   ```sh
-   az group create --name <dns resource group> --location <region>
-   az lock list --resource-group rg-weesite-prod --output table    # a lock blocks the move
-   az resource move --destination-group <dns resource group> \
-     --ids "$(az network dns zone show --resource-group rg-weesite-prod --name <domain> --query id --output tsv)"
-   ```
-
-   While it runs, Azure locks both resource groups for writes, from minutes up to a few hours: start no Weesite deploy or workflow until it has finished.
-2. Manage the zone from there: in the portal, or with OpenTofu that imports it and its record sets (`import` blocks with the IDs `az network dns record-set list` shows). The records from `PROD_DNS_RECORDS` are now that zone's to keep; once they're managed there, delete the variable (`gh variable delete PROD_DNS_RECORDS`).
-
 ### Search engines
 
 Verify the domain with Google Search Console and Bing Webmaster Tools by DNS, and keep the records at your DNS host: both check them again from time to time. Submit `https://<domain>/sitemap.xml` in both.
@@ -504,7 +488,6 @@ Deleting the three resource groups removes almost everything. A few things live 
    az group list --query "[?starts_with(name, 'rg-weesite-')].name" --output tsv   # until they're gone
    ```
 
-   A DNS zone left in `rg-weesite-prod` by release 1.2 or earlier goes with it: [move it out](#moving-the-zone-out) first.
 3. Once they're gone, the custom roles (their assignments went with the groups), with your `name_suffix`:
 
    ```sh
