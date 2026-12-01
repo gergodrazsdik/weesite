@@ -1,6 +1,6 @@
 # Engineering notes
 
-What building Weesite through releases 1.0 and 1.1 taught: the gotchas, measured numbers and reasons behind the code, by topic, for whoever maintains or deploys it. The IDs in parentheses (T-, F- and Q-) refer to the frozen work logs, where each has its full story: [history/tracker-1.0.md](history/tracker-1.0.md) up to 1.0 (to T-0136, F-0169) and [history/tracker-1.1.md](history/tracker-1.1.md) from 1.0 to 1.1.
+What building Weesite through releases 1.0, 1.1 and 1.2 taught: the gotchas, measured numbers and reasons behind the code, by topic, for whoever maintains or deploys it. The IDs in parentheses (T-, F- and Q-) refer to the frozen work logs, where each has its full story: [history/tracker-1.0.md](history/tracker-1.0.md) up to 1.0 (to T-0136, F-0169) , [history/tracker-1.1.md](history/tracker-1.1.md) from 1.0 to 1.1 and [history/tracker-1.2.md](history/tracker-1.2.md) from 1.1 to 1.2.
 
 The guides already cover how to install and run a site ([install.md](install.md), [deploy.md](deploy.md)), develop ([dev-setup.md](dev-setup.md)), test ([tests/README.md](../tests/README.md)), run the load test ([load-test.md](load-test.md)) and connect MCP clients ([mcp.md](mcp.md)). This page doesn't repeat them.
 
