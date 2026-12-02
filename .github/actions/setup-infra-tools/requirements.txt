@@ -7,7 +7,7 @@
 # still fit, so only what the change needs moves; take a release at least 7 days old, a major too,
 # as Dependabot does elsewhere. cyclonedx-python-lib is held at 11.12.0 while 11.13.0 (2026-11-26) waits;
 # drop that line once it's 7 days old.
-#   printf 'checkov==3.4.7\nrust-just==1.59.0\ncyclonedx-python-lib==11.12.0\n' > in.txt
+#   printf 'checkov==3.4.11\nrust-just==1.59.0\ncyclonedx-python-lib==11.12.0\n' > in.txt
 #   printf 'asteval==1.0.9\n' > overrides.txt
 #   uv pip compile in.txt --override overrides.txt --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-header -o requirements.txt
 aiodns==3.6.1 \
@@ -210,17 +210,17 @@ attrs==26.1.0 \
     #   aiohttp
     #   jsonschema
     #   referencing
-bc-detect-secrets==1.5.52 \
-    --hash=sha256:772353c949a131b7b5efd2b20473e0128af9c25ea27cdb15a3a6a6727ca73c4e \
-    --hash=sha256:bb437db4b4ad81b19d52feaf8e0ebaf6ca0421ee6fefbdd9d41210bd4983e16b
+bc-detect-secrets==1.5.55 \
+    --hash=sha256:49fde122463c6ee330d82a696d88d158a782811f18be6da5359095af4bc652b7 \
+    --hash=sha256:67fee7aa5d5c35767a4a81ba5dd11c68f3a0714721f588fe6d9734456b0b806d
     # via checkov
 bc-jsonpath-ng==1.6.1 \
     --hash=sha256:2c85bb1d194376808fe1fc49558dd484e39024b15c719995e22de811e6ba4dc8 \
     --hash=sha256:6ea4e379c4400a511d07605b8d981950292dd098a5619d143328af4e841a2320
     # via checkov
-bc-python-hcl2==0.4.3 \
-    --hash=sha256:b0cce4cea16823f7da7fefa0f8177dfb91f51a1befe64ef59d8fe4d5ac616eec \
-    --hash=sha256:fae62b2a41a675ad330d134d82576526db755f72bbd0e5a850de3d85fc24c40e
+bc-python-hcl2==0.4.5 \
+    --hash=sha256:62a2cab872757c0183fd92270c5ea013820c197de889a195ab107148406c8e27 \
+    --hash=sha256:b5df1c92ec504f8964e7123fa79eda23f6f1a4d025ea1b964d304f162a3154cb
     # via checkov
 beartype==0.23.1 \
     --hash=sha256:4461b4dc57e3fdd6c8a8464b22cf118002eea107c33e9fef651c69068ab3cce3 \
@@ -537,9 +537,9 @@ charset-normalizer==3.5.2 \
     # via
     #   checkov
     #   requests
-checkov==3.4.7 \
-    --hash=sha256:89397fbdffd2243d83b455f17dc5d974a40f2f4b0da4de77d6669d4294a15b4d \
-    --hash=sha256:c63c6180e6fce7ecaec9cad92f6234ae0f6224d8d4ebae798c0d531dde41ea9b
+checkov==3.4.11 \
+    --hash=sha256:0428beda741db4fa056731f76c1b2145a31ea518081a72d8d8af403e539a6df7 \
+    --hash=sha256:c0ffd36a53b3c9fa9e75db5d6a6ee0d7b0c23be2a1ea2cb10ea07f71732930e1
     # via -r in.txt
 click==8.5.1 \
     --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 \

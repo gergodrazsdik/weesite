@@ -10,9 +10,8 @@ Next free IDs: T-0244, F-0344, Q-0019, MT-0002.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Tool updates as they come due (T-0182): Checkov 3.4.11 from 2026-12-02, cyclonedx-python-lib 11.13.0 from 2026-12-03
+1. Tool updates as they come due (T-0182): cyclonedx-python-lib 11.13.0 from 2026-12-03; OpenTofu 1.13.11, Mailpit v1.34.1 and Checkov 3.4.12 from 2026-12-07; typos 1.53.0 and Checkov 3.4.14 from 2026-12-08
 1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-08), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
-1. For the maintainer: how 1.2's release commit reached `main` unsigned (F-0343)
 
 ## Maintenance
 
@@ -24,16 +23,20 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-11-23: no change. Checkov's newest, 3.4.7, still pins asteval 1.0.6; GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2)
   - Checked 2026-11-27, with Checkov 3.4.6 (T-0182): no change. Checkov's newest, 3.4.11, still pins asteval 1.0.6; GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2)
   - Checked 2026-11-30, with Checkov 3.4.7 (T-0182): no change. 3.4.7 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
+  - Checked 2026-12-02, with Checkov 3.4.11 (T-0182): no change. 3.4.11 still pins asteval 1.0.6, as does the newest, 3.4.14 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
 - [ ] T-0133 Take Microsoft's rebuild of the runtime base image (`aspnet:11.0.0-resolute-chiseled-extra`) once it fixes the Medium findings in libc and OpenSSL that grype reports: Dependabot opens the PR when the digest changes; check it with `grype` before merging
   - Checked 2026-11-16: no rebuild yet (the pinned digest is still the current one, built 2026-11-10). grype finds 8 Medium in libc6 2.43-2ubuntu2.4, 6 of them fixed by Ubuntu in 2.43-2ubuntu2.7, and 5 Medium in OpenSSL 3.5.5-1ubuntu3.7, none fixed yet. The chiseled image has no package manager, so Weesite's build can't patch them. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-18: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-23: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-24 (T-0176): no rebuild yet (the pinned digest is still the current one) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
 - [ ] T-0134 Turn off dynamic client registration (`/oauth/register`) in July 2027 (maintainer, 2026-11-15): the MCP specification of 2026-07-28 deprecated it in favour of Client ID Metadata Documents, which Weesite supports; check first which connected apps still register themselves (Connected apps, "registered itself"), and drop `registration_endpoint` from the metadata ([ADR 0007](../adr/0007-mcp-for-editors.md#amendment-2026-11-15-openiddict-looked-at-again-dynamic-registration-deprecated))
-- [ ] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each (checked 2026-11-29)
-  - [ ] Checkov 3.4.11 from 2026-12-02 (3.4.12 from 2026-12-07), and cyclonedx-python-lib 11.13.0 from 2026-12-03 (drop its line in the lock's commands)
+- [ ] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each (checked 2026-12-02)
+  - [x] Checkov 3.4.11, the lock regenerated: it also takes bc-detect-secrets 1.5.55 and bc-python-hcl2 0.4.5, the versions it pins; cyclonedx-python-lib stays held at 11.12.0. Checkov still scans both roots (51 passed) and writes CycloneDX; it still pins asteval 1.0.6, and grype finds only the known ecdsa advisory (T-0132) — 2026-12-02, branch `ci/checkov-3.4.11`
+  - [ ] cyclonedx-python-lib 11.13.0 from 2026-12-03 (drop its line in the lock's commands)
+  - [ ] Checkov 3.4.12 from 2026-12-07, 3.4.14 from 2026-12-08
   - [ ] OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256`
   - [ ] Mailpit v1.34.1 from 2026-12-07, with its digest
+  - [ ] typos 1.53.0 from 2026-12-08
 - [ ] MT-0001 Take ASP.NET Core's fix for `ReadFormAsync` returning null (F-0309) once it ships: [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), open on 2026-11-29. It comes with the runtime base image (T-0133) if it's backported to 11.0, otherwise with .NET 12; check the PR at each base image update
 
 ## Tasks
@@ -45,7 +48,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 ## Findings
 
-- [!] F-0343 1.2's release commit on `main` and `stable` is unsigned (2026-12-01): #670 was merged through GitHub, which wrote it again as `17fa4d8` with a `users.noreply.github.com` committer and no signature, instead of fast-forwarding to the signed head `4996848` as `just merge` does; the tag `v1.2.0` is signed but points at it. The `main` ruleset requires signed commits, so check why GitHub allowed it (a bypass, or the merge button's rebase), and whether to keep the commit or replace it on `main`, `stable` and the tag (maintainer)
+- [-] F-0343 1.2's release commit on `main` and `stable` is unsigned (2026-12-01): #670 was merged through GitHub, which wrote it again as `17fa4d8` with a `users.noreply.github.com` committer and no signature, instead of fast-forwarding to the signed head `4996848` as `just merge` does; the tag `v1.2.0` is signed but points at it. The `main` ruleset requires signed commits, so check why GitHub allowed it (a bypass, or the merge button's rebase), and whether to keep the commit or replace it on `main`, `stable` and the tag (maintainer) — kept as it is (maintainer, 2026-12-02)
 
 ## Open questions
 
