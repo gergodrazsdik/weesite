@@ -199,7 +199,6 @@ internal sealed partial class ContactInbox(
             return new ContactResult(ContactOutcome.BadFields, problems, again);
         }
 
-        // A form token takes one message: sent again, the page's form has a new one.
         // A form token takes one message: sent again, the page's form has a new one. Used up before
         // the proof is checked, so a request sent again as it was, without the page's new token, is
         // answered as expired rather than kept.
