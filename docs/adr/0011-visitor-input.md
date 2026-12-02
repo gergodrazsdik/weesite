@@ -210,6 +210,19 @@ A bot pays the same on average either way, but the slowest visitors wait over tw
 
 From the UI test round for 1.2 (F-0333, Q-0017, answered by the maintainer 2026-11-30): removing a published comment isn't final. A removed comment is listed under the Comments page's Rejected tab, and an admin, who alone can remove it, can approve it again there (or through MCP, `moderate_comment` with `approve`) until the clean-up clears its name and text, 30 days after its removal; it then takes its marker's place on the post, and its writer can edit and delete it again. Approving it is audited as an approval. Once its text is cleared, approving is refused and says why.
 
+## Amendment (2026-12-02): a send without the proof is asked again
+
+From the maintainer's report of unverified contact messages on the first deployment (T-0242). The maintainer chose (2026-12-02):
+
+- **The first send without the proof keeps nothing.** A contact message without a valid proof of work, as from a browser without JavaScript, is refused once: the page answers **422** with the text kept and a message asking to wait a moment and press Send again. The form's new token carries an "again" mark inside its Data Protection payload, so a client can't add it. Sent with that token, the message is kept as before, marked unverified. Most bots send a form once and don't read the answer, the way mail greylisting counts on spam servers not retrying.
+- **A request sent again as it was isn't kept.** The first send uses up its form token before the proof is checked, so a client that repeats the same request, as HTTP retry policies do, is answered as expired: only the page's new token is asked again.
+- **No `Retry-After`, and not 429 or 503.** Browsers ignore `Retry-After` on a form's answer, so only programs would read it, and common HTTP clients' retry policies act on it with 429 and 503. 503 would also count as a server failure. The wait is the form token's minimum time (`Visitor:MinimumSeconds`), counted from the page that asks again.
+- **The mark stays while the visitor fixes a field.** A form asked again that's refused for a field, for being sent too soon or over the hourly limit keeps the mark, so it isn't asked a third time. An expired or unreadable token starts over.
+- **Order of the layers:** the honeypot, the form token, the text rules, the token's single use, the proof of work (and asking again), then the hourly limit. A first send without the proof doesn't count against the limit; the per-minute limiter covers it.
+- Comments and reactions don't change: they already refuse input without a solved proof.
+
+An IP denylist, for bots that run JavaScript and so pass the proof of work, is open as T-0243.
+
 ## More information
 
 - [ALTCHA](https://github.com/altcha-org/altcha) and its [server integration](https://altcha.org/docs/integration/server/)

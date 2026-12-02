@@ -50,11 +50,11 @@ internal sealed partial class ContactFormTests
         using var client = NoRedirects(site);
 
         var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
-        using var first = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Once."));
+        using var first = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Once."), ("proof", Proof(site)));
         using var again = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Twice."));
         var refused = await again.Content.ReadAsStringAsync();
         var answer = WebUtility.HtmlDecode(refused);
-        using var resent = await Send(client, refused, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Twice."));
+        using var resent = await Send(client, refused, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Twice."), ("proof", Proof(site)));
 
         await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(again.StatusCode).IsEqualTo(HttpStatusCode.OK);

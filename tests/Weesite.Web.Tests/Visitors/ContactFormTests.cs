@@ -20,17 +20,26 @@ internal sealed partial class ContactFormTests
     private const string Address = "203.0.113.77";
 
     [Test]
-    public async Task A_message_sent_without_javascript_is_kept_unverified()
+    public async Task A_message_sent_without_javascript_is_asked_for_again_then_kept_unverified()
     {
         await using var root = new SiteFactory();
         await using var site = Fast(root);
         using var client = NoRedirects(site);
 
         var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
-        using var sent = await Send(client, page, ("Name", "Ada Lovelace"), ("Email", "ada@example.org"), ("Message", "Hello!\r\nA question about a post."));
+        using var first = await Send(client, page, ("Name", "Ada Lovelace"), ("Email", "ada@example.org"), ("Message", "Hello!\r\nA question about a post."));
+        var asked = await first.Content.ReadAsStringAsync();
+        var keptAfterFirst = Messages(site).Count;
+        using var sent = await Send(client, asked, ("Name", "Ada Lovelace"), ("Email", "ada@example.org"), ("Message", "Hello!\r\nA question about a post."));
         var thanks = await client.GetStringAsync(sent.Headers.Location);
 
         var kept = Messages(site).Single();
+        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+        await Assert.That(first.Headers.RetryAfter).IsNull();
+        await Assert.That(WebUtility.HtmlDecode(asked)).Contains("the form asks once more when your browser didn't run its check");
+        await Assert.That(asked).Contains("role=\"alert\"");
+        await Assert.That(asked).Contains("A question about a post.</textarea>");
+        await Assert.That(keptAfterFirst).IsEqualTo(0);
         await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
         await Assert.That(sent.Headers.Location?.PathAndQuery).IsEqualTo("/contact?sent=1");
         await Assert.That(thanks).Contains("Thank you: your message is on its way.");
@@ -39,6 +48,64 @@ internal sealed partial class ContactFormTests
         await Assert.That(kept.Text).IsEqualTo("Hello!\nA question about a post.");
         await Assert.That(kept.Unverified).IsTrue();
         await Assert.That(kept.Read).IsFalse();
+    }
+
+    [Test]
+    public async Task A_send_without_the_proof_repeated_as_it_was_is_not_kept()
+    {
+        // A client that sends the same request again, as HTTP retries do, still has the first form's
+        // token, which the first send used up: only the page's new token is asked again.
+        await using var root = new SiteFactory();
+        await using var site = Fast(root);
+        using var client = NoRedirects(site);
+
+        var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
+        using var first = await Send(client, page, ("Name", "Bot"), ("Email", "bot@example.org"), ("Message", "Buy now."));
+        using var repeated = await Send(client, page, ("Name", "Bot"), ("Email", "bot@example.org"), ("Message", "Buy now."));
+        var fresh = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
+        using var fromFreshPage = await Send(client, fresh, ("Name", "Bot"), ("Email", "bot@example.org"), ("Message", "Buy now."));
+
+        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+        await Assert.That(repeated.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(WebUtility.HtmlDecode(await repeated.Content.ReadAsStringAsync())).Contains("This page was open for a long time.");
+        await Assert.That(fromFreshPage.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+        await Assert.That(Messages(site)).IsEmpty();
+    }
+
+    [Test]
+    public async Task A_form_asked_again_stays_asked_again_while_a_field_is_fixed()
+    {
+        // Fixing a field after the first send without the proof doesn't ask a third time.
+        await using var root = new SiteFactory();
+        await using var site = Fast(root);
+        using var client = NoRedirects(site);
+
+        var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
+        using var first = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Hello."));
+        using var badField = await Send(client, await first.Content.ReadAsStringAsync(), ("Name", "Ada"), ("Email", "not an address"), ("Message", "Hello."));
+        using var fixedField = await Send(client, await badField.Content.ReadAsStringAsync(), ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Hello."));
+
+        await Assert.That(first.StatusCode).IsEqualTo(HttpStatusCode.UnprocessableEntity);
+        await Assert.That(badField.StatusCode).IsEqualTo(HttpStatusCode.OK);
+        await Assert.That(fixedField.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
+        await Assert.That(Messages(site).Single().Unverified).IsTrue();
+    }
+
+    [Test]
+    public async Task A_token_that_was_not_asked_again_cannot_be_made_one()
+    {
+        // The again mark is inside the protected token, so a client can't add it to skip the step.
+        await using var root = new SiteFactory();
+        await using var site = Fast(root);
+        var guard = site.Services.GetRequiredService<FormGuard>();
+
+        var plain = guard.Issue("contact");
+        var again = guard.Issue("contact", again: true);
+
+        await Assert.That(guard.IsAgain(plain)).IsFalse();
+        await Assert.That(guard.IsAgain(again)).IsTrue();
+        await Assert.That(guard.IsAgain(plain + "again")).IsFalse();
+        await Assert.That(guard.Check("contact", again)).IsEqualTo(FormCheck.Ok);
     }
 
     [Test]
@@ -196,7 +263,7 @@ internal sealed partial class ContactFormTests
         for (var i = 0; i < 3; i++)
         {
             var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
-            using var sent = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", $"Message {i}"));
+            using var sent = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", $"Message {i}"), ("proof", Proof(site)));
             statuses.Add(sent.StatusCode);
             if (i == 2)
             {
@@ -205,7 +272,7 @@ internal sealed partial class ContactFormTests
         }
 
         var other = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
-        using var fromElsewhere = await Send(client, other, "198.51.100.9", ("Name", "Bob"), ("Email", "bob@example.org"), ("Message", "Hi"));
+        using var fromElsewhere = await Send(client, other, "198.51.100.9", ("Name", "Bob"), ("Email", "bob@example.org"), ("Message", "Hi"), ("proof", Proof(site)));
 
         await Assert.That(statuses).IsEquivalentTo([HttpStatusCode.Redirect, HttpStatusCode.Redirect, HttpStatusCode.OK], TUnit.Assertions.Enums.CollectionOrdering.Matching);
         await Assert.That(fromElsewhere.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -221,7 +288,7 @@ internal sealed partial class ContactFormTests
         using var client = NoRedirects(site);
 
         var page = await client.GetStringAsync(new Uri("/contact", UriKind.Relative));
-        using var sent = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Hello."));
+        using var sent = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "Hello."), ("proof", Proof(site)));
         using var refused = await Send(client, page, ("Name", "Ada"), ("Email", "ada@example.org"), ("Message", "<a href=\"https://spam.example\">Hello</a>"));
 
         await Assert.That(sent.StatusCode).IsEqualTo(HttpStatusCode.Redirect);
@@ -587,13 +654,18 @@ internal sealed partial class ContactFormTests
         await Assert.That(second).Contains("<span class=\"visually-hidden\">, </span>27<span class=\"visually-hidden\"> unread</span>");
     }
 
-    // Forms sent at once: the minimum time has a test of its own.
+    // Forms sent at once: the minimum time has a test of its own; and a proof of work quick to solve.
     private static WebApplicationFactory<Program> Fast(SiteFactory site, Action<IWebHostBuilder>? more = null) =>
         site.WithWebHostBuilder(b =>
         {
             b.UseSetting("Visitor:MinimumSeconds", "0");
+            b.UseSetting("Visitor:ProofMaxNumber", "5");
             more?.Invoke(b);
         });
+
+    // A solved challenge for the contact form, as the page's script sends it.
+    private static string Proof(WebApplicationFactory<Program> site) =>
+        ProofOfWork.Solve(site.Services.GetRequiredService<ProofOfWork>().Create(ContactInbox.Purpose))!;
 
     private static HttpClient NoRedirects(WebApplicationFactory<Program> site) =>
         site.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });

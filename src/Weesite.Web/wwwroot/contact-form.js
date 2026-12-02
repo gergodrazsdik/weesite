@@ -1,6 +1,6 @@
 // The contact form (ADR 0011): adds the invisible proof of work, and moves focus to an error so
 // keyboard and screen reader users start where the problem is explained. Without JavaScript the
-// form still sends; the message is then kept as unverified.
+// form still sends, on the second press; the message is then kept as unverified.
 import { guard } from "./visitor-proof.js";
 
 const form = document.querySelector("form[data-contact-form]");

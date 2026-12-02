@@ -37,6 +37,13 @@ internal enum ContactOutcome
     /// <summary>Over the hourly limit for the address.</summary>
     TooMany,
 
+    /// <summary>
+    /// Sent without the proof of work, as without JavaScript: nothing is kept the first time, and
+    /// the form asks to send it again, which a person does and most bots don't. Sent again, it's
+    /// kept, marked unverified.
+    /// </summary>
+    SendAgain,
+
     /// <summary>One or more fields are missing or break the rules: the result lists each (U-28).</summary>
     BadFields,
 }
@@ -62,7 +69,12 @@ internal sealed record ContactFieldProblem(ContactField Field, TextProblem Probl
 /// <summary>What became of a sent contact form, and for a refused message, why.</summary>
 /// <param name="Outcome">The outcome.</param>
 /// <param name="Fields">For <see cref="ContactOutcome.BadFields"/>, every field that's wrong, in the form's order.</param>
-internal sealed record ContactResult(ContactOutcome Outcome, IReadOnlyList<ContactFieldProblem>? Fields = null)
+/// <param name="Again">
+/// Whether the form shown next is shown again (<see cref="ContactInbox.Token"/>): after
+/// <see cref="ContactOutcome.SendAgain"/>, and after any refusal of a form that was, so fixing a
+/// field doesn't ask twice.
+/// </param>
+internal sealed record ContactResult(ContactOutcome Outcome, IReadOnlyList<ContactFieldProblem>? Fields = null, bool Again = false)
 {
     /// <summary>Gets every field that's wrong, in the form's order; empty for other outcomes.</summary>
     public IReadOnlyList<ContactFieldProblem> Problems => Fields ?? [];
@@ -70,9 +82,10 @@ internal sealed record ContactResult(ContactOutcome Outcome, IReadOnlyList<Conta
 
 /// <summary>
 /// Takes the contact form's messages (ADR 0011), through every layer in order: the honeypot, the
-/// form token, the text rules, the token's single use, the hourly limit per address hash, then the
-/// proof of work. A message without a valid proof is kept, marked unverified: the form works without
-/// JavaScript. Nothing about the sender beyond what they typed is kept or logged.
+/// form token, the text rules, the token's single use, the proof of work, then the hourly limit per
+/// address hash. A message without a valid proof is refused once, asking to send it again; sent
+/// again, it's kept, marked unverified: the form works without JavaScript. Nothing about the sender
+/// beyond what they typed is kept or logged.
 /// </summary>
 /// <param name="store">Where messages go.</param>
 /// <param name="guard">The form token and the honeypot.</param>
@@ -111,8 +124,9 @@ internal sealed partial class ContactInbox(
     public const int MessageMax = 1000;
 
     /// <summary>Makes the token for a form being shown now.</summary>
+    /// <param name="again">Whether the form is shown again (<see cref="ContactResult.Again"/>).</param>
     /// <returns>The token.</returns>
-    public string Token() => guard.Issue(Purpose);
+    public string Token(bool again = false) => guard.Issue(Purpose, again);
 
     /// <summary>Takes a sent form.</summary>
     /// <param name="context">The request, with the posted form.</param>
@@ -130,10 +144,13 @@ internal sealed partial class ContactInbox(
             return new ContactResult(ContactOutcome.Pretended);
         }
 
-        switch (guard.Check(Purpose, posted?[TokenField]))
+        var token = posted?[TokenField].ToString();
+        var check = guard.Check(Purpose, token);
+        var again = check is not FormCheck.Invalid && guard.IsAgain(token);
+        switch (check)
         {
             case FormCheck.TooFast:
-                return new ContactResult(ContactOutcome.TooFast);
+                return new ContactResult(ContactOutcome.TooFast, Again: again);
             case FormCheck.Expired:
                 return new ContactResult(ContactOutcome.Expired);
             case FormCheck.Invalid:
@@ -179,13 +196,23 @@ internal sealed partial class ContactInbox(
 
         if (problems.Count > 0)
         {
-            return new ContactResult(ContactOutcome.BadFields, problems);
+            return new ContactResult(ContactOutcome.BadFields, problems, again);
         }
 
         // A form token takes one message: sent again, the page's form has a new one.
-        if (!await guard.TryUseAsync(posted![TokenField].ToString(), cancellationToken))
+        // A form token takes one message: sent again, the page's form has a new one. Used up before
+        // the proof is checked, so a request sent again as it was, without the page's new token, is
+        // answered as expired rather than kept.
+        if (!await guard.TryUseAsync(token!, cancellationToken))
         {
             return new ContactResult(ContactOutcome.Expired);
+        }
+
+        var verified = await proof.VerifyAsync(Purpose, posted?[ProofField], cancellationToken);
+        if (!verified && !again)
+        {
+            LogSendAgain(logger);
+            return new ContactResult(ContactOutcome.SendAgain, Again: true);
         }
 
         var now = time.GetUtcNow();
@@ -193,10 +220,9 @@ internal sealed partial class ContactInbox(
         if (!await limits.TryCountAsync(Purpose, hash, now, CountWindow.Hour, options.ContactPerHour, cancellationToken))
         {
             LogTooMany(logger);
-            return new ContactResult(ContactOutcome.TooMany);
+            return new ContactResult(ContactOutcome.TooMany, Again: again);
         }
 
-        var verified = await proof.VerifyAsync(Purpose, posted?[ProofField], cancellationToken);
         // Its time is taken just before the save, as a comment's is, for the digest's ranges (F-0250).
         var received = time.GetUtcNow();
         await store.AddAsync(new ContactMessage(ContactMessage.NewId(received), name, email, text, received, Read: false, Unverified: !verified), cancellationToken);
@@ -206,6 +232,9 @@ internal sealed partial class ContactInbox(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Contact form: a message arrived (verified: {Verified})")]
     private static partial void LogReceived(ILogger logger, bool verified);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Contact form: sent without the proof of work; asked to send it again")]
+    private static partial void LogSendAgain(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Contact form: the honeypot was filled; nothing kept")]
     private static partial void LogHoneypot(ILogger logger);

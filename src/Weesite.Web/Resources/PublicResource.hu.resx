@@ -352,6 +352,9 @@
   <data name="ContactInvalid" xml:space="preserve">
     <value>Az űrlapot nem sikerült beolvasni. Nyomd meg újra a Küldés gombot; az üzeneted megmaradt.</value>
   </data>
+  <data name="ContactSendAgain" xml:space="preserve">
+    <value>A spam kiszűrése miatt az űrlap még egyszer kéri, ha a böngésződ nem futtatta az ellenőrzést (lehet, hogy ki van kapcsolva a JavaScript). Várj egy pillanatot, és nyomd meg újra a Küldés gombot; az üzeneted megmaradt.</value>
+  </data>
   <data name="ContactTooMany" xml:space="preserve">
     <value>Az elmúlt órában túl sok üzenet érkezett a hálózatodról. Próbáld újra később; az üzeneted megmaradt.</value>
   </data>

@@ -1922,7 +1922,7 @@
     <value>Take messages at /contact</value>
   </data>
   <data name="ContactFormHelp" xml:space="preserve">
-    <value>Visitors write a name, an address and a message of up to 1,000 characters. Each hour, new messages go out in one mail; they wait under Messages until you delete them, for at most 12 months. Without email set up, they're only under Messages. A message sent without JavaScript, or whose browser check failed, arrives all the same, in the mail too, marked unverified. To link to the form, add Contact form to the menu.</value>
+    <value>Visitors write a name, an address and a message of up to 1,000 characters. Each hour, new messages go out in one mail; they wait under Messages until you delete them, for at most 12 months. Without email set up, they're only under Messages. A message sent without JavaScript, or whose browser check failed, needs a second press of Send, which most bots don't make; it then arrives all the same, in the mail too, marked unverified. To link to the form, add Contact form to the menu.</value>
   </data>
   <data name="ContactFormPageLabel" xml:space="preserve">
     <value>Page above the form</value>
@@ -1976,7 +1976,7 @@
     <value>unverified</value>
   </data>
   <data name="MessageUnverifiedHelp" xml:space="preserve">
-    <value>Sent without the browser check (no JavaScript, or the check failed), so more likely to be spam. It's delivered like any other message: it's in the hourly mail, marked unverified there too, and kept for as long.</value>
+    <value>Sent without the browser check (no JavaScript, or the check failed) and sent a second time when the form asked, so more likely to be spam than others. It's delivered like any other message: it's in the hourly mail, marked unverified there too, and kept for as long.</value>
   </data>
   <data name="MessagesDeleteReadConfirm" xml:space="preserve">
     <value>Unread ones stay. This can't be undone.</value>

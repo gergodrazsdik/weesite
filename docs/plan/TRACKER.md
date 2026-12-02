@@ -4,7 +4,7 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0242, F-0344, Q-0019, MT-0002.
+Next free IDs: T-0244, F-0344, Q-0019, MT-0002.
 
 ## Now
 
@@ -40,6 +40,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 - [x] T-0241 Release 1.3.0 (maintainer, 2026-12-01): Weesite without its DNS zone (T-0240, ADR 0014); a minor version, as it removes a feature an upgrade must act on — 2026-12-01, `v1.3.0`
   - [x] Releases 1.0.0, 1.1.0 and 1.2.0 marked superseded at the top of their release notes ("Superseded by 1.3.0, the only supported release", SECURITY.md); GitHub has no archived state for a release, and tags stay — 2026-12-01, at the maintainer's word: a quoted line above each one's notes, linking 1.3.0 and SECURITY.md's supported versions
+- [~] T-0242 The contact form asks a send without the proof of work to be sent again (maintainer, 2026-12-02): the first keeps nothing and answers 422 without `Retry-After`, with the text kept and a token marked "again"; the second is kept as unverified ([ADR 0011](../adr/0011-visitor-input.md#amendment-2026-12-02-a-send-without-the-proof-is-asked-again)) — branch `feat/contact-retry`
+- [ ] T-0243 An IP denylist for what visitors send (maintainer, 2026-12-02): the app downloads a public list such as [ipsum](https://github.com/stamparm/ipsum) daily (a `Visitor:DenyList:*` setting, off by default; strict parsing and a size cap; the last good copy in Blob storage for cold starts; on failure the forms work without it), with a threshold on how many lists an address is on (3 to start). A listed address isn't refused, since VPN, Tor and carrier-NAT readers share them: it gets a harder proof of work, lower hourly limits, and its comments and messages are flagged for moderators (yes or no, never the address). Checked in memory on the visitor posts only (`ClientAddress`), logged as counts. IPv4 only; check the list's licence first
 
 ## Findings
 

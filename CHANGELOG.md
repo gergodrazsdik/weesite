@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The contact form asks for a second press of Send when a message comes without the browser's spam check (JavaScript off, or the check failed): the first send keeps nothing and answers 422 with the text kept, the second arrives as before, marked unverified. Most bots don't send again, so fewer unverified messages are spam.
+
 ## [1.3.0] - 2026-12-01
 
 ### Upgrading from 1.2

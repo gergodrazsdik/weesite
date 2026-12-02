@@ -11,7 +11,7 @@ namespace Weesite.Web.EndToEnd;
 
 /// <summary>
 /// The contact form in a browser (ADR 0011): with JavaScript the message carries a proof of work
-/// and is verified; without, it's still sent, as unverified. The honeypot stays out of reach.
+/// and is verified; without, it's sent on the second press, as unverified. The honeypot stays out of reach.
 /// </summary>
 [ClassDataSource<ContactSite>(Shared = SharedType.PerClass)]
 internal sealed class ContactTests(ContactSite site) : PageTest
@@ -48,7 +48,7 @@ internal sealed class ContactTests(ContactSite site) : PageTest
     }
 
     [Test]
-    public async Task Without_javascript_a_message_is_still_sent_but_unverified()
+    public async Task Without_javascript_a_message_is_sent_on_the_second_press_but_unverified()
     {
         await using var context = await Browser.NewOwnContextAsync(new() { JavaScriptEnabled = false });
         var page = await context.NewPageAsync();
@@ -57,6 +57,12 @@ internal sealed class ContactTests(ContactSite site) : PageTest
         await page.GetByLabel("Your name").FillAsync("Plain Sender");
         await page.GetByLabel("Your email address").FillAsync("plain@example.org");
         await page.GetByLabel("Message", new() { Exact = true }).FillAsync("Sent without JavaScript.");
+        await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
+
+        // The first press asks again, with the text kept.
+        await Expect(page.GetByRole(AriaRole.Alert)).ToContainTextAsync("press Send again");
+        await Expect(page.GetByLabel("Message", new() { Exact = true })).ToHaveValueAsync("Sent without JavaScript.");
+        await Assert.That(site.Messages.Where(m => m.Name == "Plain Sender")).IsEmpty();
         await page.GetByRole(AriaRole.Button, new() { Name = "Send" }).ClickAsync();
 
         await Expect(page).ToHaveURLAsync(site.At("/contact?sent=1"));

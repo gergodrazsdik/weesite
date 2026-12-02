@@ -8,7 +8,8 @@
 @inject IStringLocalizer<PublicResource> T
 
 @* The contact form (ADR 0011): the page chosen in Site settings, then the form, which works
-without JavaScript; contact-form.js adds the invisible proof of work. With the form off, /contact
+without JavaScript, though without the proof of work contact-form.js adds it asks to be sent twice
+(a 422 the first time, which most bots take as the end). With the form off, /contact
 is the content page at that address, if there is one. The form's antiforgery token makes the
 response no-store, so the cache never keeps it. *@
 @if (Form is not null && Settings is { IsOn: true })
@@ -54,7 +55,7 @@ response no-store, so the cache never keeps it. *@
             bubbles in the browser's (U-04); required still tells screen readers which fields are. *@
             <EditForm Model="Form" FormName="contact" OnSubmit="SendAsync" method="post" class="contact-form" Context="editContext" data-contact-form novalidate>
                 @{ MarkFields(editContext); }
-                <input type="hidden" name="@ContactInbox.TokenField" value="@Inbox.Token()" />
+                <input type="hidden" name="@ContactInbox.TokenField" value="@Inbox.Token(Again)" />
                 @* Always empty: an answer works once, so each page gets a new one (contact-form.js). *@
                 <input type="hidden" name="@ContactInbox.ProofField" value="" />
                 <div class="field">
@@ -128,6 +129,9 @@ else if (Page is { } contentPage)
     // An error about the form as a whole, such as one sent too fast.
     private string? Error { get; set; }
 
+    // Whether the form is shown again after a send without the proof of work (ContactResult.Again).
+    private bool Again { get; set; }
+
     // The fields that are wrong, in the form's order (U-28).
     private IReadOnlyList<FieldProblem> FieldErrors { get; set; } = [];
 
@@ -168,9 +172,17 @@ else if (Page is { } contentPage)
             ContactOutcome.Expired => T["ContactExpired"].Value,
             ContactOutcome.Invalid => T["ContactInvalid"].Value,
             ContactOutcome.TooMany => T["ContactTooMany"].Value,
+            ContactOutcome.SendAgain => T["ContactSendAgain"].Value,
             _ => null,
         };
         FieldErrors = [.. result.Problems.Select(Describe)];
+        Again = result.Again;
+
+        // Not 429 or 503, whose Retry-After HTTP clients act on by sending the same request again.
+        if (result.Outcome is ContactOutcome.SendAgain)
+        {
+            context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
+        }
 
         if (Error is null && FieldErrors.Count == 0)
         {

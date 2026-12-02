@@ -24,8 +24,9 @@ internal enum FormCheck
 /// The form token and the honeypot (ADR 0011). The token is Data Protection over the form's
 /// purpose and when it was shown: a form sent within <see cref="VisitorOptions.MinimumTime"/> is
 /// refused, but with the visitor's text kept, so a person only presses Send again. A token takes
-/// one message or comment (<see cref="TryUseAsync"/>): the form gets a fresh one for the next. The
-/// honeypot is a field people never see (hidden with a stylesheet class, so neither the tab order
+/// one message or comment (<see cref="TryUseAsync"/>): the form gets a fresh one for the next. A
+/// token can say the form is shown <em>again</em>, after a send without the proof of work that was
+/// refused once (<see cref="IsAgain"/>; the contact form). The honeypot is a field people never see (hidden with a stylesheet class, so neither the tab order
 /// nor screen readers reach it); a bot that fills every field fills it too.
 /// </summary>
 /// <param name="protection">Data Protection, whose keys every replica shares.</param>
@@ -37,13 +38,17 @@ internal sealed class FormGuard(IDataProtectionProvider protection, TimeProvider
     /// <summary>The honeypot field's name: one autofill doesn't fill, though bots like it.</summary>
     public const string HoneypotField = "website";
 
+    // The third line of an again token's payload; tokens without it have two.
+    private const string AgainMark = "\nagain";
+
     private readonly IDataProtector _protector = protection.CreateProtector("Weesite.Visitors.FormToken");
 
     /// <summary>Makes the token for a form being shown now.</summary>
     /// <param name="purpose">Which form, such as <c>contact</c>.</param>
+    /// <param name="again">Whether the form is shown again after a send without the proof of work.</param>
     /// <returns>The token.</returns>
-    public string Issue(string purpose) =>
-        _protector.Protect(string.Create(CultureInfo.InvariantCulture, $"{purpose}\n{time.GetUtcNow().ToUnixTimeMilliseconds()}"));
+    public string Issue(string purpose, bool again = false) =>
+        _protector.Protect(string.Create(CultureInfo.InvariantCulture, $"{purpose}\n{time.GetUtcNow().ToUnixTimeMilliseconds()}{(again ? AgainMark : "")}"));
 
     /// <summary>Checks a sent form's token.</summary>
     /// <param name="purpose">Which form.</param>
@@ -62,6 +67,11 @@ internal sealed class FormGuard(IDataProtectionProvider protection, TimeProvider
             : FormCheck.Ok;
     }
 
+    /// <summary>Whether a token that passed <see cref="Check"/> came with a form shown again.</summary>
+    /// <param name="token">The token.</param>
+    /// <returns>True for a token made with <c>again</c>.</returns>
+    public bool IsAgain(string? token) => !string.IsNullOrEmpty(token) && Read(token) is { Again: true };
+
     /// <summary>
     /// Marks a token that passed <see cref="Check"/> used, just before what it carried is kept: a
     /// token takes one message or comment. A form refused for its text keeps its token.
@@ -79,8 +89,9 @@ internal sealed class FormGuard(IDataProtectionProvider protection, TimeProvider
         return store.TryUseChallengeAsync(key, expires, cancellationToken);
     }
 
-    // The token's purpose and when its form was shown; null when it isn't a token of this site's.
-    private (string Purpose, DateTimeOffset Shown)? Read(string token)
+    // The token's purpose, when its form was shown and whether it was shown again; null when it
+    // isn't a token of this site's.
+    private (string Purpose, DateTimeOffset Shown, bool Again)? Read(string token)
     {
         string payload;
         try
@@ -93,8 +104,10 @@ internal sealed class FormGuard(IDataProtectionProvider protection, TimeProvider
         }
 
         var parts = payload.Split('\n');
-        return parts.Length == 2 && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var shown)
-            ? (parts[0], DateTimeOffset.FromUnixTimeMilliseconds(shown))
+        return parts.Length is 2 or 3
+            && (parts.Length == 2 || parts[2] == AgainMark[1..])
+            && long.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var shown)
+            ? (parts[0], DateTimeOffset.FromUnixTimeMilliseconds(shown), parts.Length == 3)
             : null;
     }
 

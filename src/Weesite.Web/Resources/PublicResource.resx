@@ -352,6 +352,9 @@
   <data name="ContactInvalid" xml:space="preserve">
     <value>The form couldn't be read. Please press Send again; your message is still here.</value>
   </data>
+  <data name="ContactSendAgain" xml:space="preserve">
+    <value>To keep spam out, the form asks once more when your browser didn't run its check (JavaScript may be off). Please wait a moment and press Send again; your message is still here.</value>
+  </data>
   <data name="ContactTooMany" xml:space="preserve">
     <value>Too many messages from your network in the last hour. Please try again later; your message is still here.</value>
   </data>
