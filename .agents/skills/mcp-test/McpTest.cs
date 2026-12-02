@@ -2,7 +2,7 @@
 // call timed. It signs in with its own OAuth client (the editor consents in the browser), keeps
 // that client and its grant in ~/.cache/weesite-mcp-test, and writes the results as JSON.
 //
-//   dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://example.com --consent drafts|publish
+//   dotnet run .agents/skills/mcp-test/McpTest.cs -- --site https://example.com --consent drafts|publish
 //       [--lifecycle] [--report results.json] [--wait 180] [--open]
 //
 // --consent says which grant the run needs. When the cached grant allows something else, the

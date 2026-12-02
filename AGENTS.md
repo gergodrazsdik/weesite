@@ -23,8 +23,7 @@ justfile  local.just.example  lefthook.yml  .editorconfig  .tflint.hcl  lint con
 Containerfile  .dockerignore  the web app's container image (published to GHCR by the app workflow)
 package.json  package-lock.json  the browser packages (Lit), copied into src/Weesite.Web/wwwroot/lib/ by `just vendor`
 .claude/settings.json      committed Claude Code sandbox and deny rules
-.claude/skills/mcp-test/   the MCP test skill: a timed test runner (McpTest.cs) and its instructions
-.claude/skills/tool-updates/ the tool updates skill: what's pinned outside Dependabot, the cooldown, how to update each
+.agents/skills/            skills for coding agents, one folder each (.claude/skills links here): ship, release-prep, design, change-steps, visitor-input, browser-tests, mcp-test, tool-updates
 .github/                   workflows/, actions/ (setup-infra-tools), rulesets/, issue and PR templates, CODEOWNERS, dependabot.yml, actionlint.yaml
 docs/history/              the original design brief (exported; not edited by agents) and the trackers to 1.0, 1.1, 1.2 and 1.3 (frozen)
 docs/engineering-notes.md  lessons from the work so far, by topic
@@ -59,7 +58,7 @@ Keep this tree current when you add top-level folders.
 ## Working agreement
 
 - Work on feature branches (`feat/…`, `fix/…`, `docs/…`, `ci/…`, `infra/…`). **Never commit to `main`.**
-- Push branches and open PRs with `gh`. The description follows the PR template: summary, tracker IDs, tests, screenshots for UI changes. **Never merge PRs**; the maintainer merges with `just merge <pr>` (fast-forward, so signatures survive).
+- Push branches and open PRs with `gh`. The description follows the PR template: summary, tracker IDs, tests, screenshots for UI changes. **Never merge PRs**; the maintainer merges with `just merge <pr>` (fast-forward, so signatures survive). The [ship skill](.agents/skills/ship/SKILL.md) has the steps from branch to clean-up.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `build:`, `test:`…); small, logical commits.
 - **DCO and signatures:** always `git commit -s`, with commit signing enabled; never disable signing or pass `--no-verify`. Write the message to a file outside the repo and commit with `git commit -s -F <file>`. Tags are annotated and signed, and release tags are the maintainer's only (`just release`): agents never create, move or delete tags.
 - After a PR merges, rebase remaining branches onto `main`.
@@ -141,7 +140,7 @@ More in [infra/AGENTS.md](infra/AGENTS.md) and [.github/AGENTS.md](.github/AGENT
 [docs/plan/TRACKER.md](docs/plan/TRACKER.md) is the single tracker. Rules:
 
 - IDs are never reused: `T-NNNN` tasks, `F-NNNN` findings, `Q-NNNN` questions, `MT-NNNN` maintenance (package, tool and image updates, recurring checks and dated deadlines, in the Maintenance section; the `T-` ones there from before keep their IDs). Take the next one from "Next free IDs" at the top, and update it. IDs from earlier releases are explained in the frozen archives, `docs/history/tracker-1.0.md` to `tracker-1.3.md`; don't edit them. At a release, the tracker moves there as `tracker-<x.y>.md` and a fresh one starts with what's still open.
-- Update the tracker **in the same PR** as the work it tracks.
+- Update the tracker **in the same PR** as the work it tracks, its PR link included: tick the item with the date and branch, and once `gh pr create` gives the number, replace the branch with the link in one more commit on the same branch. No follow-up PR for the link.
 - Keep items short: a title, then the date and PR link once done. The details belong in the PR description, not the tracker.
 - A task that takes more than one PR, or has parts still open, gets indented subtasks, each with its own status, date and PR link; the task's status follows them (`[~]` while any is open, `[!]` when one waits on the maintainer).
 - Finished items stay in place, ticked, with date and PR link. Dropped items (`[-]`) keep a one-line reason. When a phase completes, add a one-line summary under its heading.

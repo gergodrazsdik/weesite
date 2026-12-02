@@ -64,7 +64,7 @@ Run it in the background, because it waits for the browser:
 
 ```sh
 mkdir -p artifacts/mcp-test
-dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://<site> --consent drafts --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-drafts.json --open
+dotnet run .agents/skills/mcp-test/McpTest.cs -- --site https://<site> --consent drafts --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-drafts.json --open
 ```
 
 Watch its output. When it prints `CONSENT NEEDED`, give the user the address it printed, word for word. Tell them to sign in as an editor, choose **"Drafts only"**, and click **Allow**.
@@ -76,7 +76,7 @@ A cached grant that allows the right thing is used without asking. One that allo
 ## 5. The runner: drafts and edits
 
 ```sh
-dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://<site> --consent edit --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-edit.json --open
+dotnet run .agents/skills/mcp-test/McpTest.cs -- --site https://<site> --consent edit --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-edit.json --open
 ```
 
 Tell the user to choose **"Drafts and edits"** this time. The runner checks that `set_status`, `publish_changes` and `schedule_changes` are refused, that `discard_changes` gets past the permission check (refused for having no pending changes, or at a version that can't be theirs), and that `update_item` on a published post gets past it too: it sends a stale version, so the post is never written, and passes only on the version conflict ("Someone saved"). This is safe on prod.
@@ -86,7 +86,7 @@ Tell the user to choose **"Drafts and edits"** this time. The runner checks that
 Skip this on prod unless the user asked for it (step 1).
 
 ```sh
-dotnet run .claude/skills/mcp-test/McpTest.cs -- --site https://<site> --consent publish --lifecycle --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-publish.json --open
+dotnet run .agents/skills/mcp-test/McpTest.cs -- --site https://<site> --consent publish --lifecycle --report artifacts/mcp-test/<env>-<yyyyMMdd-HHmm>-publish.json --open
 ```
 
 The runner revokes the previous grant and asks for a new consent. Tell the user to choose **"Drafts, edits and publishing"** this time. Then it runs:

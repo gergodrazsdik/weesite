@@ -29,6 +29,7 @@ fi
 # sample site's posts, which the tests read.
 if git diff --name-only "$base" "$head" -- . \
   ':(exclude)docs/' ':(exclude)infra/' ':(exclude)policy/' ':(exclude)loadtest/' ':(exclude).claude/' \
+  ':(exclude).agents/' \
   ':(exclude,glob)*.md' ':(exclude)LICENSE' ':(exclude)NOTICE' \
   ':(exclude).github/ISSUE_TEMPLATE/' ':(exclude).github/PULL_REQUEST_TEMPLATE.md' ':(exclude).github/CODEOWNERS' \
   ':(exclude).github/rulesets/' ':(exclude).github/dependabot.yml' ':(exclude).github/actionlint.yaml' \
