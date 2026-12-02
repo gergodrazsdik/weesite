@@ -14,7 +14,7 @@ The rules are in the root `AGENTS.md` (working agreement, stacked PRs, tracker, 
 3. One PR per logical change. More than one PR's worth: propose the split first (the `design` skill).
 4. Building on a PR that isn't merged yet, or touching the files it changes: stack on it (section 6) rather than branching from `main` and meeting the conflicts later.
 
-**Claude sandbox:** `git fetch`, `git push` and anything else over SSH run outside it, as their own calls.
+**Claude sandbox:** `git fetch`, `git push` and anything else over SSH run outside it, as their own calls. So does `git switch` (or `checkout`) between branches that differ in `.agents/skills/` or `.claude/skills`: the sandbox write-protects them, and a switch inside stops halfway, with HEAD on the old branch and the index on the new one. If that happens, check `git diff --cached --stat <new branch>` is empty, then `git checkout -f <new branch>` outside.
 
 ## 2. Check what you changed
 
