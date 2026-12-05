@@ -25,7 +25,7 @@ RUN mkdir -p /licenses/native/highlight \
 # Build: restore first (cached while only code changes), then publish.
 # The platform is pinned on purpose (x64 only, above), so DL3029 is ignored.
 # hadolint ignore=DL3029
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:2794448a07118a6eaf00f29ab5d2bf44928517ce5ff86505a63a69230374f599 AS build
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/sdk:11.0.100-resolute@sha256:df45bb838cf806ad4436aac1bf2246187824dd6b87c7c6d08b35238a33a57112 AS build
 WORKDIR /src
 COPY global.json nuget.config Directory.Build.props Directory.Packages.props .editorconfig ./
 COPY src/Weesite.Content/Weesite.Content.csproj src/Weesite.Content/
@@ -56,7 +56,7 @@ RUN dotnet publish src/Weesite.Web/Weesite.Web.csproj --no-restore --configurati
 # zone data for localization.
 # The platform is pinned on purpose (x64 only, above), so DL3029 is ignored.
 # hadolint ignore=DL3029
-FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled-extra@sha256:4f2b9809c1974acd91dc04777bf464808fb5d22a3455c6657a97847077878936
+FROM --platform=linux/amd64 mcr.microsoft.com/dotnet/aspnet:11.0.0-resolute-chiseled-extra@sha256:7155f29d8f7a7e45497d1b47ff8ea880919f1a8879d02368cd63bec71ef8d5f0
 WORKDIR /app
 COPY --from=build /app ./
 # Weesite's licence and notices, and the highlighter's third-party notices (F-0325).
