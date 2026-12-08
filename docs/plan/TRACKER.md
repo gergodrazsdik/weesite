@@ -4,7 +4,7 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0245, F-0344, Q-0019, MT-0008.
+Next free IDs: T-0245, F-0345, Q-0019, MT-0008.
 
 ## Now
 
@@ -53,6 +53,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 ## Findings
 
 - [-] F-0343 1.2's release commit on `main` and `stable` is unsigned (2026-12-01): #670 was merged through GitHub, which wrote it again as `17fa4d8` with a `users.noreply.github.com` committer and no signature, instead of fast-forwarding to the signed head `4996848` as `just merge` does; the tag `v1.2.0` is signed but points at it. The `main` ruleset requires signed commits, so check why GitHub allowed it (a bypass, or the merge button's rebase), and whether to keep the commit or replace it on `main`, `stable` and the tag (maintainer) — kept as it is (maintainer, 2026-12-02)
+- [x] F-0344 Code scanning rates the C# analysis low quality (2026-12-08): with `build-mode: none`, 83 % of calls have a known target and 89 % of expressions a known type (thresholds 85 %), because the Razor components don't land in their namespaces and the tests' static `<Using>` reads as a namespace. CodeQL now builds C# (`build-mode: manual`) — 2026-12-08, branch `ci/codeql-csharp-build`
 
 ## Open questions
 
