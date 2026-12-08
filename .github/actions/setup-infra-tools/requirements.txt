@@ -5,9 +5,8 @@
 # infra/app). Drop the override once Checkov allows a fixed asteval. To change a version, edit the
 # lines in the commands and run them here: uv keeps the versions this file already pins where they
 # still fit, so only what the change needs moves; take a release at least 7 days old, a major too,
-# as Dependabot does elsewhere. cyclonedx-python-lib is held at 11.12.0 while 11.13.0 (2026-11-26) waits;
-# drop that line once it's 7 days old.
-#   printf 'checkov==3.4.11\nrust-just==1.59.0\ncyclonedx-python-lib==11.12.0\n' > in.txt
+# as Dependabot does elsewhere. To move a dependency the file already pins, add -P <package>.
+#   printf 'checkov==3.4.14\nrust-just==1.59.0\n' > in.txt
 #   printf 'asteval==1.0.9\n' > overrides.txt
 #   uv pip compile in.txt --override overrides.txt --python-version 3.12 --python-platform x86_64-unknown-linux-gnu --generate-hashes --no-header -o requirements.txt
 aiodns==3.6.1 \
@@ -201,7 +200,7 @@ asteval==1.0.9 \
     --hash=sha256:4f7323d63d9fbf89d7e1d5f8bb59b6c093970c15bb5926e6e67d0195858aa230 \
     --hash=sha256:60513ea5d608d27bdb0cf3785dc993a6c3adeaee45f1bded0953a09e904e461f
     # via
-    #   --override overrides.txt
+    #   --override /tmp/claude-1000/tmp.p7abop4OPq/overrides.txt
     #   checkov
 attrs==26.1.0 \
     --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309 \
@@ -537,10 +536,10 @@ charset-normalizer==3.5.2 \
     # via
     #   checkov
     #   requests
-checkov==3.4.11 \
-    --hash=sha256:0428beda741db4fa056731f76c1b2145a31ea518081a72d8d8af403e539a6df7 \
-    --hash=sha256:c0ffd36a53b3c9fa9e75db5d6a6ee0d7b0c23be2a1ea2cb10ea07f71732930e1
-    # via -r in.txt
+checkov==3.4.14 \
+    --hash=sha256:6d4c8b0608a465c8b97c88b3211c82d70c3ca9972614db300c8305d449cf8398 \
+    --hash=sha256:8d3f647d24efd27552aed22084067afef080e767be91dc7c4c24d5f77fb021cc
+    # via -r /tmp/claude-1000/tmp.p7abop4OPq/in.txt
 click==8.5.1 \
     --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 \
     --hash=sha256:9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4
@@ -570,12 +569,10 @@ contextlib2==21.6.0 \
     --hash=sha256:3fbdb64466afd23abaf6c977627b75b6139a5a3e8ce38405c5b413aed7a0471f \
     --hash=sha256:ab1e2bfe1d01d968e1b7e8d9023bc51ef3509bba217bb730cee3827e1ee82869
     # via schema
-cyclonedx-python-lib==11.12.0 \
-    --hash=sha256:0e807521a921a5c3cb8ce1153f8a61d29eedfe76a46aac2796b7c6b573391a54 \
-    --hash=sha256:16767c4039de90c04e9f03348f8f0ed4b8ff842eaa7eefcad3a95685f970dacf
-    # via
-    #   -r in.txt
-    #   checkov
+cyclonedx-python-lib==11.14.0 \
+    --hash=sha256:c0ead422aba6888b749fa167e05fb08914d08eca54e68790099efd68637263f6 \
+    --hash=sha256:c8b4bf9c27c560e501b2070bb3f2513b653d65351e8516ae88fe3788efda30b9
+    # via checkov
 decorator==5.3.1 \
     --hash=sha256:4cbcdd55a6efadb9dbea26b858f4fb3264567b52d69ca0d25b721b553f60ea82 \
     --hash=sha256:f47fe6fdbd2edd623ecfe36875d37aba411624e2670dd395dddae1358689bb3c
@@ -2027,7 +2024,7 @@ rust-just==1.59.0 \
     --hash=sha256:b5a4633aa653afbecfb1fe17c857b8d3d5b7fed7ed058d353dd1c6d92c73ae56 \
     --hash=sha256:e7edb3daaed793bdc10234eeb5d1df1f72afc2b9f0c531f8f5835c6c852dc394 \
     --hash=sha256:fc56bbfd4d7a28b3bd8562fa764c32d168d928c22d9f76e3e7448111a9d06882
-    # via -r in.txt
+    # via -r /tmp/claude-1000/tmp.p7abop4OPq/in.txt
 rustworkx==0.18.1 \
     --hash=sha256:1ebd2441a51c68a784df8c62dc2e6f1a9f58c0eb1c2e21fd59776e08f55c0c0b \
     --hash=sha256:212d0a4b5ccec8cc8c3879dd1fd13b1e61894c708185f12eb63ae571349c4d95 \
