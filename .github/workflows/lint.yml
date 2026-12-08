@@ -24,7 +24,7 @@ jobs:
       # Linter versions; bump together with the local toolchain (Dependabot only updates actions).
       JUST_VERSION: "1.59.0"
       YAMLLINT_VERSION: "1.38.0"
-      TYPOS_VERSION: "1.52.2"
+      TYPOS_VERSION: "1.53.0"
       ZIZMOR_VERSION: "1.33.1"
       MARKDOWNLINT_CLI2_VERSION: "0.24.2"
       ACTIONLINT_VERSION: "v1.7.12"

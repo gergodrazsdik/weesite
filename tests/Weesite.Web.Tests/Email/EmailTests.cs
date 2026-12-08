@@ -16,7 +16,7 @@ internal sealed class EmailTests
     /// not Docker Hub, whose pull limit for anonymous pulls the shared CI runners reach (F-0242).
     /// Its version is one of scripts/tool-updates.py's pins; <c>crane digest</c> gives the digest.
     /// </summary>
-    public const string MailpitImage = "ghcr.io/axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e";
+    public const string MailpitImage = "ghcr.io/axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d";
 
     private static IConfiguration Settings(params (string Key, string Value)[] values) =>
         new ConfigurationBuilder().AddInMemoryCollection(values.Select(v => new KeyValuePair<string, string?>(v.Key, v.Value))).Build();
