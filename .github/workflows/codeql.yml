@@ -2,7 +2,9 @@
 name: codeql
 
 # CodeQL code scanning (advanced setup, T-0227): the workflows, C#, the browser scripts and the
-# Rust highlighter, without a build (build-mode none, as GitHub's default setup did). Every push
+# Rust highlighter. C# is built (build-mode manual, F-0344): without a build CodeQL couldn't place
+# the Razor components in their namespaces, and resolved too few calls and types for a reliable
+# analysis. The other languages are read without a build (build-mode none). Every push
 # to main and a weekly run scan everything, so the Security tab always has a full analysis of
 # main. A pull request that changes only docs and Markdown skips the workflow: there's nothing
 # for CodeQL to read, and its checks aren't required (.github/rulesets/main.json), so a PR
@@ -26,6 +28,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 # One run per pull request (a new push cancels the old one); on main every commit is scanned.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -43,6 +49,10 @@ jobs:
       fail-fast: false
       matrix:
         language: [actions, csharp, javascript-typescript, rust]
+        include:
+          - build-mode: none
+          - language: csharp
+            build-mode: manual
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,10 +61,23 @@ jobs:
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
-          build-mode: none
+          build-mode: ${{ matrix.build-mode }}
           config: |
             paths-ignore:
               - src/Weesite.Web/wwwroot/lib
+      # C#: the whole solution, as the app workflow's build job builds it, so every project is
+      # scanned as before; without the Rust highlighter, which CodeQL doesn't need for C#. The
+      # AppHost's build fetches the Aspire CLI (see app.yml).
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        if: matrix.language == 'csharp'
+        with:
+          global-json-file: global.json
+      - name: Build C#
+        if: matrix.language == 'csharp'
+        env:
+          DOTNET_NOLOGO: "1"
+          DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+        run: dotnet build Weesite.slnx --configuration Release -p:WeesiteSkipHighlighter=true
       # The category default setup used, so the alerts carry over.
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
