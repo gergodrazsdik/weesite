@@ -4,14 +4,14 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0245, F-0344, Q-0019, MT-0007.
+Next free IDs: T-0245, F-0344, Q-0019, MT-0008.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
 1. Tool updates as they come due (MT-0002 to MT-0006): cyclonedx-python-lib 11.13.0 from 2026-12-03; OpenTofu 1.13.11, Mailpit v1.34.1 and Checkov 3.4.12 from 2026-12-07; typos 1.53.0 and Checkov 3.4.14 from 2026-12-08
-1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-08), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
+1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-09), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
 
@@ -24,20 +24,23 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-11-27, with Checkov 3.4.6 (T-0182): no change. Checkov's newest, 3.4.11, still pins asteval 1.0.6; GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2)
   - Checked 2026-11-30, with Checkov 3.4.7 (T-0182): no change. 3.4.7 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
   - Checked 2026-12-02, with Checkov 3.4.11 (T-0182): no change. 3.4.11 still pins asteval 1.0.6, as does the newest, 3.4.14 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
+  - Checked 2026-12-08, with Checkov 3.4.14 (MT-0003): no change. 3.4.14 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that; Checkov still scans both roots (51 passed) and writes CycloneDX
 - [ ] T-0133 Take Microsoft's rebuild of the runtime base image (`aspnet:11.0.0-resolute-chiseled-extra`) once it fixes the Medium findings in libc and OpenSSL that grype reports: Dependabot opens the PR when the digest changes; check it with `grype` before merging
   - Checked 2026-11-16: no rebuild yet (the pinned digest is still the current one, built 2026-11-10). grype finds 8 Medium in libc6 2.43-2ubuntu2.4, 6 of them fixed by Ubuntu in 2.43-2ubuntu2.7, and 5 Medium in OpenSSL 3.5.5-1ubuntu3.7, none fixed yet. The chiseled image has no package manager, so Weesite's build can't patch them. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-18: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-23: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-24 (T-0176): no rebuild yet (the pinned digest is still the current one) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
+  - Checked 2026-12-08: Microsoft's rebuild of 2026-12-02 is on main (Dependabot, 2026-12-05). It has libc6 2.43-2ubuntu2.7, but OpenSSL is still 3.5.5-1ubuntu3.7: grype finds 9 Medium fixed in 3.5.5-1ubuntu3.8, plus Medium without a fix in gcc/libstdc++, libc, ICU and zstd; nothing High or Critical. Patch Tuesday's images weren't out yet. Next look: 2026-12-09
 - [ ] T-0134 Turn off dynamic client registration (`/oauth/register`) in July 2027 (maintainer, 2026-11-15): the MCP specification of 2026-07-28 deprecated it in favour of Client ID Metadata Documents, which Weesite supports; check first which connected apps still register themselves (Connected apps, "registered itself"), and drop `registration_endpoint` from the metadata ([ADR 0007](../adr/0007-mcp-for-editors.md#amendment-2026-11-15-openiddict-looked-at-again-dynamic-registration-deprecated))
 - [x] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each — closed 2026-12-02 (maintainer): each update due is now an `MT-` item of its own, the open ones MT-0002 to MT-0006
   - [x] Checkov 3.4.11, the lock regenerated: it also takes bc-detect-secrets 1.5.55 and bc-python-hcl2 0.4.5, the versions it pins; cyclonedx-python-lib stays held at 11.12.0. Checkov still scans both roots (51 passed) and writes CycloneDX; it still pins asteval 1.0.6, and grype finds only the known ecdsa advisory (T-0132) — 2026-12-02, branch `ci/checkov-3.4.11`
 - [ ] MT-0001 Take ASP.NET Core's fix for `ReadFormAsync` returning null (F-0309) once it ships: [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), open on 2026-11-29. It comes with the runtime base image (T-0133) if it's backported to 11.0, otherwise with .NET 12; check the PR at each base image update
-- [ ] MT-0002 cyclonedx-python-lib 11.13.0 in Checkov's lock from 2026-12-03: drop its hold line in the lock's commands and regenerate it
-- [ ] MT-0003 Checkov 3.4.12 from 2026-12-07, 3.4.14 from 2026-12-08: regenerate the lock, and check its asteval pin and ecdsa (T-0132)
+- [x] MT-0002 cyclonedx-python-lib 11.13.0 in Checkov's lock from 2026-12-03: drop its hold line in the lock's commands and regenerate it. Took 11.14.0, due since 2026-12-07 — 2026-12-08, branch `ci/checkov-3.4.14`
+- [x] MT-0003 Checkov 3.4.12 from 2026-12-07, 3.4.14 from 2026-12-08: regenerate the lock, and check its asteval pin and ecdsa (T-0132). Took 3.4.14 — 2026-12-08, branch `ci/checkov-3.4.14`
 - [ ] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256`
 - [ ] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest
 - [ ] MT-0006 typos 1.53.0 from 2026-12-08
+- [ ] MT-0007 hadolint v2.16.1 from 2026-12-14
 
 ## Tasks
 
