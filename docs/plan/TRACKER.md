@@ -10,7 +10,7 @@ Next free IDs: T-0245, F-0344, Q-0019, MT-0008.
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Tool updates as they come due (MT-0002 to MT-0006): cyclonedx-python-lib 11.13.0 from 2026-12-03; OpenTofu 1.13.11, Mailpit v1.34.1 and Checkov 3.4.12 from 2026-12-07; typos 1.53.0 and Checkov 3.4.14 from 2026-12-08
+1. Tool updates as they come due (MT-0007): hadolint v2.16.1 from 2026-12-14
 1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-09), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
@@ -38,8 +38,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0002 cyclonedx-python-lib 11.13.0 in Checkov's lock from 2026-12-03: drop its hold line in the lock's commands and regenerate it. Took 11.14.0, due since 2026-12-07 — 2026-12-08, branch `ci/checkov-3.4.14`
 - [x] MT-0003 Checkov 3.4.12 from 2026-12-07, 3.4.14 from 2026-12-08: regenerate the lock, and check its asteval pin and ecdsa (T-0132). Took 3.4.14 — 2026-12-08, branch `ci/checkov-3.4.14`
 - [x] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256` — 2026-12-08, branch `ci/opentofu-1.13.11`
-- [ ] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest
-- [ ] MT-0006 typos 1.53.0 from 2026-12-08
+- [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, branch `ci/typos-mailpit`
+- [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, branch `ci/typos-mailpit`
 - [ ] MT-0007 hadolint v2.16.1 from 2026-12-14
 
 ## Tasks
