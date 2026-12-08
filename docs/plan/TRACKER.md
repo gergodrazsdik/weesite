@@ -37,7 +37,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [ ] MT-0001 Take ASP.NET Core's fix for `ReadFormAsync` returning null (F-0309) once it ships: [dotnet/aspnetcore#70672](https://github.com/dotnet/aspnetcore/pull/70672), open on 2026-11-29. It comes with the runtime base image (T-0133) if it's backported to 11.0, otherwise with .NET 12; check the PR at each base image update
 - [x] MT-0002 cyclonedx-python-lib 11.13.0 in Checkov's lock from 2026-12-03: drop its hold line in the lock's commands and regenerate it. Took 11.14.0, due since 2026-12-07 — 2026-12-08, branch `ci/checkov-3.4.14`
 - [x] MT-0003 Checkov 3.4.12 from 2026-12-07, 3.4.14 from 2026-12-08: regenerate the lock, and check its asteval pin and ecdsa (T-0132). Took 3.4.14 — 2026-12-08, branch `ci/checkov-3.4.14`
-- [ ] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256`
+- [x] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256` — 2026-12-08, branch `ci/opentofu-1.13.11`
 - [ ] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest
 - [ ] MT-0006 typos 1.53.0 from 2026-12-08
 - [ ] MT-0007 hadolint v2.16.1 from 2026-12-14
