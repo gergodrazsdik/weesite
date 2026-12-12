@@ -1,0 +1,13 @@
+---
+# grype's configuration, read from the repository root by the image job's scan (app workflow) and
+# by grype run here. Every ignore rule names the vulnerability, the package and the version, so it
+# lapses on its own once the package changes; each has its finding in the tracker.
+ignore:
+  # glibc's OUTPUT_CHARSET in AT_SECURE (setuid) programs: a local privilege escalation that
+  # needs a setuid program to run. The chiseled runtime image has no setuid programs and no shell,
+  # and the app runs as a non-root user. Ubuntu's fix (2.43-2ubuntu2.8) waits for Microsoft's
+  # rebuild of the image (F-0346, T-0133).
+  - vulnerability: CVE-2026-136270
+    package:
+      name: libc6
+      version: 2.43-2ubuntu2.7

@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The contact form asks for a second press of Send when a message comes without the browser's spam check (JavaScript off, or the check failed): the first send keeps nothing and answers 422 with the text kept, the second arrives as before, marked unverified. Most bots don't send again, so fewer unverified messages are spam.
 
+### Security
+
+- The app takes `Microsoft.Bcl.Cryptography` 11.0.1, which fixes a .NET denial-of-service vulnerability (CVE-2026-128145) in the 10.0.2 that the sign-in's token library asked for.
+
 ## [1.3.0] - 2026-12-01
 
 ### Upgrading from 1.2

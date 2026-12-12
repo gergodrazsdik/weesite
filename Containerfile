@@ -1,10 +1,13 @@
+# check=skip=FromPlatformFlagConstDisallowed
 # The Weesite web app. Build from the repo root: docker build -f Containerfile -t weesite .
 # Base images are pinned by digest; Dependabot (docker, T-0028) proposes updates.
 #
 # x64 only (linux/amd64), what Container Apps runs: the build uses esbuild's linux-x64 binary and
-# publishes ReadyToRun for linux-x64 with x64 native libraries (ONNX Runtime). Both stages name
+# publishes ReadyToRun for linux-x64 with x64 native libraries (ONNX Runtime). Every stage names
 # the platform, so on an arm64 host (an Apple silicon Mac) the build runs under emulation, which
 # Docker Desktop and Podman machine provide, instead of failing with "exec format error" (F-0251).
+# BuildKit's check against a constant --platform is skipped for that reason (the directive on the
+# first line, where BuildKit reads it).
 
 # The code highlighter (ADR 0012): the Rust library in native/highlight, built in a stage of its
 # own so the SDK stage needs no Rust. It builds with this image's own Rust (RUST_VERSION, set by

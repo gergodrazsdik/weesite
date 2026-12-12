@@ -4,14 +4,14 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0245, F-0345, Q-0019, MT-0008.
+Next free IDs: T-0245, F-0347, Q-0019, MT-0008.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
 1. Tool updates as they come due (MT-0007): hadolint v2.16.1 from 2026-12-14
-1. Waiting: the runtime base image's rebuild (T-0133, next look 2026-12-09), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
+1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
 
@@ -31,6 +31,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-11-23: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-24 (T-0176): no rebuild yet (the pinned digest is still the current one) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-12-08: Microsoft's rebuild of 2026-12-02 is on main (Dependabot, 2026-12-05). It has libc6 2.43-2ubuntu2.7, but OpenSSL is still 3.5.5-1ubuntu3.7: grype finds 9 Medium fixed in 3.5.5-1ubuntu3.8, plus Medium without a fix in gcc/libstdc++, libc, ICU and zstd; nothing High or Critical. Patch Tuesday's images weren't out yet. Next look: 2026-12-09
+  - Checked 2026-12-12: 11.0.1 (Patch Tuesday, [#691](https://github.com/gergodrazsdik/weesite/pull/691)) fixes eight High .NET runtime advisories in 11.0.0 and has OpenSSL 3.5.5-1ubuntu3.8; libc6 is still 2.43-2ubuntu2.7, now with a High (CVE-2026-136270, waived: F-0346) and Medium fixed in 2.43-2ubuntu2.8. Next look: when Dependabot proposes a new digest
 - [ ] T-0134 Turn off dynamic client registration (`/oauth/register`) in July 2027 (maintainer, 2026-11-15): the MCP specification of 2026-07-28 deprecated it in favour of Client ID Metadata Documents, which Weesite supports; check first which connected apps still register themselves (Connected apps, "registered itself"), and drop `registration_endpoint` from the metadata ([ADR 0007](../adr/0007-mcp-for-editors.md#amendment-2026-11-15-openiddict-looked-at-again-dynamic-registration-deprecated))
 - [x] T-0182 Tool updates Dependabot doesn't watch, as they come due (7 days, majors too: T-0181, T-0194); `just tool-updates` says what's due, and the `tool-updates` skill how to take each — closed 2026-12-02 (maintainer): each update due is now an `MT-` item of its own, the open ones MT-0002 to MT-0006
   - [x] Checkov 3.4.11, the lock regenerated: it also takes bc-detect-secrets 1.5.55 and bc-python-hcl2 0.4.5, the versions it pins; cyclonedx-python-lib stays held at 11.12.0. Checkov still scans both roots (51 passed) and writes CycloneDX; it still pins asteval 1.0.6, and grype finds only the known ecdsa advisory (T-0132) — 2026-12-02, [#681](https://github.com/gergodrazsdik/weesite/pull/681)
@@ -54,6 +55,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 
 - [-] F-0343 1.2's release commit on `main` and `stable` is unsigned (2026-12-01): #670 was merged through GitHub, which wrote it again as `17fa4d8` with a `users.noreply.github.com` committer and no signature, instead of fast-forwarding to the signed head `4996848` as `just merge` does; the tag `v1.2.0` is signed but points at it. The `main` ruleset requires signed commits, so check why GitHub allowed it (a bypass, or the merge button's rebase), and whether to keep the commit or replace it on `main`, `stable` and the tag (maintainer) — kept as it is (maintainer, 2026-12-02)
 - [x] F-0344 Code scanning rates the C# analysis low quality (2026-12-08): with `build-mode: none`, 83 % of calls have a known target and 89 % of expressions a known type (thresholds 85 %), because the Razor components don't land in their namespaces and the tests' static `<Using>` reads as a namespace. CodeQL now builds C# (`build-mode: manual`) — 2026-12-08, [#690](https://github.com/gergodrazsdik/weesite/pull/690)
+- [x] F-0345 Every C# build fails NuGet's audit (2026-12-12): GHSA-jhxf-6qff-p2jg (.NET denial of service, 2026-12-10) covers `Microsoft.Bcl.Cryptography` 10.0.2, which `Microsoft.IdentityModel.Tokens` 8.19.2 brings in through the OpenIdConnect sign-in; `main` and every open Dependabot PR fail on it. Pinned to 11.0.1 in `Directory.Packages.props` until IdentityModel asks for a fixed version — 2026-12-12, `fix/bcl-cryptography-advisory`
+- [~] F-0346 The image scan fails on a High in libc6 (2026-12-12): CVE-2026-136270 (2.43-2ubuntu2.7, fixed in 2.43-2ubuntu2.8), in the runtime base image 11.0.0 and in its 11.0.1 build alike, while 11.0.1 fixes eight High .NET runtime advisories. A local privilege escalation through setuid programs, which the chiseled image doesn't have: waived in `.grype.yaml` for that version only (maintainer, 2026-12-12); drop the rule once Microsoft's rebuild has the fixed libc (T-0133) — waived 2026-12-12, `fix/bcl-cryptography-advisory`
 
 ## Open questions
 

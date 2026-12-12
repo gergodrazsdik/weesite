@@ -58,4 +58,11 @@
     <PackageVersion Include="TUnit" Version="1.87.12" />
     <PackageVersion Include="TUnit.Playwright" Version="1.87.12" />
   </ItemGroup>
+  <ItemGroup Label="Transitive pins">
+    <!-- A fixed version of a package Weesite doesn't reference directly, where the package that
+    brings it asks for a vulnerable one (transitive pinning, above). Drop a pin once that package
+    asks for a fixed version itself. Microsoft.IdentityModel.Tokens 8.19.2 (through the
+    OpenIdConnect sign-in) asks for 10.0.2: GHSA-jhxf-6qff-p2jg (F-0345). -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+  </ItemGroup>
 </Project>
