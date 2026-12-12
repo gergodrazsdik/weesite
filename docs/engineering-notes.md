@@ -277,6 +277,7 @@ The authorization server's design and its rules are in [ADR 0007](adr/0007-mcp-f
 - ASP.NET Core 11's cross-origin request protection refuses none of the OAuth and MCP flows of a browser-based client on another site; a test covers it (T-0122).
 - The consent page adds the client's origin to the CSP's `form-action`: Chromium checks `form-action` on the redirect that follows the form post. The sign-in page's form may go to the identity providers for the same reason (T-0082, T-0053).
 - The editor endpoint's instructions say whether an admin or an author connected the app, and that `editor-…` IDs name a person. An author's app took its refusals for a role mix-up (F-0161).
+- The MCP SDK writes null members of tool results from 2.4.1 on (`McpJsonUtilities.DefaultOptions`, for structured content's output schema). The tools here don't use structured content and promise fields such as `nextOffset` only when there is one, so they serialize with a copy of those options that leaves nulls out (`McpRegistration`); the paging tests catch a change.
 
 ## Email
 

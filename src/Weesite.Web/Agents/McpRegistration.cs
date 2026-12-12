@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using ModelContextProtocol;
 using Weesite.Web.Agents.OAuth;
 
 namespace Weesite.Web.Agents;
@@ -9,6 +12,16 @@ namespace Weesite.Web.Agents;
 /// </summary>
 internal static class McpRegistration
 {
+    /// <summary>
+    /// How the tools' results are written: the SDK's options, but without null members. The SDK
+    /// writes them from 2.4.1 on, for structured content's sake, which these tools don't use; their
+    /// descriptions promise fields such as <c>nextOffset</c> only when there is one.
+    /// </summary>
+    private static readonly JsonSerializerOptions ToolJson = new(McpJsonUtilities.DefaultOptions)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     /// <summary>
     /// Adds the MCP server and its tools. Each request gets its own options, so each endpoint keeps
     /// only its own tools, and the editor's skills (T-0199) and file uploads (T-0200).
@@ -48,9 +61,9 @@ internal static class McpRegistration
                     return Task.CompletedTask;
                 };
             })
-            .WithTools<ContentTools>()
-            .WithTools<EditorTools>()
-            .WithTools<CommentTools>()
+            .WithTools<ContentTools>(ToolJson)
+            .WithTools<EditorTools>(ToolJson)
+            .WithTools<CommentTools>(ToolJson)
             .WithEditorSkills(builder.Environment.ContentRootPath)
             .WithMediaFileUploads();
     }
