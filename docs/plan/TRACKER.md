@@ -4,13 +4,13 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0245, F-0347, Q-0019, MT-0008.
+Next free IDs: T-0245, F-0347, Q-0019, MT-0009.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Tool updates as they come due (MT-0007): hadolint v2.16.1 from 2026-12-14
+1. Tool updates as they come due (MT-0007, MT-0008): hadolint v2.16.1 from 2026-12-14, Mailpit v1.35.0 from 2026-12-18
 1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
@@ -43,6 +43,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [ ] MT-0007 hadolint v2.16.1 from 2026-12-14
+- [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, with its digest
 
 ## Tasks
 
