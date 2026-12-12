@@ -42,7 +42,7 @@ CI pins the versions of these tools in `.github/workflows/lint.yml`, and of the 
 | Playwright browsers | End-to-end tests and `just screens` | `just browsers` (Chromium for the pinned Playwright version; needs PowerShell). For the system libraries on Debian or Ubuntu, then run `pwsh artifacts/bin/Weesite.Web.EndToEnd/debug/playwright.ps1 install --with-deps chromium` |
 | [grype](https://github.com/anchore/grype) and [syft](https://github.com/anchore/syft) | Image scan and SBOM | [grype](https://github.com/anchore/grype#installation), [syft](https://github.com/anchore/syft#installation) |
 
-`global.json` pins the SDK (11.0.100, `rollForward: latestFeature`) and makes `dotnet test` use Microsoft.Testing.Platform. With several SDKs installed, that pin decides which one builds.
+`global.json` pins the SDK (11.0.101, `rollForward: latestFeature`) and makes `dotnet test` use Microsoft.Testing.Platform. With several SDKs installed, that pin decides which one builds.
 
 ### Infrastructure
 

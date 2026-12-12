@@ -12,6 +12,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Security
 
+- The image runs .NET 11.0.1 (runtime and ASP.NET Core), which fixes eight High security advisories in 11.0.0; the SDK moves to 11.0.101.
 - The app takes `Microsoft.Bcl.Cryptography` 11.0.1, which fixes a .NET denial-of-service vulnerability (CVE-2026-128145) in the 10.0.2 that the sign-in's token library asked for.
 
 ## [1.3.0] - 2026-12-01
