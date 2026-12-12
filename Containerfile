@@ -15,7 +15,7 @@
 # the tag and digest.
 # The platform is pinned on purpose (x64 only, above), so DL3029 is ignored.
 # hadolint ignore=DL3029
-FROM --platform=linux/amd64 docker.io/library/rust:1.100.0-slim-trixie@sha256:6014030547c3168bb80e700b7aaf653fbb92e5ac1e2712c49a1c9ec1beea49d8 AS highlighter
+FROM --platform=linux/amd64 docker.io/library/rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS highlighter
 WORKDIR /src/native/highlight
 COPY native/highlight/ ./
 RUN RUSTUP_TOOLCHAIN="$RUST_VERSION" cargo build --release --locked --target-dir /out
