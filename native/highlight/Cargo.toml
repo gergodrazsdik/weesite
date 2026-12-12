@@ -20,15 +20,15 @@ syntect = { version = "=5.3.0", default-features = false, features = ["parsing",
 # Oniguruma's retry limits, which bound how long one pattern may backtrack.
 onig_sys = { version = "=69.9.3", default-features = false }
 
-# build.rs adds the grammars in grammars/ to bat's syntaxes (two-face, bat 0.26.1) and embeds the
+# build.rs adds the grammars in grammars/ to bat's syntaxes (two-face, bat 0.27.0) and embeds the
 # result: reading .sublime-syntax files and writing a dump happen here only, not in the library.
 [build-dependencies]
 syntect = { version = "=5.3.0", default-features = false, features = ["parsing", "regex-onig", "yaml-load", "dump-create", "dump-load"] }
-two-face = { version = "=0.5.2", default-features = false, features = ["syntect-onig"] }
+two-face = { version = "=0.5.3", default-features = false, features = ["syntect-onig"] }
 
 # The syntax-licenses example lists two-face's acknowledgements.
 [dev-dependencies]
-two-face = { version = "=0.5.2", default-features = false, features = ["syntect-onig"] }
+two-face = { version = "=0.5.3", default-features = false, features = ["syntect-onig"] }
 
 [profile.release]
 opt-level = 3

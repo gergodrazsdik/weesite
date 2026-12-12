@@ -12,7 +12,7 @@ A fence with an unknown or missing language renders as plain, escaped code. The 
 
 ## Where the grammars come from
 
-- **bat's syntaxes**, about 190 of them, as [two-face](https://codeberg.org/CosmicHarper/two-face) 0.5.2 embeds them (bat 0.26.1). Their licences are in [`native/highlight/SYNTAX-LICENSES.md`](../native/highlight/SYNTAX-LICENSES.md).
+- **bat's syntaxes**, about 190 of them, as [two-face](https://codeberg.org/CosmicHarper/two-face) 0.5.3 embeds them (bat 0.27.0). Their licences are in [`native/highlight/SYNTAX-LICENSES.md`](../native/highlight/SYNTAX-LICENSES.md).
 - **Weesite's own**, for languages bat's set lacks or has an older grammar of: the TextMate grammars Weesite highlighted them with before, converted to Sublime syntaxes by `scripts/convert-grammars.py`. Each is in a folder of [`native/highlight/grammars/`](../native/highlight/grammars/) with its source, licence and `meta.json`.
 
 | Folder | Language | Source | Licence |
@@ -41,6 +41,7 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | Language | Fence names |
 | --- | --- |
 | ActionScript | `actionscript`, `as` |
+| ACUCOBOL | `acucobol` |
 | Ada | `ada`, `adb`, `ads`, `gpr` |
 | Apache Conf | `envvars`, `htaccess`, `htgroups`, `htpasswd` |
 | AppleScript | `applescript` |
@@ -56,6 +57,7 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | C# | `csharp`, `c#`, `cs`, `csx` |
 | C++ | `cpp`, `c++`, `cuda-cpp`, `cc`, `cxx`, `hpp`, `cp`, `h++`, `hh`, `hxx`, `inl`, `ipp` |
 | Cabal | `cabal` |
+| Caddyfile | `caddyfile` |
 | camlp4 | `camlp4` |
 | CFML | `cfc`, `cfm`, `cfml` |
 | Clojure | `clojure`, `clj`, `cljc`, `cljs`, `edn` |
@@ -63,16 +65,19 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | CMake C Header | `h.in` |
 | CMake C++ Header | `h++.in`, `hh.in`, `hpp.in`, `hxx.in` |
 | CMakeCache | `cmakecache`, `cmakecache.txt` |
+| COBOL | `cbl`, `ccp`, `cob`, `cobol`, `dds`, `pco`, `scbl`, `wks` |
 | CoffeeScript | `coffeescript`, `coffee`, `cakefile`, `coffee.erb`, `cson` |
 | Command Help | `cmd-help`, `help` |
 | CpuInfo | `cpuinfo` |
 | Crontab | `cron.d`, `crontab`, `tab` |
 | Crystal | `cr`, `crystal` |
 | CSS | `css`, `css.erb`, `css.liquid` |
+| CUE | `cue` |
 | D | `d`, `di` |
 | Dart | `dart` |
 | debsources | `debsources`, `sources.list` |
 | Diff | `diff`, `patch` |
+| dir | `dir` |
 | Docker | `dockerfile`, `docker`, `containerfile` |
 | DotENV | `dotenv`, `env`, `env.example`, `env.sample`, `env.template` |
 | Elixir | `elixir`, `ex`, `exs` |
@@ -124,6 +129,7 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | Java Server Page (JSP) | `jsp` |
 | JavaScript | `javascript`, `js`, `javascriptreact`, `jsx`, `mjs`, `cjs`, `babel`, `es6` |
 | JavaScript (Rails) | `js.erb` |
+| jcl | `jcl` |
 | Jinja2 | `j2`, `jinja`, `jinja2` |
 | JQ | `jq` |
 | JSON | `json`, `jsonc`, `ipynb`, `pipfile.lock`, `sublime-build`, `sublime-color-scheme`, `sublime-commands`, `sublime-completions`, `sublime-keymap`, `sublime-macro`, `sublime-menu`, `sublime-mousemap`, `sublime-project`, `sublime-settings`, `sublime-theme` |
@@ -160,6 +166,7 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | OCamllex | `mll`, `ocamllex` |
 | OCamlyacc | `mly`, `ocamlyacc` |
 | Odin | `odin` |
+| OpenCOBOL | `opencobol` |
 | orgmode | `org`, `orgmode` |
 | Pascal | `pascal`, `dpr`, `p`, `pas` |
 | passwd | `passwd` |
