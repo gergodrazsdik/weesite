@@ -392,11 +392,11 @@ internal sealed partial class EditorTests(SiteServer site) : PageTest
         // A fence naming a language without a grammar is warned about after saving.
         await Page.GetByLabel("Title", new() { Exact = true }).FillAsync("Fences");
         await Page.GetByLabel("Slug").FillAsync("fences");
-        await body.FillAsync("```python\nx = 1\n```\n\n```cobol\nIF X\n```");
+        await body.FillAsync("```python\nx = 1\n```\n\n```fortran\nIF X\n```");
         await body.PressAsync("Control+s");
 
         await Expect(Page).ToHaveURLAsync(new System.Text.RegularExpressions.Regex("/admin/edit\\?path=posts%2F[^&]+$"));
-        await Expect(Page.GetByRole(AriaRole.Status).Filter(new() { HasText = "No highlighting for cobol" })).ToBeVisibleAsync();
+        await Expect(Page.GetByRole(AriaRole.Status).Filter(new() { HasText = "No highlighting for fortran" })).ToBeVisibleAsync();
         await Expect(Page.GetByRole(AriaRole.Status).Filter(new() { HasText = "python" })).ToHaveCountAsync(0);
     }
 

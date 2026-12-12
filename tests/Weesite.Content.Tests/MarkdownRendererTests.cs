@@ -476,7 +476,7 @@ internal sealed class MarkdownRendererTests
     [Test]
     public async Task Code_in_an_unknown_language_is_escaped_plain_text()
     {
-        var html = Renderer.Render("```cobol\nIF X < 3\n```").Html;
+        var html = Renderer.Render("```fortran\nIF X < 3\n```").Html;
 
         await Assert.That(html).Contains("IF X &lt; 3");
         await Assert.That(html).DoesNotContain("hl-");
@@ -485,11 +485,11 @@ internal sealed class MarkdownRendererTests
     [Test]
     public async Task Fences_in_languages_without_a_grammar_are_listed_once()
     {
-        var markdown = "```cobol\nA\n```\n\n```CS\nB\n```\n\n```text\nC\n```\n\n```\nD\n```\n\n~~~Cobol extra\nE\n~~~\n\n```befunge\nF\n```\n\n    indented";
+        var markdown = "```fortran\nA\n```\n\n```CS\nB\n```\n\n```text\nC\n```\n\n```\nD\n```\n\n~~~Fortran extra\nE\n~~~\n\n```befunge\nF\n```\n\n    indented";
 
         var unknown = Renderer.UnknownCodeLanguages(markdown);
 
-        await Assert.That(unknown).IsEquivalentTo(["cobol", "befunge"]);
+        await Assert.That(unknown).IsEquivalentTo(["fortran", "befunge"]);
     }
 
     [Test]
