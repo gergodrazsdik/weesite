@@ -80,6 +80,8 @@ pub const LANGUAGES: &[Language] = &[
     lang("SCSS", "SCSS", &["scss"]),
     lang("SQL", "SQL", &["sql"]),
     lang("ShaderLab", "ShaderLab", &["shaderlab", "shader"]),
+    // Weesite's own (grammars/sqnt), a Sublime syntax from the Sqnt project.
+    lang("Sqnt", "Sqnt", &["sqnt"]),
     lang("Swift", "Swift", &["swift"]),
     lang("TOML", "TOML", &["toml"]),
     lang("TeX", "TeX", &["tex"]),

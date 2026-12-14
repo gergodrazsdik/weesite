@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Code highlighting for Caddyfile, COBOL and CUE, with bat 0.27's syntaxes (two-face 0.5.3); Rust's `async` and `await` are highlighted as keywords.
+- Code highlighting for Sqnt (` ```sqnt `), an experimental programming language, with its preliminary Sublime syntax.
 
 ### Changed
 

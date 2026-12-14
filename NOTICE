@@ -63,7 +63,8 @@ library the container image includes:
 
 The highlighter's own grammars in native/highlight/grammars/ are converted
 to Sublime syntaxes (scripts/convert-grammars.py) from these TextMate
-grammars, each under its own licence (the LICENSE file in each folder):
+grammars, or are Sublime syntaxes used as they are, each under its own
+licence (the LICENSE file in each folder):
 - bicep/: Azure/bicep (https://github.com/Azure/bicep), Copyright (c)
   Microsoft Corporation, MIT License.
 - handlebars/: daaain/Handlebars (https://github.com/daaain/Handlebars),
@@ -83,6 +84,8 @@ grammars, each under its own licence (the LICENSE file in each folder):
   Foundation and Contributors, MIT License.
 - rego/: open-policy-agent/vscode-opa
   (https://github.com/open-policy-agent/vscode-opa), Apache License 2.0.
+- sqnt/: sqnt-lang/sqnt (https://github.com/sqnt-lang/sqnt), a Sublime
+  syntax, Copyright (c) 2026 Gergő Drazsdik, MIT License.
 
 The container image carries this file, LICENSE and the highlighter's
 notices above (SYNTAX-LICENSES.md, the licences in licenses/ and each

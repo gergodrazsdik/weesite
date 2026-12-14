@@ -443,7 +443,7 @@ mod tests {
 
     #[test]
     fn weesites_own_grammars_highlight() {
-        // grammars/, converted from TextMate by scripts/convert-grammars.py.
+        // grammars/: converted from TextMate by scripts/convert-grammars.py, or Sublime syntaxes.
         let cases = [
             (
                 "just",
@@ -485,6 +485,17 @@ mod tests {
             ("razor", "@model Item\n<p>@Model.Name</p>", "hl-keyword"),
             ("shaderlab", "Shader \"Unlit/Plain\" { }", "hl-string"),
             ("vb", "Dim x As Integer = 1 ' note", "hl-comment"),
+            // A Sublime syntax, used as it is.
+            (
+                "sqnt",
+                "codata Stream<T> =\n  .head: T",
+                "<span class=\"hl-keyword\">codata</span> <span class=\"hl-type\">Stream</span>",
+            ),
+            (
+                "sqnt",
+                "fn half(n: Int): Int | odd: Int =\n  if n % 2 != 0 then exit odd(n)",
+                "<span class=\"hl-function\">half</span>",
+            ),
         ];
         for (language, code, expected) in cases {
             let out = colour(language, code);

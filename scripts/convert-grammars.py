@@ -5,7 +5,8 @@ syntect, the highlighter's engine (ADR 0012), reads Sublime's .sublime-syntax on
 under native/highlight/grammars/ holds a TextMate grammar as JSON (`source.json`), its licence and
 a `meta.json` naming the language; this writes `<folder>.sublime-syntax` beside them, which the
 highlighter's build (native/highlight/build.rs) adds to bat's syntaxes. The output is generated:
-change the source or this script, never the output.
+change the source or this script, never the output. A folder without `source.json` holds a Sublime
+syntax as its source (`<folder>.sublime-syntax`, Sqnt's) and is left as it is.
 
 Read-only apart from the outputs, standard library only. Run from the repository root:
 
@@ -292,6 +293,8 @@ def main() -> int:
 
     stale = []
     for folder in sorted(p for p in GRAMMARS.iterdir() if p.is_dir()):
+        if not (folder / "source.json").exists():
+            continue
         meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
         grammar = json.loads((folder / "source.json").read_text(encoding="utf-8"))
         converter = Converter(grammar, meta)

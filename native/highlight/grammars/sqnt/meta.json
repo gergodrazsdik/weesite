@@ -1,0 +1,7 @@
+{
+  "name": "Sqnt",
+  "extensions": [
+    "sqnt"
+  ],
+  "source": "sqnt-lang/sqnt editors/sublime/Sqnt.sublime-syntax at 2425c7f485161ebbff31c268fe828be987d802f5 (MIT)"
+}

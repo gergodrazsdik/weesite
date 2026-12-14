@@ -4,7 +4,7 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0245, F-0347, Q-0019, MT-0009.
+Next free IDs: T-0247, F-0347, Q-0019, MT-0009.
 
 ## Now
 
@@ -52,6 +52,8 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] T-0242 The contact form asks a send without the proof of work to be sent again (maintainer, 2026-12-02): the first keeps nothing and answers 422 without `Retry-After`, with the text kept and a token marked "again"; the second is kept as unverified ([ADR 0011](../adr/0011-visitor-input.md#amendment-2026-12-02-a-send-without-the-proof-is-asked-again)) — 2026-12-02, [#679](https://github.com/gergodrazsdik/weesite/pull/679)
 - [ ] T-0243 An IP denylist for what visitors send (maintainer, 2026-12-02): the app downloads a public list such as [ipsum](https://github.com/stamparm/ipsum) daily (a `Visitor:DenyList:*` setting, off by default; strict parsing and a size cap; the last good copy in Blob storage for cold starts; on failure the forms work without it), with a threshold on how many lists an address is on (3 to start). A listed address isn't refused, since VPN, Tor and carrier-NAT readers share them: it gets a harder proof of work, lower hourly limits, and its comments and messages are flagged for moderators (yes or no, never the address). Checked in memory on the visitor posts only (`ClientAddress`), logged as counts. IPv4 only; check the list's licence first
 - [x] T-0244 Skills for recurring agent work (maintainer, 2026-12-02), after OpenMeter's `.agents/skills`: `ship` (branch to clean-up, the tracker's PR link in the same PR), `release-prep`, `design` (with ADRs and where each fact goes), `change-steps` (settings, strings, pages, admin, MCP tools, jobs, tables, logs), `visitor-input` and `browser-tests`; the skills move to `.agents/skills/`, which Codex reads too, with `.claude/skills` a link to it — 2026-12-02, [#682](https://github.com/gergodrazsdik/weesite/pull/682)
+- [x] T-0245 Code highlighting for Sqnt (maintainer, 2026-12-14): its preliminary Sublime syntax, used as it is (`grammars/sqnt`, MIT); `convert-grammars.py` skips folders without a TextMate source — 2026-12-14, `feat/sqnt-grammar`
+- [ ] T-0246 Take Sqnt's syntax from its public repository once [sqnt-lang/sqnt](https://github.com/sqnt-lang/sqnt) is public (maintainer, 2026-12-14): until then, each change is copied in by hand with the commit in `meta.json`
 
 ## Findings
 

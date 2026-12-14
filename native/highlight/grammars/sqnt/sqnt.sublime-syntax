@@ -1,0 +1,405 @@
+%YAML 1.2
+---
+# Sqnt (said "sequent"): a preliminary syntax
+# definition for Sublime Text and for tools
+# that read its format, such as syntect.
+# Format: sublimetext.com/docs/syntax.html
+#
+# Built from docs/syntax-sheet.md and
+# stage0/GRAMMAR.md. The syntax of the language
+# is not final, so this file is not either.
+name: Sqnt
+scope: source.sqnt
+version: 2
+file_extensions:
+  - sqnt
+
+variables:
+  lower: '[a-z_][A-Za-z0-9_]*'
+  upper: '[A-Z][A-Za-z0-9_]*'
+  reserved: |-
+    (?x: fn | let | var | use | if | then
+    | else | match | for | in | while | loop
+    | break | continue | return | exit
+    | become | import | with | and | or | not
+    | is | true | false | defer | handle
+    | supervise | par | race | scope )
+  escape: '\\(?:[nrt\\"''{0]|x\h{2}|u\{\h{1,6}\})'
+  primitive: |-
+    (?x: Int | I8 | I16 | I32 | I64 | U8 | U16
+    | U32 | U64 | Float | F32 | F64 | Decimal
+    | Bool | Char | Str | Bytes | Never | Unit )
+
+contexts:
+  prototype:
+    - include: comments
+
+  main:
+    - include: annotations
+    - include: strings
+    - include: numbers
+    - include: declarations
+    - include: exits
+    - include: clauses
+    - include: keywords
+    - include: types
+    - include: calls
+    - include: members
+    - include: operators
+    - include: punctuation
+    - include: names
+
+  comments:
+    - match: '//[/!]'
+      scope: punctuation.definition.comment.sqnt
+      push:
+        - meta_scope: comment.line.documentation.sqnt
+        - match: $\n?
+          pop: true
+    - match: '//'
+      scope: punctuation.definition.comment.sqnt
+      push:
+        - meta_scope: comment.line.double-slash.sqnt
+        - match: $\n?
+          pop: true
+
+  annotations:
+    - match: '@{{lower}}'
+      scope: variable.annotation.sqnt
+
+  numbers:
+    - match: '\b0x\h[\h_]*\b'
+      scope: constant.numeric.integer.hexadecimal.sqnt
+    - match: '\b0b[01][01_]*\b'
+      scope: constant.numeric.integer.binary.sqnt
+    - match: '\b0o[0-7][0-7_]*\b'
+      scope: constant.numeric.integer.octal.sqnt
+    # 1..5 is a range and 2.sec a member, so a
+    # float needs a digit after its dot. After
+    # a dot, digits are a tuple index.
+    - match: '(?<![.\w])\d[\d_]*(?:\.\d[\d_]*(?:[eE][+-]?\d+)?|[eE][+-]?\d+)\b'
+      scope: constant.numeric.float.decimal.sqnt
+    - match: '\b\d[\d_]*\b'
+      scope: constant.numeric.integer.decimal.sqnt
+
+  strings:
+    # raw text with its own delimiter
+    - match: '\br(#+)"""'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.triple.raw.sqnt
+        - match: '"""\1'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+    - match: '\br(#+)"'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.double.raw.sqnt
+        - match: '"\1'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+    - match: '\br"""'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.triple.raw.sqnt
+        - match: '"""'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+    - match: '\br"'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.double.raw.sqnt
+        - match: '"'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+    # bytes
+    - match: '\bb"'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.double.bytes.sqnt
+        - match: '{{escape}}'
+          scope: constant.character.escape.sqnt
+        - match: '"'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+        - match: $\n?
+          scope: invalid.illegal.newline.sqnt
+          pop: true
+    # text over several lines
+    - match: '"""'
+      scope: punctuation.definition.string.begin.sqnt
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.triple.sqnt
+        - match: '"""'
+          scope: punctuation.definition.string.end.sqnt
+          pop: true
+        - include: string-content
+    # a template: a name glued to a text
+    - match: '\b({{lower}})(")'
+      captures:
+        1: variable.function.template.sqnt
+        2: string.quoted.double.sqnt punctuation.definition.string.begin.sqnt
+      push: string-body
+    - match: '"'
+      scope: string.quoted.double.sqnt punctuation.definition.string.begin.sqnt
+      push: string-body
+    # a character
+    - match: "'(?:{{escape}}|[^'\\\\])'"
+      scope: constant.character.sqnt
+
+  string-body:
+    - meta_include_prototype: false
+    - meta_content_scope: string.quoted.double.sqnt
+    - match: '"'
+      scope: string.quoted.double.sqnt punctuation.definition.string.end.sqnt
+      pop: true
+    - match: $\n?
+      scope: invalid.illegal.newline.sqnt
+      pop: true
+    - include: string-content
+
+  string-content:
+    - match: '{{escape}}'
+      scope: constant.character.escape.sqnt
+    - match: '\\.'
+      scope: invalid.illegal.escape.sqnt
+    - match: '\{'
+      scope: punctuation.section.interpolation.begin.sqnt
+      push: interpolation
+
+  interpolation:
+    - clear_scopes: 1
+    - meta_scope: meta.interpolation.sqnt
+    - meta_content_scope: source.sqnt.embedded
+    - match: '\}'
+      scope: punctuation.section.interpolation.end.sqnt
+      pop: true
+    - match: '\{'
+      scope: punctuation.section.braces.begin.sqnt
+      push: interpolation-braces
+    - include: main
+
+  interpolation-braces:
+    - match: '\}'
+      scope: punctuation.section.braces.end.sqnt
+      pop: true
+    - match: '\{'
+      scope: punctuation.section.braces.begin.sqnt
+      push: interpolation-braces
+    - include: main
+
+  declarations:
+    # fn name, fn Type.name
+    - match: '\b(fn)\s+(?:({{upper}})(\.))?({{lower}})'
+      captures:
+        1: keyword.declaration.function.sqnt
+        2: support.type.sqnt
+        3: punctuation.accessor.sqnt
+        4: entity.name.function.sqnt
+    # data, codata, effect, alias and their
+    # modifiers; they are words, not reserved,
+    # so they count only before a type name
+    - match: '\b(?:(pub)\s+)?(?:(open|opaque|resource)\s+)?(data|codata|effect|alias)\s+({{upper}})'
+      captures:
+        1: storage.modifier.sqnt
+        2: storage.modifier.sqnt
+        3: keyword.declaration.type.sqnt
+        4: entity.name.type.sqnt
+    - match: '\b(given)(?=\s+{{upper}})'
+      captures:
+        1: keyword.declaration.given.sqnt
+    - match: '^\s*(test)(?=\s+")'
+      captures:
+        1: keyword.declaration.test.sqnt
+    - match: '^\s*(law)(?=\s+")'
+      captures:
+        1: keyword.declaration.law.sqnt
+    - match: '\b(pub)(?=\s+(?:fn|let|given|import|open|opaque|resource|data|codata|effect|alias)\b)'
+      captures:
+        1: storage.modifier.sqnt
+    - match: '\b(import)\s+([a-z_][A-Za-z0-9_/]*)'
+      captures:
+        1: keyword.control.import.sqnt
+        2: entity.name.namespace.sqnt
+    - match: '\b(let|var|use)\s+({{lower}})\b(?!\s*[.(\[])'
+      captures:
+        1: keyword.declaration.variable.sqnt
+        2: variable.other.sqnt
+
+  exits:
+    # leaving: exit name, exit name(v)
+    - match: '\b(exit)\s+({{lower}})\b'
+      captures:
+        1: keyword.control.flow.exit.sqnt
+        2: entity.name.label.sqnt
+    # handling: on name, on name(e) =>
+    - match: '^\s*(on)\s+({{lower}})\b'
+      captures:
+        1: keyword.control.exit.sqnt
+        2: entity.name.label.sqnt
+    # in a signature: | name: Type, | name
+    - match: '(\|)\s*({{lower}})\b(?=\s*(?::|=(?![=>])|needs\b))'
+      captures:
+        1: keyword.operator.exit.sqnt
+        2: entity.name.label.sqnt
+    # a bare exit on a line of its own
+    - match: '^\s*(\|)\s*({{lower}})\b(?=\s*(?:$|//|\|))'
+      captures:
+        1: keyword.operator.exit.sqnt
+        2: entity.name.label.sqnt
+    - match: '\|\s*\.\.'
+      scope: keyword.operator.exit.sqnt
+    # the bar of a case
+    - match: '\|(?=\s*[A-Z])'
+      scope: punctuation.separator.case.sqnt
+
+  clauses:
+    # an observation in codata or an effect,
+    # and a clause that answers one
+    - match: '^\s*(\.)({{lower}})\b(?=\s*(?:=>|:|=(?!=)|\())'
+      captures:
+        1: punctuation.accessor.sqnt
+        2: entity.name.function.observation.sqnt
+    - match: '^\s*(done)\b(?=.*=>)'
+      captures:
+        1: keyword.control.handler.sqnt
+    - match: '\b(resume)\b'
+      scope: keyword.control.handler.sqnt
+    - match: '^\s*(restart)\s*$'
+      captures:
+        1: keyword.control.handler.sqnt
+
+  keywords:
+    - match: '\b(?:true|false)\b'
+      scope: constant.language.boolean.sqnt
+    - match: '\b(?:and|or|not|is|in)\b'
+      scope: keyword.operator.word.sqnt
+    - match: '\b(?:if|then|else|match)\b'
+      scope: keyword.control.conditional.sqnt
+    - match: '\b(?:for|while|loop)\b'
+      scope: keyword.control.loop.sqnt
+    - match: '\b(?:break|continue|return|exit|become)\b'
+      scope: keyword.control.flow.sqnt
+    - match: '\b(?:handle|supervise|par|race|scope|defer|with)\b'
+      scope: keyword.control.sqnt
+    - match: '\bimport\b'
+      scope: keyword.control.import.sqnt
+    - match: '\bfn\b'
+      scope: keyword.declaration.function.sqnt
+    - match: '\b(?:let|var|use)\b'
+      scope: keyword.declaration.variable.sqnt
+    # words with a meaning only in their place
+    - match: '\b(?:needs|derives|where|keep|as)\b'
+      scope: keyword.other.sqnt
+    - match: '\b(?:comptime|unsafe)\b(?=\s*\{)'
+      scope: keyword.other.sqnt
+    - match: '\bself\b'
+      scope: variable.language.self.sqnt
+    - match: '\bit\b'
+      scope: variable.language.it.sqnt
+    - match: '\b_\b'
+      scope: variable.language.anonymous.sqnt
+
+  types:
+    # type arguments: a < glued to a name and
+    # followed by a type or a rest
+    - match: '(?<=[A-Za-z0-9_])<(?=[A-Z]|\.\.|keep\b|\(|\{|&|!)'
+      scope: punctuation.definition.generic.begin.sqnt
+      push: type-arguments
+    - match: '\b{{primitive}}\b'
+      scope: storage.type.sqnt
+    # a capitalised name is a type or a case
+    - match: '\b{{upper}}\b'
+      scope: support.type.sqnt
+
+  type-arguments:
+    - meta_scope: meta.generic.sqnt
+    - match: '=>|->'
+      scope: keyword.operator.arrow.sqnt
+    - match: '>'
+      scope: punctuation.definition.generic.end.sqnt
+      pop: true
+    - include: main
+
+  calls:
+    # assert and require are functions, called
+    # as statements with no parentheses
+    - match: '^\s*(assert|require)\b(?!\()'
+      captures:
+        1: support.function.sqnt
+    - match: '\b(?!{{reserved}}\b){{lower}}(?=\(|<[A-Z])'
+      scope: variable.function.sqnt
+    # a block argument: retry(3) { }, toList { }
+    - match: '\b(?!{{reserved}}\b){{lower}}(?=\s+\{)'
+      scope: variable.function.sqnt
+
+  members:
+    - match: '(\.)({{lower}})(?=\()'
+      captures:
+        1: punctuation.accessor.sqnt
+        2: variable.function.sqnt
+    - match: '(\.)({{lower}})\b'
+      captures:
+        1: punctuation.accessor.sqnt
+        2: variable.other.member.sqnt
+    - match: '(\.)(\d+)\b'
+      captures:
+        1: punctuation.accessor.sqnt
+        2: constant.numeric.integer.decimal.sqnt
+
+  operators:
+    - match: '=>|->'
+      scope: keyword.operator.arrow.sqnt
+    - match: '\.\.\.'
+      scope: keyword.other.placeholder.sqnt
+    - match: '\.\.=|\.\.'
+      scope: keyword.operator.range.sqnt
+    - match: '::'
+      scope: keyword.operator.cons.sqnt
+    - match: '(?:[-+*]%|<<|>>|\*\*|\.|[-+*/%|&^])='
+      scope: keyword.operator.assignment.augmented.sqnt
+    - match: '==|!=|<=|>=|<|>'
+      scope: keyword.operator.comparison.sqnt
+    - match: '='
+      scope: keyword.operator.assignment.sqnt
+    # an in-out argument and a lend
+    - match: '!(?=[A-Za-z_])'
+      scope: keyword.operator.inout.sqnt
+    - match: '&(?=[A-Za-z_\[])'
+      scope: keyword.operator.borrow.sqnt
+    - match: '[-+*]%|\*\*|<<|>>|[-+*/%]'
+      scope: keyword.operator.arithmetic.sqnt
+    - match: '[&|^~]'
+      scope: keyword.operator.bitwise.sqnt
+    - match: '!'
+      scope: keyword.operator.sqnt
+
+  punctuation:
+    - match: ','
+      scope: punctuation.separator.comma.sqnt
+    - match: ';'
+      scope: punctuation.terminator.sqnt
+    - match: ':'
+      scope: punctuation.separator.type.sqnt
+    - match: '\('
+      scope: punctuation.section.parens.begin.sqnt
+    - match: '\)'
+      scope: punctuation.section.parens.end.sqnt
+    - match: '\['
+      scope: punctuation.section.brackets.begin.sqnt
+    - match: '\]'
+      scope: punctuation.section.brackets.end.sqnt
+    - match: '\{'
+      scope: punctuation.section.braces.begin.sqnt
+    - match: '\}'
+      scope: punctuation.section.braces.end.sqnt
+
+  names:
+    - match: '\b{{lower}}\b'
+      scope: variable.other.sqnt

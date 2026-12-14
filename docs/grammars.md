@@ -13,7 +13,7 @@ A fence with an unknown or missing language renders as plain, escaped code. The 
 ## Where the grammars come from
 
 - **bat's syntaxes**, about 190 of them, as [two-face](https://codeberg.org/CosmicHarper/two-face) 0.5.3 embeds them (bat 0.27.0). Their licences are in [`native/highlight/SYNTAX-LICENSES.md`](../native/highlight/SYNTAX-LICENSES.md).
-- **Weesite's own**, for languages bat's set lacks or has an older grammar of: the TextMate grammars Weesite highlighted them with before, converted to Sublime syntaxes by `scripts/convert-grammars.py`. Each is in a folder of [`native/highlight/grammars/`](../native/highlight/grammars/) with its source, licence and `meta.json`.
+- **Weesite's own**, for languages bat's set lacks or has an older grammar of: the TextMate grammars Weesite highlighted them with before, converted to Sublime syntaxes by `scripts/convert-grammars.py`, and Sublime syntaxes used as they are (Sqnt). Each is in a folder of [`native/highlight/grammars/`](../native/highlight/grammars/) with its source, licence and `meta.json`.
 
 | Folder | Language | Source | Licence |
 | --- | --- | --- | --- |
@@ -26,6 +26,7 @@ A fence with an unknown or missing language renders as plain, escaped code. The 
 | `razor` | Razor | [dotnet/razor](https://github.com/dotnet/razor) at `9b1e979b`, as VS Code ships it | MIT |
 | `rego` | Rego | [open-policy-agent/vscode-opa](https://github.com/open-policy-agent/vscode-opa) `syntaxes/Rego.tmLanguage` at `9291e7c8`: newer than bat's, with Rego v1's `if` and `contains` | Apache-2.0 |
 | `shaderlab` | ShaderLab | [tgjones/shaders-tmLanguage](https://github.com/tgjones/shaders-tmLanguage) at `c72c8b39`, as VS Code ships it | MIT |
+| `sqnt` | Sqnt | [sqnt-lang/sqnt](https://github.com/sqnt-lang/sqnt) `editors/sublime/Sqnt.sublime-syntax` at `2425c7f4`, a Sublime syntax used as it is; the repository is private until the project goes public | MIT |
 | `vb` | Visual Basic | [textmate/asp.vb.net.tmbundle](https://github.com/textmate/asp.vb.net.tmbundle) at `72d44550`, as VS Code ships it | TextMate Bundle License |
 
 **The conversion** keeps almost everything a TextMate grammar does, with three approximations Sublime syntaxes need ([`scripts/convert-grammars.py`](../scripts/convert-grammars.py) has the details): a `while` rule ends at the first line not starting with its pattern; a reference to one rule of another grammar (`source.cs#type`) goes to the matching context of bat's syntax where the script names one, and to that whole syntax otherwise; and a capture with patterns of its own gets one scope for all of it where the script knows which, none otherwise. Razor loses most to these: Razor and its HTML and C# still highlight, but some directive arguments and attribute values with nested quotes stay plain, and bat's C# leaves the rest of a class unscoped after a property pattern (`is { } x`) that spans lines.
@@ -208,6 +209,7 @@ Generated from the library (`cargo run --example languages -- --write ../../docs
 | Solidity | `sol`, `solidity` |
 | SQL | `sql`, `ddl`, `dml` |
 | SQL (Rails) | `erbsql`, `sql.erb` |
+| Sqnt | `sqnt` |
 | SSH Config | `ssh_config` |
 | SSHD Config | `sshd_config` |
 | Strace | `strace` |
@@ -248,7 +250,7 @@ Languages a technical blog may want that neither bat's set nor Weesite's grammar
 
 ## Adding a grammar
 
-1. Find the grammar in a maintained repository with a compatible licence, and pin a commit at least two weeks old. A Sublime syntax (`.sublime-syntax`) can be used as it is; a TextMate grammar (`*.tmLanguage.json`, or a plist or YAML grammar converted to JSON) is converted.
+1. Find the grammar in a maintained repository with a compatible licence, and pin a commit at least two weeks old (the maintainer's own grammars, such as Sqnt's, may pin a newer one). A Sublime syntax (`.sublime-syntax`) can be used as it is; a TextMate grammar (`*.tmLanguage.json`, or a plist or YAML grammar converted to JSON) is converted.
 2. Make a folder under `native/highlight/grammars/` with the grammar as `source.json`, its licence as `LICENSE`, and a `meta.json` with its `name` (unique in the set), `extensions` and `source` (repository, path, commit and licence). Run `scripts/convert-grammars.py`, which writes `<folder>.sublime-syntax` beside them; for a Sublime syntax, put it there yourself and leave out `source.json`.
 3. Give it Weesite's fence names in `native/highlight/src/languages.rs`, the one the editor should insert first.
 4. Check how it reads some code (`cargo run --example scopes -- <fence> '<code>'`) and that its scopes give `hl-*` classes; add a case to the grammar tests in `native/highlight/src/lib.rs`.
