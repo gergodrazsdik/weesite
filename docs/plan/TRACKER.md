@@ -4,14 +4,14 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0247, F-0347, Q-0019, MT-0009.
+Next free IDs: T-0247, F-0347, Q-0019, MT-0010.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Tool updates as they come due (MT-0007, MT-0008): hadolint v2.16.1 from 2026-12-14, Mailpit v1.35.0 from 2026-12-18
-1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies by 2026-12-14 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
+1. Tool updates as they come due (MT-0008, MT-0009): Mailpit v1.35.0 from 2026-12-18 (v1.35.1 from 2026-12-20), Checkov 3.4.15 from 2026-12-20
+1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies with 3.4.15 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
 
@@ -25,6 +25,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-11-30, with Checkov 3.4.7 (T-0182): no change. 3.4.7 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
   - Checked 2026-12-02, with Checkov 3.4.11 (T-0182): no change. 3.4.11 still pins asteval 1.0.6, as does the newest, 3.4.14 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
   - Checked 2026-12-08, with Checkov 3.4.14 (MT-0003): no change. 3.4.14 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that; Checkov still scans both roots (51 passed) and writes CycloneDX
+  - Checked 2026-12-14 (the deadline): no change. 3.4.14 and the newest, 3.4.15 (due 2026-12-20, MT-0009), still pin asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that; Checkov still scans both roots (51 passed). Next look: with 3.4.15
 - [ ] T-0133 Take Microsoft's rebuild of the runtime base image (`aspnet:11.0.0-resolute-chiseled-extra`) once it fixes the Medium findings in libc and OpenSSL that grype reports: Dependabot opens the PR when the digest changes; check it with `grype` before merging
   - Checked 2026-11-16: no rebuild yet (the pinned digest is still the current one, built 2026-11-10). grype finds 8 Medium in libc6 2.43-2ubuntu2.4, 6 of them fixed by Ubuntu in 2.43-2ubuntu2.7, and 5 Medium in OpenSSL 3.5.5-1ubuntu3.7, none fixed yet. The chiseled image has no package manager, so Weesite's build can't patch them. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-18: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
@@ -42,8 +43,9 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256` — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
-- [ ] MT-0007 hadolint v2.16.1 from 2026-12-14
-- [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, with its digest
+- [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, `ci/hadolint-2.16.1`
+- [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest
+- [ ] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132)
 
 ## Tasks
 
