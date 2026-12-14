@@ -43,7 +43,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0004 OpenTofu 1.13.11 from 2026-12-07, with `TOFU_SHA256` — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
-- [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, `ci/hadolint-2.16.1`
+- [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, [#703](https://github.com/gergodrazsdik/weesite/pull/703)
 - [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest
 - [ ] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132)
 
