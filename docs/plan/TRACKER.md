@@ -4,14 +4,14 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0247, F-0348, Q-0019, MT-0014.
+Next free IDs: T-0247, F-0349, Q-0019, MT-0017.
 
 ## Now
 
 <!-- the next 3–5 items, in order; agents pick work from here -->
 
-1. Tool updates as they come due (MT-0008, MT-0009): Mailpit v1.35.0 from 2026-12-18 (v1.35.1 from 2026-12-20), Checkov 3.4.15 from 2026-12-20
-1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies with 3.4.15 (T-0132), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
+1. Tool updates as they come due (MT-0015, MT-0016): OpenTofu 1.13.13 from 2026-12-29, Checkov 3.4.16 from 2026-12-30 (3.4.18 from 2027-01-03)
+1. Waiting: the runtime base image's rebuild with libc 2.43-2ubuntu2.8 (T-0133, F-0346), Checkov's dependencies with its next update (T-0132) and an orjson fix (F-0348), ASP.NET Core's form fix (MT-0001), and dynamic registration off in July 2027 (T-0134)
 
 ## Maintenance
 
@@ -26,6 +26,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
   - Checked 2026-12-02, with Checkov 3.4.11 (T-0182): no change. 3.4.11 still pins asteval 1.0.6, as does the newest, 3.4.14 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that
   - Checked 2026-12-08, with Checkov 3.4.14 (MT-0003): no change. 3.4.14 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that; Checkov still scans both roots (51 passed) and writes CycloneDX
   - Checked 2026-12-14 (the deadline): no change. 3.4.14 and the newest, 3.4.15 (due 2026-12-20, MT-0009), still pin asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds only that; Checkov still scans both roots (51 passed). Next look: with 3.4.15
+  - Checked 2026-12-27, with Checkov 3.4.15 (MT-0009): 3.4.15 still pins asteval 1.0.6 (the override stays); GHSA-wj6h-64fc-37mp still has no fixed ecdsa version (newest 0.19.2); grype on an environment installed from the lock finds that and orjson (F-0348); Checkov still scans both roots (51 passed)
 - [ ] T-0133 Take Microsoft's rebuild of the runtime base image (`aspnet:11.0.0-resolute-chiseled-extra`) once it fixes the Medium findings in libc and OpenSSL that grype reports: Dependabot opens the PR when the digest changes; check it with `grype` before merging
   - Checked 2026-11-16: no rebuild yet (the pinned digest is still the current one, built 2026-11-10). grype finds 8 Medium in libc6 2.43-2ubuntu2.4, 6 of them fixed by Ubuntu in 2.43-2ubuntu2.7, and 5 Medium in OpenSSL 3.5.5-1ubuntu3.7, none fixed yet. The chiseled image has no package manager, so Weesite's build can't patch them. Next look: after Patch Tuesday, 2026-12-08
   - Checked 2026-11-18: no rebuild yet (the pinned digest is still the current one, built 2026-11-10) and no 11.0.1. Next look: after Patch Tuesday, 2026-12-08
@@ -44,12 +45,15 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, [#703](https://github.com/gergodrazsdik/weesite/pull/703)
-- [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest
-- [ ] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132)
+- [x] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest. Took v1.35.1 — 2026-12-27, branch `ci/infra-tools`
+- [x] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132): only Checkov moved — 2026-12-27, branch `ci/infra-tools`
 - [x] MT-0010 just 1.60.0 from 2026-12-27, also in Checkov's lock — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0011 markdownlint-cli2 0.25.0 from 2026-12-25: no new findings — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0012 editorconfig-checker v4.1.0 from 2026-12-25: no new findings — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0013 hadolint v2.17.0 from 2026-12-25: no new findings on the Containerfile — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
+- [x] MT-0014 OpenTofu 1.13.12 from 2026-12-24, with `TOFU_SHA256`: security fixes — 2026-12-27, branch `ci/infra-tools`
+- [ ] MT-0015 OpenTofu 1.13.13 from 2026-12-29, with `TOFU_SHA256`
+- [ ] MT-0016 Checkov 3.4.16 from 2026-12-30, 3.4.18 from 2027-01-03: regenerate the lock, and check its asteval pin, ecdsa (T-0132) and orjson (F-0348)
 
 ## Tasks
 
@@ -68,6 +72,7 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] F-0345 Every C# build fails NuGet's audit (2026-12-12): GHSA-jhxf-6qff-p2jg (.NET denial of service, 2026-12-10) covers `Microsoft.Bcl.Cryptography` 10.0.2, which `Microsoft.IdentityModel.Tokens` 8.19.2 brings in through the OpenIdConnect sign-in; `main` and every open Dependabot PR fail on it. Pinned to 11.0.1 in `Directory.Packages.props` until IdentityModel asks for a fixed version — 2026-12-12, [#699](https://github.com/gergodrazsdik/weesite/pull/699)
 - [~] F-0346 The image scan fails on a High in libc6 (2026-12-12): CVE-2026-136270 (2.43-2ubuntu2.7, fixed in 2.43-2ubuntu2.8), in the runtime base image 11.0.0 and in its 11.0.1 build alike, while 11.0.1 fixes eight High .NET runtime advisories. A local privilege escalation through setuid programs, which the chiseled image doesn't have: waived in `.grype.yaml` for that version only (maintainer, 2026-12-12); drop the rule once Microsoft's rebuild has the fixed libc (T-0133) — waived 2026-12-12, [#699](https://github.com/gergodrazsdik/weesite/pull/699)
 - [x] F-0347 Every C# build fails NuGet's audit again (2026-12-27): GHSA-r5w3-c3gf-w53h (High, denial of service through `YamlStream.Load`, which Weesite doesn't call) covers YamlDotNet before 18.1.2; both open Dependabot PRs (#708, #712) fail on it. YamlDotNet 18.1.2 — 2026-12-27, [#713](https://github.com/gergodrazsdik/weesite/pull/713)
+- [ ] F-0348 orjson 3.13.0 in Checkov's lock has four advisories without a fixed version (2026-12-27): GHSA-x24x-6cph-g679 (Critical) and GHSA-gxwc-9pfr-x84p (High) write past the buffer in `dumps`, GHSA-8w9h-qcf8-jg86 (High) and GHSA-xx49-6mph-j9xm (Medium) are in `loads`. policy-sentry brings it in and only calls `loads`, on the IAM data it ships; rdflib can use it too, for JSON-LD and SPARQL results. So nothing a scan reads should reach the flaws. Take the fixed version once there is one (`-P orjson`)
 
 ## Open questions
 
