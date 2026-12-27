@@ -22,16 +22,16 @@ jobs:
     env:
       WEESITE_REQUIRE_TOOLS: "1"
       # Linter versions; bump together with the local toolchain (Dependabot only updates actions).
-      JUST_VERSION: "1.59.0"
+      JUST_VERSION: "1.60.0"
       YAMLLINT_VERSION: "1.38.0"
       TYPOS_VERSION: "1.53.0"
       ZIZMOR_VERSION: "1.33.1"
-      MARKDOWNLINT_CLI2_VERSION: "0.24.2"
+      MARKDOWNLINT_CLI2_VERSION: "0.25.0"
       ACTIONLINT_VERSION: "v1.7.12"
-      EDITORCONFIG_CHECKER_VERSION: "v4.0.2"
+      EDITORCONFIG_CHECKER_VERSION: "v4.1.0"
       GITLEAKS_VERSION: "v8.30.1"
       PINACT_VERSION: "v5.0.2"
-      HADOLINT_VERSION: "v2.16.1"
+      HADOLINT_VERSION: "v2.17.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

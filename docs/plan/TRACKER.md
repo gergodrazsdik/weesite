@@ -4,7 +4,7 @@ What's open and next, from release 1.3 on. Agents keep it current; humans skim i
 
 Legend: [ ] todo · [~] in progress · [x] done · [-] dropped · [!] blocked/needs a decision
 
-Next free IDs: T-0247, F-0348, Q-0019, MT-0010.
+Next free IDs: T-0247, F-0348, Q-0019, MT-0014.
 
 ## Now
 
@@ -46,6 +46,10 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, [#703](https://github.com/gergodrazsdik/weesite/pull/703)
 - [ ] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest
 - [ ] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132)
+- [x] MT-0010 just 1.60.0 from 2026-12-27, also in Checkov's lock — 2026-12-27, branch `ci/lint-tools`
+- [x] MT-0011 markdownlint-cli2 0.25.0 from 2026-12-25: no new findings — 2026-12-27, branch `ci/lint-tools`
+- [x] MT-0012 editorconfig-checker v4.1.0 from 2026-12-25: no new findings — 2026-12-27, branch `ci/lint-tools`
+- [x] MT-0013 hadolint v2.17.0 from 2026-12-25: no new findings on the Containerfile — 2026-12-27, branch `ci/lint-tools`
 
 ## Tasks
 
