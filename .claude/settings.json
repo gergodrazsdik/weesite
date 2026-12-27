@@ -21,7 +21,8 @@
         "*.data.mcr.microsoft.com",
         "crates.io",
         "index.crates.io",
-        "static.crates.io"
+        "static.crates.io",
+        "go.dev"
       ]
     }
   },
