@@ -45,13 +45,13 @@ Upkeep rather than new work: package, tool and image updates, recurring checks, 
 - [x] MT-0005 Mailpit v1.34.1 from 2026-12-07, with its digest — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0006 typos 1.53.0 from 2026-12-08 — 2026-12-08, [#689](https://github.com/gergodrazsdik/weesite/pull/689)
 - [x] MT-0007 hadolint v2.16.1 from 2026-12-14: no new findings on the Containerfile — 2026-12-14, [#703](https://github.com/gergodrazsdik/weesite/pull/703)
-- [x] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest. Took v1.35.1 — 2026-12-27, branch `ci/infra-tools`
-- [x] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132): only Checkov moved — 2026-12-27, branch `ci/infra-tools`
+- [x] MT-0008 Mailpit v1.35.0 from 2026-12-18, v1.35.1 from 2026-12-20, with its digest. Took v1.35.1 — 2026-12-27, [#715](https://github.com/gergodrazsdik/weesite/pull/715)
+- [x] MT-0009 Checkov 3.4.15 from 2026-12-20: regenerate the lock, and check its asteval pin and ecdsa (T-0132): only Checkov moved — 2026-12-27, [#715](https://github.com/gergodrazsdik/weesite/pull/715)
 - [x] MT-0010 just 1.60.0 from 2026-12-27, also in Checkov's lock — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0011 markdownlint-cli2 0.25.0 from 2026-12-25: no new findings — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0012 editorconfig-checker v4.1.0 from 2026-12-25: no new findings — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
 - [x] MT-0013 hadolint v2.17.0 from 2026-12-25: no new findings on the Containerfile — 2026-12-27, [#714](https://github.com/gergodrazsdik/weesite/pull/714)
-- [x] MT-0014 OpenTofu 1.13.12 from 2026-12-24, with `TOFU_SHA256`: security fixes — 2026-12-27, branch `ci/infra-tools`
+- [x] MT-0014 OpenTofu 1.13.12 from 2026-12-24, with `TOFU_SHA256`: security fixes — 2026-12-27, [#715](https://github.com/gergodrazsdik/weesite/pull/715)
 - [ ] MT-0015 OpenTofu 1.13.13 from 2026-12-29, with `TOFU_SHA256`
 - [ ] MT-0016 Checkov 3.4.16 from 2026-12-30, 3.4.18 from 2027-01-03: regenerate the lock, and check its asteval pin, ecdsa (T-0132) and orjson (F-0348)
 
